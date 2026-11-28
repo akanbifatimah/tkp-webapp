@@ -1,15 +1,16 @@
-import { ChevronDown, Route, Send } from "lucide-react";
+import { ChevronDown, Eye, Route, Send } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, DetailList, RowAction, type Column } from "@/components/ui/DataTable";
+import { Dialog } from "@/components/ui/Dialog";
 import { ConfidentialChip, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
-import { serviceDateShort, serviceWeekday } from "@/lib/time";
+import { serviceDateLong, serviceDateShort, serviceWeekday } from "@/lib/time";
 import { DraftNotice } from "./DraftNotice";
 import { GUEST_TRACK_SCRIPTS, STAGES } from "./guest-track-scripts";
-import { CONNECT_TAGLINE } from "./model";
 import { ScriptBody, ScriptButtons } from "./parts";
 import { useGuestTrack } from "./queries";
 import type { GuestTrackResponse, GuestTrackRow, GuestTrackStage } from "./types";
@@ -28,7 +29,7 @@ export function GuestTrackPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Connect · Before and between visits" title="Guest Track" tagline={CONNECT_TAGLINE} actions={<ConfidentialChip />} />
+      <PageHeader title="Guest Track" actions={<ConfidentialChip />} />
       <DraftNotice questions="Q13">
         The stages follow the “when” notes on the three Guest Track scripts in the SOP library. Who sends each text, and whether “sent” should be recorded, are still to be agreed.
       </DraftNotice>
@@ -66,19 +67,7 @@ export function GuestTrackPage() {
 
           {stage !== "awaiting" ? <ScriptCard stage={stage} /> : null}
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.ul key={stage} variants={stagger(0.04)} initial="hidden" animate="show" exit={{ opacity: 0 }} className="grid gap-3 lg:grid-cols-2">
-              {rows.length ? (
-                rows.map((r) => <GuestCard key={r.connectId} row={r} data={d} />)
-              ) : (
-                <li className="rounded-3xl bg-white shadow-card lg:col-span-2">
-                  <EmptyState icon={<Route />} title={`Nobody in “${meta.label}” right now`}>
-                    {d.seesAll ? "Guests move here as their visits and texts come due." : "None of your guests are at this stage."}
-                  </EmptyState>
-                </li>
-              )}
-            </motion.ul>
-          </AnimatePresence>
+          <StageTable key={stage} rows={rows} data={d} stage={stage} label={meta.label} />
         </>
       )}
     </motion.div>
@@ -102,7 +91,6 @@ function ScriptCard({ stage }: { stage: Exclude<GuestTrackStage, "awaiting"> }) 
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <div className="border-t border-line px-5 py-4">
               <ScriptBody body={s.body} />
-              <p className="mt-2 text-xs text-muted">Open a guest below to send it with their name filled in.</p>
             </div>
           </motion.div>
         ) : null}
@@ -111,61 +99,110 @@ function ScriptCard({ stage }: { stage: Exclude<GuestTrackStage, "awaiting"> }) 
   );
 }
 
-function GuestCard({ row: r, data: d }: { row: GuestTrackRow; data: GuestTrackResponse }) {
-  const [open, setOpen] = useState(false);
-  const mine = r.coMemberId === d.me.id || r.itMemberId === d.me.id;
-  const script = r.stage !== "awaiting" ? GUEST_TRACK_SCRIPTS[r.stage] : null;
-  const tokens = { Name: r.firstName, "Your Name": d.me.fullName, Day: serviceWeekday(r.serviceDate) };
-  const hoursLeft = Math.max(0, Math.round(48 - (Date.now() - new Date(r.clockStartAt).getTime()) / 3_600_000));
+const hoursLeft = (r: GuestTrackRow) => Math.max(0, Math.round(48 - (Date.now() - new Date(r.clockStartAt).getTime()) / 3_600_000));
+const sinceLabel = (n: number) => (n === 0 ? "today" : `${n} day${n === 1 ? "" : "s"} ago`);
 
-  return (
-    <motion.li variants={fadeUp} layout="position" className="rounded-3xl border border-white bg-white p-5 shadow-card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link to={`/connect/journey/${r.connectId}`} className="text-[16px] font-bold text-maroon-800 hover:underline">
-            {r.firstName} {r.lastName}
-          </Link>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <Chip>
-              Visit 1 · {serviceDateShort(r.serviceDate)} · {r.daysSince === 0 ? "today" : `${r.daysSince} day${r.daysSince === 1 ? "" : "s"} ago`}
-            </Chip>
-            {r.returnVisitDate ? <Chip tone="ok">Returned {serviceDateShort(r.returnVisitDate)}</Chip> : null}
-            {r.stage === "48h" ? <Chip tone="warn">{hoursLeft} h left</Chip> : null}
-          </div>
-        </div>
-        <span className="text-right text-xs text-muted">
-          Church office: <b className="text-ink">{r.coName ?? "—"}</b>
-          <br />
-          Integration: <b className="text-ink">{r.itName ?? "—"}</b>
+/** The guests at one stage, as a table; "View" opens the guest and the text that is due. */
+function StageTable({ rows, data: d, stage, label }: { rows: GuestTrackRow[]; data: GuestTrackResponse; stage: GuestTrackStage; label: string }) {
+  const [viewing, setViewing] = useState<number | null>(null);
+  const current = viewing === null ? null : (rows.find((r) => r.connectId === viewing) ?? null);
+  const columns: Column<GuestTrackRow>[] = [
+    {
+      id: "guest",
+      header: "Guest",
+      value: (r) => `${r.firstName} ${r.lastName}`,
+      className: "whitespace-nowrap",
+      cell: (r) => (
+        <Link to={`/connect/journey/${r.connectId}`} className="font-bold text-maroon-800 hover:underline">
+          {r.firstName} {r.lastName}
+        </Link>
+      ),
+    },
+    {
+      id: "visit1",
+      header: "Visit 1",
+      value: (r) => r.serviceDate,
+      searchable: false,
+      className: "whitespace-nowrap",
+      cell: (r) => (
+        <span className="leading-tight">
+          <span className="font-semibold text-ink">{serviceDateShort(r.serviceDate)}</span>
+          <span className="block text-xs text-muted">{sinceLabel(r.daysSince)}</span>
         </span>
-      </div>
-      {script ? (
-        <>
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="mt-4 inline-flex h-9 items-center gap-2 rounded-xl border border-gold-300 bg-gold-100/60 px-3 text-sm font-bold text-gold-800 hover:bg-gold-100"
-          >
-            <Send className="size-4" aria-hidden /> {open ? "Hide the text" : "Send the text"}
-          </button>
-          <AnimatePresence initial={false}>
-            {open ? (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                <div className="mt-3 rounded-2xl bg-cream-50 p-4">
-                  <ScriptBody body={script.body} tokens={tokens} />
-                  <ScriptButtons body={script.body} tokens={tokens} phone={r.phone} enabled={mine} />
-                  {!mine ? <p className="mt-2 text-xs text-muted">Only the people assigned to this guest can send from here.</p> : null}
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </>
-      ) : (
-        <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-          <Route className="size-4 text-muted" aria-hidden /> No second visit confirmed yet. Log it on Log follow-up when the guest confirms by phone.
-        </p>
-      )}
-    </motion.li>
+      ),
+    },
+    ...(stage === "48h"
+      ? [{ id: "left", header: "Time left", value: (r: GuestTrackRow) => hoursLeft(r), searchable: false, cell: (r: GuestTrackRow) => <Chip tone="warn">{hoursLeft(r)} h left</Chip> }]
+      : [{ id: "returned", header: "Returned", value: (r: GuestTrackRow) => r.returnVisitDate ?? "", searchable: false, cell: (r: GuestTrackRow) => (r.returnVisitDate ? <Chip tone="ok">{serviceDateShort(r.returnVisitDate)}</Chip> : "—") }]),
+    { id: "co", header: "Church office", hideBelow: "md", value: (r) => r.coName ?? "", className: "whitespace-nowrap", cell: (r) => r.coName ?? "—" },
+    { id: "it", header: "Integration", hideBelow: "md", value: (r) => r.itName ?? "", className: "whitespace-nowrap", cell: (r) => r.itName ?? "—" },
+  ];
+  return (
+    <>
+      <DataTable
+        title={label}
+        rows={rows}
+        columns={columns}
+        rowKey={(r) => r.connectId}
+        itemLabel={["guest", "guests"]}
+        searchPlaceholder="Search name or person"
+        empty={
+          <EmptyState icon={<Route />} title={`Nobody in “${label}” right now`}>
+            {d.seesAll ? "Guests move here as their visits and texts come due." : "None of your guests are at this stage."}
+          </EmptyState>
+        }
+        rowActions={(r) => (
+          <RowAction label={r.stage === "awaiting" ? "View" : "View and send the text"} icon={r.stage === "awaiting" ? <Eye /> : <Send />} onClick={() => setViewing(r.connectId)} />
+        )}
+      />
+      <TrackDialog row={current} data={d} onClose={() => setViewing(null)} />
+    </>
+  );
+}
+
+function TrackDialog({ row: r, data: d, onClose }: { row: GuestTrackRow | null; data: GuestTrackResponse; onClose: () => void }) {
+  const mine = !!r && (r.coMemberId === d.me.id || r.itMemberId === d.me.id);
+  const script = r && r.stage !== "awaiting" ? GUEST_TRACK_SCRIPTS[r.stage] : null;
+  const tokens = r ? { Name: r.firstName, "Your Name": d.me.fullName, Day: serviceWeekday(r.serviceDate) } : {};
+  return (
+    <Dialog
+      open={!!r}
+      onClose={onClose}
+      title={r ? `${r.firstName} ${r.lastName}` : ""}
+      footer={
+        r ? (
+          <Link to={`/connect/journey/${r.connectId}`} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-[13px] font-bold text-ink hover:bg-cream-50">
+            <Route className="size-3.5" aria-hidden /> Open the Guest Journey
+          </Link>
+        ) : null
+      }
+    >
+      {r ? (
+        <div className="space-y-4 p-5 sm:p-6">
+          <DetailList
+            items={[
+              ["Visit 1", `${serviceDateLong(r.serviceDate)} · ${r.serviceType} · ${sinceLabel(r.daysSince)}`],
+              ["Returned", r.returnVisitDate ? serviceDateLong(r.returnVisitDate) : "Not yet"],
+              ["Church office", r.coName],
+              ["Integration", r.itName],
+              ["Phone", r.phone],
+              ...(r.stage === "48h" ? ([["Time left", `${hoursLeft(r)} hours`]] as [string, string][]) : []),
+            ]}
+          />
+          {script ? (
+            <div className="rounded-2xl border border-line bg-white p-4">
+              <p className="mb-2 text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Script · {script.when}</p>
+              <ScriptBody body={script.body} tokens={tokens} />
+              <ScriptButtons body={script.body} tokens={tokens} phone={r.phone} enabled={mine} />
+              {!mine ? <p className="mt-2 text-xs text-muted">Only the people assigned to this guest can send from here.</p> : null}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <Route className="size-4 text-muted" aria-hidden /> No second visit confirmed yet. Log it on Log Follow-Up when the guest confirms by phone.
+            </p>
+          )}
+        </div>
+      ) : null}
+    </Dialog>
   );
 }

@@ -1,21 +1,22 @@
-import { Phone, RotateCcw, Search, UserSearch } from "lucide-react";
+import { Eye, FileText, Phone, RotateCcw, Search, UserSearch } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, RowAction, type Column } from "@/components/ui/DataTable";
 import { ConfidentialChip, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { serviceDateLong, serviceDateShort } from "@/lib/time";
 import { GuestDrawer } from "./GuestDrawer";
 import { useServiceOptions } from "@/features/admin/config-queries";
-import { CELLS, WELCOME_TAGLINE } from "./model";
-import { CellChip, LogFollowUpLink, MemberChip, ViewEntryButton } from "./parts";
+import { CELLS } from "./model";
+import { CellChip, LogFollowUpIcon, MemberChip } from "./parts";
 import { useGuestSearch, useServiceDates } from "./queries";
 import type { GuestItem, GuestSearch } from "./types";
 import { ViewEntryDialog } from "./ViewEntryDialog";
 
-/** TKP Connect UI-W2 · Welcome › Guest lookup. Every search and opened record is audited by the API. */
+/** TKP Connect UI-W2 · Welcome › Guest Lookup. Every search and opened record is audited by the API. */
 
 export function LookupPage() {
   const [params] = useSearchParams();
@@ -62,7 +63,7 @@ export function LookupPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Welcome" title="Guest lookup" tagline={WELCOME_TAGLINE} actions={<ConfidentialChip />} />
+      <PageHeader title="Guest Lookup" actions={<ConfidentialChip />} />
 
       <motion.section variants={fadeUp} className="space-y-4 rounded-3xl border border-white bg-white p-5 shadow-card sm:p-6">
         <div className="grid gap-3 md:grid-cols-2">
@@ -150,113 +151,51 @@ export function LookupPage() {
 
 function Results({ items, fetching, onOpen, onEntry }: { items: GuestItem[]; fetching: boolean; onOpen: (id: number) => void; onEntry: (id: number) => void }) {
   const name = (g: GuestItem) => `${g.firstName ?? ""} ${g.lastName ?? ""}`.trim() || "No name given";
-  const open = (e: React.KeyboardEvent, id: number) => {
-    if ((e.key === "Enter" || e.key === " ") && !(e.target as HTMLElement).closest("a,button")) {
-      e.preventDefault();
-      onOpen(id);
-    }
-  };
-
+  const columns: Column<GuestItem>[] = [
+    {
+      id: "guest",
+      header: "Guest",
+      value: name,
+      cell: (g) => (
+        <button type="button" onClick={() => onOpen(g.id)} className="text-left">
+          <b className="text-maroon-800 hover:underline">{name(g)}</b> {g.visitNumber > 1 ? <Chip tone="warn">visit {g.visitNumber}</Chip> : null}
+        </button>
+      ),
+    },
+    {
+      id: "service",
+      header: "Service",
+      value: (g) => g.serviceDate,
+      exportValue: (g) => `${g.serviceDate} · ${g.serviceType}`,
+      className: "whitespace-nowrap",
+      cell: (g) => (
+        <>
+          {serviceDateShort(g.serviceDate)}
+          <div className="text-xs text-muted">{g.serviceType}</div>
+        </>
+      ),
+    },
+    { id: "phone", header: "Phone", value: (g) => g.phone ?? "", className: "whitespace-nowrap", cell: (g) => g.phone ?? "—" },
+    { id: "place", header: "City · zip", hideBelow: "md", value: (g) => `${g.city ?? ""} ${g.zip ?? ""}`, cell: (g) => `${g.city ?? "—"}${g.zip ? ` · ${g.zip}` : ""}` },
+    { id: "cell", header: "Cell", hideBelow: "lg", value: (g) => g.cellGroup, cell: (g) => <CellChip cell={g.cellGroup} /> },
+    { id: "member", header: "Member?", hideBelow: "lg", value: (g) => g.membershipIntent ?? "", cell: (g) => <MemberChip value={g.membershipIntent} /> },
+  ];
   return (
-    <motion.section variants={fadeUp} className={cn("@container rounded-3xl border border-white bg-white shadow-card transition-opacity", fetching && "opacity-70")}>
-      {/* Table on wide screens */}
-      <div className="hidden overflow-x-auto @5xl:block">
-        <table className="w-full text-left text-[13px]">
-          <thead>
-            <tr className="text-[11px] font-extrabold tracking-wide whitespace-nowrap text-muted uppercase">
-              <th className="px-5 py-3">Service</th>
-              <th className="px-3 py-3">Guest</th>
-              <th className="px-3 py-3">Phone</th>
-              <th className="px-3 py-3">Gender · age</th>
-              <th className="px-3 py-3">City · zip</th>
-              <th className="px-3 py-3">Cell</th>
-              <th className="px-3 py-3">Heard via</th>
-              <th className="px-3 py-3">Member?</th>
-              <th className="px-5 py-3">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <motion.tbody variants={stagger(0.02)} initial="hidden" animate="show">
-            {items.map((g) => (
-              <motion.tr
-                key={g.id}
-                variants={fadeUp}
-                tabIndex={0}
-                onClick={(e) => !(e.target as HTMLElement).closest("a,button") && onOpen(g.id)}
-                onKeyDown={(e) => open(e, g.id)}
-                className="cursor-pointer border-t border-line align-middle transition-colors hover:bg-cream-50"
-              >
-                <td className="px-5 py-3 whitespace-nowrap">
-                  {serviceDateShort(g.serviceDate)}
-                  <div className="text-xs text-muted">{g.serviceType}</div>
-                </td>
-                <td className="px-3 py-3">
-                  <b className="text-maroon-800">{name(g)}</b> {g.visitNumber > 1 ? <Chip tone="warn">visit {g.visitNumber}</Chip> : null}
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap">{g.phone ?? "—"}</td>
-                <td className="px-3 py-3">
-                  {g.gender ?? "—"} · {g.ageBracket ?? "—"}
-                </td>
-                <td className="px-3 py-3">
-                  {g.city ?? "—"}
-                  {g.zip ? ` · ${g.zip}` : ""}
-                </td>
-                <td className="px-3 py-3">
-                  <CellChip cell={g.cellGroup} />
-                </td>
-                <td className="px-3 py-3">{g.howHeard ?? "—"}</td>
-                <td className="px-3 py-3">
-                  <MemberChip value={g.membershipIntent} />
-                </td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end gap-1.5">
-                    <ViewEntryButton size="sm" onClick={() => onEntry(g.id)} />
-                    <LogFollowUpLink size="sm" connectId={g.connectId} />
-                  </div>
-                </td>
-              </motion.tr>
-            ))}
-          </motion.tbody>
-        </table>
-      </div>
-
-      {/* Cards on phones and narrow screens */}
-      <motion.ul variants={stagger(0.03)} initial="hidden" animate="show" className="grid gap-3 p-3 @5xl:hidden">
-        {items.map((g) => (
-          <motion.li
-            key={g.id}
-            variants={fadeUp}
-            tabIndex={0}
-            onClick={(e) => !(e.target as HTMLElement).closest("a,button") && onOpen(g.id)}
-            onKeyDown={(e) => open(e, g.id)}
-            className="cursor-pointer rounded-2xl border border-line bg-cream-50/60 p-4 transition-colors hover:border-maroon-200"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <b className="text-[15px] text-maroon-800">{name(g)}</b> {g.visitNumber > 1 ? <Chip tone="warn">visit {g.visitNumber}</Chip> : null}
-                <p className="text-xs text-muted">
-                  {serviceDateShort(g.serviceDate)} · {g.serviceType}
-                </p>
-              </div>
-              <MemberChip value={g.membershipIntent} />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-              <span>{g.phone ?? "No phone"}</span>
-              <span>
-                {g.city ?? "—"}
-                {g.zip ? ` · ${g.zip}` : ""}
-              </span>
-              <CellChip cell={g.cellGroup} />
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              <ViewEntryButton size="sm" onClick={() => onEntry(g.id)} />
-              <LogFollowUpLink size="sm" connectId={g.connectId} />
-            </div>
-          </motion.li>
-        ))}
-      </motion.ul>
-    </motion.section>
+    <DataTable
+      className={cn("transition-opacity", fetching && "opacity-70")}
+      rows={items}
+      columns={columns}
+      rowKey={(g) => g.id}
+      itemLabel={["guest", "guests"]}
+      search={false}
+      rowActions={(g) => (
+        <>
+          <RowAction label="View guest" icon={<Eye />} onClick={() => onOpen(g.id)} />
+          <RowAction label="View entry (the form as submitted)" icon={<FileText />} onClick={() => onEntry(g.id)} />
+          <LogFollowUpIcon connectId={g.connectId} />
+        </>
+      )}
+    />
   );
 }
 

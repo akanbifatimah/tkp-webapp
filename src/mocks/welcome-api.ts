@@ -144,7 +144,7 @@ export function toItem(e: WelcomeEntry): GuestItem {
 }
 
 export function searchGuests(u: StaffRecord, q: GuestSearch): Result<GuestSearchResponse> {
-  if (!allowed(u, "welcome.lookup.view")) return no(403, "FORBIDDEN", "You don't have access to Guest lookup.");
+  if (!allowed(u, "welcome.lookup.view")) return no(403, "FORBIDDEN", "You don't have access to Guest Lookup.");
   const phone = digits(q.phone);
   const words = (q.name ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   if (!phone && !words.length && !q.date && !q.cell && !q.type && !q.member) {
@@ -176,7 +176,7 @@ export function searchGuests(u: StaffRecord, q: GuestSearch): Result<GuestSearch
 /* ----------------------------------------------------------------- API-W3 guest record */
 
 export function getGuestRecord(u: StaffRecord, id: number): Result<{ guest: GuestRecord }> {
-  if (!allowed(u, "welcome.lookup.view")) return no(403, "FORBIDDEN", "You don't have access to Guest lookup.");
+  if (!allowed(u, "welcome.lookup.view")) return no(403, "FORBIDDEN", "You don't have access to Guest Lookup.");
   const e = db.entries.find((x) => x.id === id);
   if (!e) return no(404, "NOT_FOUND", "Guest not found.");
   const d = digits(e.phone);
@@ -186,6 +186,7 @@ export function getGuestRecord(u: StaffRecord, id: number): Result<{ guest: Gues
       ...toItem(e),
       middleName: e.middleName,
       email: e.email,
+      preferredContact: e.preferredContact ?? null,
       address: e.address,
       apt: e.apt,
       state: e.state,

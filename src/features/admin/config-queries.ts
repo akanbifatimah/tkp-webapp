@@ -32,7 +32,7 @@ export function useSetZip() {
   });
 }
 
-/** The service list. Also read by Guest lookup and LCM Metrics for their service filter. */
+/** The service list. Also read by Guest Lookup and LCM Metrics for their service filter. */
 export function useServices() {
   return useQuery({ queryKey: configKeys.services, queryFn: ({ signal }) => api.config.services(signal), staleTime: 5 * 60_000 });
 }

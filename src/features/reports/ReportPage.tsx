@@ -76,10 +76,8 @@ export function ReportPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-8">
-      <PageHeader
-        eyebrow={`Reports · ${def.covers}`}
+      <PageHeader meta={r ? `${r.data.range.label} · ${r.data.serviceType ?? "All services"}` : def.summary}
         title={def.title}
-        tagline={r ? `${r.data.range.label} · ${r.data.serviceType ?? "All services"}` : def.summary}
         actions={
           <div className="flex flex-wrap gap-2" data-noprint>
             <Link to="/reports" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold text-ink hover:border-maroon-200">

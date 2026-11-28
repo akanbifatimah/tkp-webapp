@@ -63,10 +63,8 @@ function View({ e }: { e: EventDetail }) {
           <ArrowLeft className="size-4" aria-hidden /> All events
         </Link>
       </motion.div>
-      <PageHeader
-        eyebrow={e.series ? `${e.series}${e.edition ? ` · ${e.edition}` : ""}` : "Events"}
+      <PageHeader meta={<>{e.series ? <>{e.series}{e.edition ? ` · ${e.edition}` : ""}<span aria-hidden> · </span></> : null}<WhenRange from={e.startsAt} to={e.endsAt} tz={e.timeZone} /></>}
         title={e.name}
-        tagline={<WhenRange from={e.startsAt} to={e.endsAt} tz={e.timeZone} />}
         actions={
           <>
             {e.can.edit ? (

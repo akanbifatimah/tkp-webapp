@@ -48,9 +48,7 @@ export function DashboardPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="Dashboard"
         title={`Welcome back${first ? `, ${first}` : ""}`}
-        tagline="May your stewardship today be a blessing to the global ministry."
       />
 
       {q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : null}
@@ -137,13 +135,13 @@ function TilesSkeleton() {
 type QuickLink = { label: string; to: string; icon: LucideIcon; permission: Permission; tone: string };
 
 const LINKS: QuickLink[] = [
-  { label: "Guest lookup", to: "/welcome/lookup", icon: Search, permission: "welcome.lookup.view", tone: "bg-[#fde2d6] text-[#c2552b]" },
-  { label: "Work queue", to: "/connect/queue", icon: ListChecks, permission: "connect.queue.view", tone: "bg-gold-100 text-gold-800" },
-  { label: "Log follow-up", to: "/connect/log", icon: NotebookPen, permission: "connect.log.view", tone: "bg-[#e9e3fb] text-[#6a4fc4]" },
+  { label: "Guest Lookup", to: "/welcome/lookup", icon: Search, permission: "welcome.lookup.view", tone: "bg-[#fde2d6] text-[#c2552b]" },
+  { label: "Work Queue", to: "/connect/queue", icon: ListChecks, permission: "connect.queue.view", tone: "bg-gold-100 text-gold-800" },
+  { label: "Log Follow-Up", to: "/connect/log", icon: NotebookPen, permission: "connect.log.view", tone: "bg-[#e9e3fb] text-[#6a4fc4]" },
   { label: "LCM Metrics", to: "/welcome/lcm", icon: MapIcon, permission: "welcome.lcm.view", tone: "bg-[#d6f3ee] text-[#167a6b]" },
   { label: "Scripts", to: "/connect/scripts", icon: MessageSquareText, permission: "connect.scripts.view", tone: "bg-[#f3e1dc] text-maroon-600" },
   { label: "Users", to: "/admin/users", icon: UserCog, permission: "admin.users", tone: "bg-[#e3ecfd] text-[#3563c9]" },
-  { label: "Audit log", to: "/admin/audit", icon: ScrollText, permission: "admin.audit", tone: "bg-maroon-100 text-maroon-700" },
+  { label: "Audit Log", to: "/admin/audit", icon: ScrollText, permission: "admin.audit", tone: "bg-maroon-100 text-maroon-700" },
   { label: "Settings", to: "/admin/settings", icon: Settings, permission: "admin.settings", tone: "bg-cream-300 text-maroon-800" },
 ];
 
@@ -398,7 +396,7 @@ function Attention({ d }: { d: DashboardResponse }) {
               return (
                 <li key={a.connectId}>
                   {canOpen ? (
-                    <Link to={`/connect/log/${a.connectId}`} className="group flex items-center gap-4 px-4 py-3.5 hover:bg-cream-50 sm:px-5" aria-label={`Log follow-up for ${a.name}`}>
+                    <Link to={`/connect/log/${a.connectId}`} className="group flex items-center gap-4 px-4 py-3.5 hover:bg-cream-50 sm:px-5" aria-label={`Log Follow-Up for ${a.name}`}>
                       {body}
                     </Link>
                   ) : (

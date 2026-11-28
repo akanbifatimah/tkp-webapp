@@ -85,7 +85,7 @@ function gate(u: StaffRecord, wanted: string | null): Result<{ teams: Team[]; te
   const preferred =
     u.connectTeam === "church_office" || u.connectTeam === "integration" ? u.connectTeam : (teams[0] as Team);
   const team = wanted && teams.includes(wanted as Team) ? (wanted as Team) : teams.includes(preferred) ? preferred : teams[0]!;
-  if (wanted && !teams.includes(wanted as Team)) return no(403, "FORBIDDEN", "You cannot open this team’s Work queue.");
+  if (wanted && !teams.includes(wanted as Team)) return no(403, "FORBIDDEN", "You cannot open this team’s Work Queue.");
   return ok({ teams, team });
 }
 
@@ -103,6 +103,8 @@ function toRow(r: ConnectRecord, now: Date): QueueRow {
     firstName: r.entry.firstName ?? "",
     lastName: r.entry.lastName ?? "",
     phone: r.entry.phone,
+    email: r.entry.email,
+    preferredContact: r.entry.preferredContact ?? null,
     cellGroup: r.entry.cellGroup,
     clockStartAt: r.clockStartAt,
     status: r.status,
@@ -131,7 +133,7 @@ const queueOrder = (a: ConnectRecord, b: ConnectRecord) =>
 
 /* ----------------------------------------------------------------- API-C1 queue */
 
-export function getQueue(u: StaffRecord, q: { team: string | null; date: string | null }, now = new Date()): Result<QueueResponse> {
+export function getQueue(u: StaffRecord, q: { team: string | null; date: string | null; type?: string | null }, now = new Date()): Result<QueueResponse> {
   const g = gate(u, q.team);
   if (!g.ok) return g;
   const { team, teams } = g.body;
@@ -139,7 +141,11 @@ export function getQueue(u: StaffRecord, q: { team: string | null; date: string 
   const dates = [...new Set(active.map((r) => r.entry.serviceDate))].sort().reverse().slice(0, 80);
   // Default = the latest service date that has Active journeys.
   const date = q.date === "all" ? "all" : q.date && dates.includes(q.date) ? q.date : (dates[0] ?? "all");
-  const onDate = active.filter((r) => date === "all" || r.entry.serviceDate === date);
+  const onDay = active.filter((r) => date === "all" || r.entry.serviceDate === date);
+  // Sundays have more than one service: the types open on the chosen date, then the filter.
+  const serviceTypes = [...new Set(onDay.map((r) => r.entry.serviceType))].sort();
+  const serviceType = q.type && q.type !== "all" && serviceTypes.includes(q.type) ? q.type : "all";
+  const onDate = onDay.filter((r) => serviceType === "all" || r.entry.serviceType === serviceType);
   const whole = seesWholeTeam(u, team);
   const col = TEAM_COL[team];
   const visible = onDate.filter((r) => whole || r[col] === u.id).sort(queueOrder);
@@ -150,6 +156,8 @@ export function getQueue(u: StaffRecord, q: { team: string | null; date: string 
     teams,
     date,
     dates,
+    serviceType,
+    serviceTypes,
     seesWholeTeam: whole,
     canAssign: canAssign(u, team),
     members: membersOf(team),

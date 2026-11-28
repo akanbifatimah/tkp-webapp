@@ -14,7 +14,7 @@ import { stagger } from "@/lib/motion";
 export const signatureKey = ["me", "signature"] as const;
 
 /**
- * My signature: drawn or uploaded once, then printed on every certificate the
+ * My Signature: drawn or uploaded once, then printed on every certificate the
  * person signs (as class teacher or parish pastor). Certificates already issued
  * keep the signature they were issued with.
  */
@@ -55,7 +55,7 @@ export function SignaturePage() {
   const signature = q.data?.signature ?? null;
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="max-w-3xl space-y-7">
-      <PageHeader eyebrow="Account" title="My signature" tagline="Printed on certificates you sign as class teacher or parish pastor." />
+      <PageHeader title="My Signature" />
       {q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : null}
       {!q.data ? (
         <Skeleton className="h-64 w-full rounded-3xl" />

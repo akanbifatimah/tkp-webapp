@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router";
 import { useAuth } from "@/features/auth/auth";
 import { AccessDenied } from "@/features/placeholder/AccessDenied";
 import type { Permission } from "@/lib/permissions";
+import { LOGO_SRC } from "@/lib/brand";
 
 /** Signed-in pages: while checking, a calm splash; signed out → Sign in, then back here (UI-G6). */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -48,7 +49,7 @@ export function Splash() {
       <div className="relative grid size-20 place-items-center">
         <span className="absolute inset-0 animate-ping rounded-full bg-gold-500/20" />
         <span className="grid size-16 place-items-center rounded-2xl bg-cream-50 shadow-glow">
-          <img src="/tkp-logo.png" alt="" className="h-10 w-auto" />
+          <img src={LOGO_SRC} alt="" className="h-10 w-auto" />
         </span>
       </div>
     </div>

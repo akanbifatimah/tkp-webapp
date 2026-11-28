@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
@@ -49,9 +50,7 @@ export function ServicesPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="Admin"
         title="Services"
-        tagline="The services and special events guests choose on the welcome form."
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
             Add a service
@@ -64,26 +63,17 @@ export function ServicesPage() {
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-6">
-            <Card>
-              <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-xl font-semibold text-maroon-950">On the form</h2>
-                <p className="text-sm text-muted">In the order guests see them. Use the arrows to change it.</p>
-              </header>
-              <ServiceList items={active} onEdit={setEditing} />
-            </Card>
-            <Card>
-              <header className="mb-2">
-                <h2 className="font-display text-xl font-semibold text-maroon-950">Retired</h2>
-                <p className="text-sm text-muted">Off the form. Their past entries still count everywhere.</p>
-              </header>
-              {retired.length ? (
-                <ServiceList items={retired} onEdit={setEditing} />
-              ) : (
+            <ServiceList title="On the form" items={active} onEdit={setEditing} />
+            <ServiceList
+              title="Retired"
+              items={retired}
+              onEdit={setEditing}
+              empty={
                 <EmptyState icon={<Archive />} title="Nothing retired">
                   Retire a service when it stops running. Its past entries stay.
                 </EmptyState>
-              )}
-            </Card>
+              }
+            />
           </div>
           <FormPreview names={d.formToday} items={d.items} />
         </div>
@@ -93,7 +83,7 @@ export function ServicesPage() {
   );
 }
 
-function ServiceList({ items, onEdit }: { items: Service[]; onEdit: (s: Service) => void }) {
+function ServiceList({ title, items, onEdit, empty }: { title: string; items: Service[]; onEdit: (s: Service) => void; empty?: React.ReactNode }) {
   const reorder = useReorderServices();
   const setActive = useSetServiceActive();
   const remove = useDeleteService();
@@ -130,24 +120,20 @@ function ServiceList({ items, onEdit }: { items: Service[]; onEdit: (s: Service)
     remove.mutate(s.id, { onSuccess: () => toast.show(`${s.name} deleted`), onError: fail });
   };
 
-  return (
-    <ul className="divide-y divide-line/70">
-      {items.map((s, i) => (
-        <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 sm:flex-nowrap">
-          {s.active ? (
-            <span className="flex shrink-0 flex-col">
-              <IconAction label={`Move ${s.name} up`} icon={<ArrowUp />} onClick={() => move(i, -1)} disabled={busy || i === 0} />
-              <IconAction label={`Move ${s.name} down`} icon={<ArrowDown />} onClick={() => move(i, 1)} disabled={busy || i === items.length - 1} />
-            </span>
-          ) : null}
+  const columns: Column<Service>[] = [
+    {
+      id: "service",
+      header: "Service",
+      cell: (s) => (
+        <span className="flex items-center gap-3">
           <span
-            className={cn("grid size-10 shrink-0 place-items-center rounded-xl [&_svg]:size-5", s.active ? "bg-maroon-100 text-maroon-700" : "bg-cream-200 text-muted")}
+            className={cn("grid size-9 shrink-0 place-items-center rounded-xl [&_svg]:size-4.5", s.active ? "bg-maroon-100 text-maroon-700" : "bg-cream-200 text-muted")}
             aria-hidden
           >
             {s.kind === "weekly" ? <Repeat /> : <CalendarDays />}
           </span>
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-bold text-ink">{s.name}</span>
               {s.shortForm ? (
                 <Chip tone="gold" icon={<Zap className="size-3" />}>
@@ -157,14 +143,41 @@ function ServiceList({ items, onEdit }: { items: Service[]; onEdit: (s: Service)
               {s.active && !s.onForm && s.startsOn && s.endsOn ? (
                 <Chip>{s.startsOn > today ? `On the form from ${serviceDateShort(s.startsOn)}` : `Ended ${serviceDateShort(s.endsOn)}`}</Chip>
               ) : null}
-            </p>
-            <p className="text-sm text-muted">{when(s)}</p>
-            <p className="text-xs text-muted">
-              {s.entries ? `${plural(s.entries, "entry", "entries")} · last ${serviceDateShort(s.lastUsed!)}` : "No entries yet"}
-              {s.shortName !== s.name ? ` · charts say “${s.shortName}”` : ""}
-            </p>
-          </div>
-          <span className="ml-auto flex shrink-0 items-center gap-1">
+            </span>
+            {s.shortName !== s.name ? <span className="block text-xs text-muted">Charts say “{s.shortName}”</span> : null}
+          </span>
+        </span>
+      ),
+    },
+    { id: "when", header: "When", hideBelow: "md", className: "text-sm text-muted", cell: (s) => when(s) },
+    {
+      id: "entries",
+      header: "Entries",
+      hideBelow: "lg",
+      className: "text-xs whitespace-nowrap text-muted",
+      cell: (s) => (s.entries ? `${plural(s.entries, "entry", "entries")} · last ${serviceDateShort(s.lastUsed!)}` : "No entries yet"),
+    },
+  ];
+
+  return (
+    <DataTable
+      title={title}
+      rows={items}
+      columns={columns}
+      rowKey={(s) => s.id}
+      itemLabel={["service", "services"]}
+      search={false}
+      empty={empty}
+      rowActions={(s) => {
+        const i = items.indexOf(s);
+        return (
+          <>
+            {s.active ? (
+              <>
+                <IconAction label={`Move ${s.name} up`} icon={<ArrowUp />} onClick={() => move(i, -1)} disabled={busy || i === 0} />
+                <IconAction label={`Move ${s.name} down`} icon={<ArrowDown />} onClick={() => move(i, 1)} disabled={busy || i === items.length - 1} />
+              </>
+            ) : null}
             <IconAction label={`Change ${s.name}`} icon={<Pencil />} onClick={() => onEdit(s)} disabled={busy} />
             {s.active ? (
               <IconAction label={`Retire ${s.name}`} icon={<Archive />} onClick={() => void retire(s)} disabled={busy} tone="crit" />
@@ -185,10 +198,10 @@ function ServiceList({ items, onEdit }: { items: Service[]; onEdit: (s: Service)
               reason={s.entries > 0 ? "Guests have chosen it, so it can only be retired" : undefined}
               tone="crit"
             />
-          </span>
-        </li>
-      ))}
-    </ul>
+          </>
+        );
+      }}
+    />
   );
 }
 

@@ -1,10 +1,11 @@
-import { AlertTriangle, CheckCircle2, EyeOff, Flame, Flag, Hourglass, Inbox, Pencil, RotateCcw, Search, Settings2, StickyNote, Trash2, UserSearch } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, Flame, Flag, Hourglass, Inbox, Pencil, RotateCcw, Settings2, StickyNote, Trash2, UserSearch } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
+import { DataTable, RowAction, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
-import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
+import { EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { Tile } from "@/components/ui/Tile";
 import { useToast } from "@/components/ui/Toast";
 import { Field, inputClass, selectClass } from "@/features/admin/parts";
@@ -34,13 +35,14 @@ export const ago = (iso: string) => {
 
 export function PrayerWallPage() {
   const [filter, setFilter] = useState<PrayerFilter>("review");
-  const [text, setText] = useState("");
   const [category, setCategory] = useState("");
-  const q = usePrayerList({ filter, q: text, category });
+  // The table searches the requests and names itself.
+  const q = usePrayerList({ filter, q: "", category });
   const [editing, setEditing] = useState<PrayerPost | null>(null);
   const [removing, setRemoving] = useState<PrayerPost | null>(null);
   const [who, setWho] = useState<{ post: PrayerPost; identity: PosterIdentity } | null>(null);
   const [settings, setSettings] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const toast = useToast();
   const d = q.data;
 
@@ -52,6 +54,7 @@ export function PrayerWallPage() {
     }
   };
 
+  const viewed = viewing ? (d?.items.find((p) => p.id === viewing) ?? null) : null;
   const chips: { id: PrayerFilter; label: string; count?: number }[] = [
     { id: "review", label: "Needs review", count: d?.counts.review },
     { id: "published", label: "On the wall", count: d?.counts.published },
@@ -62,9 +65,7 @@ export function PrayerWallPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="5 · Care"
         title="Prayer Wall"
-        tagline={d ? (d.settings.mode === "hold" ? "Every request is read here before it goes on the wall." : "Requests go on the wall at once; reported and flagged ones come back here.") : undefined}
         actions={
           d?.can.settings ? (
             <Button variant="ghost" icon={<Settings2 className="size-4" />} onClick={() => setSettings(true)}>
@@ -85,62 +86,174 @@ export function PrayerWallPage() {
             <Tile label="Prayers on the wall" value={d.week.prayed} icon={<Flame />} accent="teal" hint={`“Pray” taps across ${d.counts.published} requests · ${d.week.posted} new requests this week`} />
           </div>
 
-          <Card className="space-y-3 p-4 sm:p-5">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-              {chips.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={filter === c.id}
-                  onClick={() => setFilter(c.id)}
-                  className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors",
-                    filter === c.id ? "border-maroon-700 bg-maroon-700 text-cream-50" : "border-line bg-white text-muted hover:text-ink",
-                  )}
-                >
-                  {c.label} ({c.count ?? 0})
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <label className="relative block flex-1">
-                <span className="sr-only">Search requests</span>
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-                <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search requests or first names…" className={cn(inputClass(), "pl-10")} />
-              </label>
-              <label className="sm:w-48">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+            {chips.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={filter === c.id}
+                onClick={() => setFilter(c.id)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors",
+                  filter === c.id ? "border-maroon-700 bg-maroon-700 text-cream-50" : "border-line bg-white text-muted hover:text-ink",
+                )}
+              >
+                {c.label} ({c.count ?? 0})
+              </button>
+            ))}
+          </div>
+
+          <DataTable
+            key={filter}
+            rows={d.items}
+            columns={PRAYER_COLUMNS}
+            rowKey={(p) => p.id}
+            itemLabel={["request", "requests"]}
+            searchPlaceholder="Search requests or first names"
+            rowClassName={(p) => {
+              const review = p.status === "pending" || p.status === "hidden";
+              return cn(p.distress.length && review ? "border-l-4 border-l-crit" : review && "border-l-4 border-l-gold-500", p.status === "removed" && "opacity-80");
+            }}
+            toolbar={
+              <label>
                 <span className="sr-only">Category</span>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className={selectClass(!!category)}>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(selectClass(!!category), "h-10 w-auto")}>
                   <option value="">Every category</option>
                   {PRAYER_CATEGORIES.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
                 </select>
               </label>
-            </div>
-          </Card>
-
-          {d.items.length ? (
-            <motion.ul variants={stagger(0.03)} initial="hidden" animate="show" className="space-y-3">
-              {d.items.map((p) => (
-                <PrayerCard key={p.id} p={p} moderate={d.can.moderate} onEdit={() => setEditing(p)} onRemove={() => setRemoving(p)} onWho={() => void lookUp(p)} />
-              ))}
-            </motion.ul>
-          ) : (
-            <Card>
+            }
+            empty={
               <EmptyState icon={<Inbox />} title={filter === "review" ? "Nothing waiting" : "No requests here"}>
-                {filter === "review" ? "Every request has been read. New ones show here as they come in." : "Try another filter or search."}
+                {filter === "review" ? "Every request has been read. New ones show here as they come in." : "Try another filter or category."}
               </EmptyState>
-            </Card>
-          )}
+            }
+            rowActions={(p) => <QuickActions p={p} moderate={d.can.moderate} onView={() => setViewing(p.id)} onEdit={() => setEditing(p)} onRemove={() => setRemoving(p)} />}
+          />
         </>
       )}
 
+      <Dialog open={!!viewed} onClose={() => setViewing(null)} title={viewed ? `${viewed.displayName}'s request` : ""} className="max-w-3xl">
+        {viewed && d ? (
+          <ul className="p-3 sm:p-4">
+            <PrayerCard
+              p={viewed}
+              moderate={d.can.moderate}
+              onEdit={() => {
+                setViewing(null);
+                setEditing(viewed);
+              }}
+              onRemove={() => {
+                setViewing(null);
+                setRemoving(viewed);
+              }}
+              onWho={() => {
+                setViewing(null);
+                void lookUp(viewed);
+              }}
+            />
+          </ul>
+        ) : null}
+      </Dialog>
       <EditDialog post={editing} onClose={() => setEditing(null)} />
       <RemoveDialog post={removing} purgeDays={d?.settings.purgeDays ?? 30} onClose={() => setRemoving(null)} />
       <WhoDialog state={who} onClose={() => setWho(null)} />
       {d ? <SettingsDialog open={settings} settings={d.settings} onClose={() => setSettings(false)} /> : null}
     </motion.div>
+  );
+}
+
+const PRAYER_COLUMNS: Column<PrayerPost>[] = [
+  {
+    id: "request",
+    header: "Request",
+    value: (p) => `${p.displayName} ${p.text}`,
+    exportValue: (p) => p.text,
+    cell: (p) => (
+      <span className="block max-w-xl">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-ink">{p.displayName}</span>
+          <Chip>{KIND_LABEL[p.posterKind]}</Chip>
+          {p.distress.length ? (
+            <Chip tone="crit" icon={<AlertTriangle className="size-3" aria-hidden />}>
+              Care check
+            </Chip>
+          ) : null}
+        </span>
+        <span className="mt-0.5 line-clamp-2 text-sm text-ink/85">{p.text}</span>
+      </span>
+    ),
+  },
+  { id: "category", header: "Category", hideBelow: "md", value: (p) => p.category, cell: (p) => <Chip tone="gold">{p.category}</Chip> },
+  {
+    id: "status",
+    header: "Status",
+    value: (p) => `${PRAYER_STATUS_LABEL[p.status]}${p.answered ? " · Answered" : ""}`,
+    cell: (p) => (
+      <span className="flex flex-wrap gap-1.5">
+        <Chip tone={STATUS_TONE[p.status]}>{PRAYER_STATUS_LABEL[p.status]}</Chip>
+        {p.answered ? <Chip tone="ok">Answered</Chip> : null}
+      </span>
+    ),
+  },
+  {
+    id: "activity",
+    header: "Prayers · reports",
+    hideBelow: "lg",
+    value: (p) => p.prayed,
+    searchable: false,
+    exportValue: (p) => `${p.prayed} praying · ${p.reports.length} reports`,
+    className: "text-xs whitespace-nowrap",
+    cell: (p) => (
+      <span className="flex flex-col gap-0.5">
+        <span className="inline-flex items-center gap-1 font-bold text-gold-800">
+          <Flame className="size-3.5" aria-hidden />
+          {p.prayed}
+        </span>
+        {p.reports.length ? (
+          <span className="inline-flex items-center gap-1 font-bold text-crit">
+            <Flag className="size-3.5" aria-hidden />
+            {p.reports.length}
+          </span>
+        ) : null}
+      </span>
+    ),
+  },
+  { id: "posted", header: "Posted", value: (p) => p.createdAt, searchable: false, exportValue: (p) => formatWhen(p.createdAt), className: "text-xs whitespace-nowrap text-muted", cell: (p) => ago(p.createdAt) },
+];
+
+/** The row's quick moderation: approve or put back, view everything, edit, remove or restore. */
+function QuickActions({ p, moderate, onView, onEdit, onRemove }: { p: PrayerPost; moderate: boolean; onView: () => void; onEdit: () => void; onRemove: () => void }) {
+  const approve = useApprove();
+  const restore = useRestorePrayer();
+  const toast = useToast();
+  const done = (msg: string) => ({ onSuccess: () => toast.show(msg), onError: (e: unknown) => toast.show(errText(e), { tone: "crit" }) });
+  const review = p.status === "pending" || p.status === "hidden";
+  return (
+    <>
+      {moderate && review ? (
+        <RowAction
+          label={p.status === "hidden" ? "Put back on the wall" : "Approve"}
+          icon={<CheckCircle2 />}
+          tone="primary"
+          disabled={approve.isPending}
+          onClick={() => approve.mutate({ id: p.id, rowVer: p.rowVer }, done(p.status === "hidden" ? "Reports dismissed. It's back on the wall." : "Approved. It's on the wall."))}
+        />
+      ) : null}
+      <RowAction label="View, notes and more" icon={<Eye />} onClick={onView} />
+      {moderate ? (
+        p.status === "removed" ? (
+          <RowAction label="Restore to the wall" icon={<RotateCcw />} disabled={restore.isPending} onClick={() => restore.mutate({ id: p.id, rowVer: p.rowVer }, done("Restored to the wall"))} />
+        ) : (
+          <>
+            <RowAction label="Edit" icon={<Pencil />} onClick={onEdit} />
+            <RowAction label="Remove" icon={<Trash2 />} tone="danger" onClick={onRemove} />
+          </>
+        )
+      ) : null}
+    </>
   );
 }
 
@@ -239,7 +352,7 @@ function PrayerCard({ p, moderate, onEdit, onRemove, onWho }: { p: PrayerPost; m
                 onSuccess: () => {
                   setDraft("");
                   setNoting(false);
-                  toast.show("Note added. Only moderators see it.");
+                  toast.show("Note added. Only coordinators see it.");
                 },
                 onError: (err) => toast.show(errText(err), { tone: "crit" }),
               },
@@ -247,8 +360,8 @@ function PrayerCard({ p, moderate, onEdit, onRemove, onWho }: { p: PrayerPost; m
           }}
         >
           <label className="flex-1">
-            <span className="sr-only">Note for moderators</span>
-            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="A note only moderators see…" className={inputClass()} />
+            <span className="sr-only">Note for coordinators</span>
+            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="A note only coordinators see…" className={inputClass()} />
           </label>
           <span className="flex gap-2">
             <Button type="submit" size="sm" variant="dark" loading={note.isPending} disabled={draft.trim().length < 2}>
@@ -420,7 +533,7 @@ function RemoveDialog({ post, purgeDays, onClose }: { post: PrayerPost | null; p
       }
     >
       <p className="mb-4 text-sm text-muted">
-        It comes off the wall now. Moderators can restore it for {purgeDays} days; after that it's deleted for good. The poster isn't told.
+        It comes off the wall now. Coordinators can restore it for {purgeDays} days; after that it's deleted for good. The poster isn't told.
       </p>
       <Field label="Reason" htmlFor="pr-why" error={error ?? undefined} hint="Kept with the request and in the audit log.">
         <input id="pr-why" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Advertising" className={inputClass(!!error)} />
@@ -523,7 +636,7 @@ function SettingsDialog({ open, settings, onClose }: { open: boolean; settings: 
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
             {(
               [
-                ["hold", "Hold for review", "A moderator reads each one first."],
+                ["hold", "Hold for review", "A coordinator reads each one first."],
                 ["publish", "Publish at once", "They go on the wall; reports bring them back here."],
               ] as const
             ).map(([val, label, hint]) => (

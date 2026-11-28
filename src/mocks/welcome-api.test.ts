@@ -24,7 +24,7 @@ beforeAll(() => {
   db.entries.push(ruth);
 });
 
-describe("Guest lookup (FI-34)", () => {
+describe("Guest Lookup (FI-34)", () => {
   it("finds “ruth mensah” and “mensah ruth” alike", () => {
     for (const name of ["ruth mensah", "mensah ruth", "RUTH"]) {
       const r = searchGuests(naomi(), { name });

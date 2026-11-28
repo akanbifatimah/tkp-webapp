@@ -5,7 +5,7 @@ import type { StaffRecord } from "./seed/staff";
 
 /**
  * Staff signatures, used on Grow certificates (docs/API.md §16).
- * Each person keeps one, drawn or uploaded on My signature. The browser trims
+ * Each person keeps one, drawn or uploaded on My Signature. The browser trims
  * it and sends a PNG, so it stays small. A real backend would keep the file in
  * storage and hand out its URL; the mock keeps the data URL itself.
  */

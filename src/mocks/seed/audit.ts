@@ -3,7 +3,7 @@ import type { ConnectRecord } from "./guests";
 import type { StaffRecord } from "./staff";
 
 /**
- * Two weeks of fictional audit history, so the Audit log and the dashboard's
+ * Two weeks of fictional audit history, so the Audit Log and the dashboard's
  * recent activity are not empty on first load. Deterministic: same rows every load
  * (relative to now). Newest first, like the live log.
  */

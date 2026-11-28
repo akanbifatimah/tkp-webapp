@@ -43,9 +43,7 @@ export function GrowDashboardPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-7">
       <PageHeader
-        eyebrow="Grow"
         title={`${greeting()}${first ? `, ${first}` : ""}.`}
-        tagline={d ? "Here's today across your classes." : undefined}
         actions={
           <>
             {d ? (

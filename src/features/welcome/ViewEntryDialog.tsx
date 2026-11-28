@@ -172,6 +172,7 @@ export function ViewEntryDialog({
               rows={[
                 ["Phone", e.phone ? <a href={`tel:${e.phone.replace(/[^\d+]/g, "")}`} className="font-semibold text-maroon-700 hover:underline">{e.phone}</a> : null],
                 ["Email", e.email ? <a href={`mailto:${e.email}`} className="font-semibold text-maroon-700 hover:underline">{e.email}</a> : null],
+                ["Way to contact", e.preferredContact ?? null],
                 ["Best time to visit", e.bestTimeToVisit],
               ]}
             />
@@ -231,7 +232,7 @@ export function ViewEntryDialog({
 /** Fields counted by "Answered x of y questions", as on the live page. */
 function answeredCount(g: GuestEntry) {
   const all: unknown[] = [
-    g.serviceDate, g.serviceType, g.firstName, g.middleName, g.lastName, g.gender, g.maritalStatus, g.dob, g.ageBracket, g.nationality,
+    g.serviceDate, g.serviceType, g.firstName, g.middleName, g.lastName, g.gender, g.maritalStatus, g.dob, g.ageBracket, g.preferredContact,
     g.address, g.apt, g.city, g.state, g.zip, g.country, g.phone, g.email, g.bestTimeToVisit, g.howHeard, g.whoInvitedYou, g.willComeAgain,
     g.giveThoughtToMembership, g.likeToBecomeMember, g.likelyNeverComeAgain, g.ifYesWhy, g.prayerRequest, g.comments,
     ...RATINGS.map((r) => g.ratings[r.key]),

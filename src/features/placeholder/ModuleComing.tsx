@@ -21,9 +21,7 @@ export function ModuleComing({ spec }: { spec: ComingSpec }) {
   return (
     <motion.div variants={stagger(0.06)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow={spec.eyebrow}
         title={spec.title}
-        tagline={spec.tagline}
         actions={<Chip tone="gold" icon={<Hammer className="size-3.5" aria-hidden />}>{spec.milestone}</Chip>}
       />
       <Card className="max-w-3xl">

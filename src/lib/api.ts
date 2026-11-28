@@ -244,7 +244,7 @@ export const api = {
     changePassword: (currentPassword: string, newPassword: string) =>
       request<{ signedOut: true }>("/auth/change-password", { body: { currentPassword, newPassword } }),
   },
-  /** My signature, printed on certificates. */
+  /** My Signature, printed on certificates. */
   signature: {
     get: (signal?: AbortSignal) => request<{ signature: string | null }>("/me/signature", { signal }),
     save: (signature: string) => request<{ signature: string }>("/me/signature", { method: "PUT", body: { signature } }),
@@ -428,7 +428,7 @@ export const api = {
     logDropOffCopy: (list: string) => request<{ logged: true }>("/learn/reports/drop-off/copy", { body: { list } }),
     /** Public, no sign-in (PRD G-12). */
     verifyCertificate: (serial: string) => request<CertificateCheck>(`/public/certificates/${encodeURIComponent(serial)}`),
-    forum: (courseId: string, q: { filter: ForumFilter; q: string; sort: ForumSort; page: number }, signal?: AbortSignal) =>
+    forum: (courseId: string, q: { filter: ForumFilter; q: string; sort: ForumSort; page: number; pageSize?: number }, signal?: AbortSignal) =>
       request<ForumResponse>(`/learn/courses/${courseId}/forum`, { query: q, signal }),
     thread: (id: string, signal?: AbortSignal) => request<ThreadDetail>(`/learn/forum/threads/${id}`, { signal }),
     replyToThread: (id: string, body: string) => request<ThreadDetail>(`/learn/forum/threads/${id}/replies`, { body: { body } }),
@@ -461,7 +461,7 @@ export const api = {
     restore: (key: string) => request<{ restored: true }>(`/welcome/duplicates/dismissed/${key}`, { method: "DELETE" }),
   },
   connect: {
-    queue: (q: { team?: Team; date?: string }, signal?: AbortSignal) =>
+    queue: (q: { team?: Team; date?: string; type?: string }, signal?: AbortSignal) =>
       request<QueueResponse>("/connect/queue", { query: q, signal }),
     assign: (connectId: number, team: Team, memberId: string | null) =>
       request<AssignResponse>("/connect/assign", { body: { connectId, team, memberId } }),

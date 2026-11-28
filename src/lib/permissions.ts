@@ -24,7 +24,7 @@ export const ROLES = [
   "course_author",
   "grader",
   "project_lead",
-  "prayer_moderator",
+  "prayer_coordinator",
   // M10 Events (PRD EV-33): "leader" leads a department; the event team's powers come from grants on each event
   "department_leader",
   "event_team",
@@ -47,7 +47,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   course_author: "Course Author",
   grader: "Grader",
   project_lead: "Project Lead",
-  prayer_moderator: "Prayer Moderator",
+  prayer_coordinator: "Prayer Coordinator",
   department_leader: "Department Leader",
   event_team: "Event Team",
 };
@@ -154,8 +154,8 @@ const REPORTS_SHARE: Permission[] = ["reports.view", "reports.share"];
  */
 const LEARN_OWNER: Permission[] = ["learn.view", "learn.all", "learn.manage", "learn.author", "learn.export"];
 /**
- * Prayer Wall (TKP, 2026-11-26): Prayer Moderators, Church Admin and Tech Admin
- * moderate; Tech Team looks; private requests go to the Prayer Moderators only.
+ * Prayer Wall (TKP, 2026-11-26): Prayer Coordinators, Church Admin and Tech Admin
+ * moderate; Tech Team looks; private requests go to the Prayer Coordinators only.
  */
 const PRAYER_ADMIN: Permission[] = ["prayer.view", "prayer.moderate", "prayer.settings"];
 /** The pastoral team reviews member project posts (Figma PJ5 "Reviewed by the pastoral team within 3 days"). */
@@ -194,7 +194,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   course_author: ["grow.view", "learn.view", "learn.author"],
   grader: ["grow.view", "learn.view"],
   project_lead: ["serve.view", "projects.view", "projects.lead"],
-  prayer_moderator: ["care.view", "prayer.view", "prayer.moderate", "prayer.private"],
+  prayer_coordinator: ["care.view", "prayer.view", "prayer.moderate", "prayer.private"],
   department_leader: ["events.view", "event.create"],
   event_team: ["events.view"],
 };
@@ -205,7 +205,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
 export type Scope = "all" | "team" | "mine";
 
 export type ConnectPolicy = {
-  /** Work queue / log reading scope. */
+  /** Work Queue / log reading scope. */
   scope: Scope;
   /** Teams this role may assign within (AC-02). */
   assignTeams: readonly Team[];
@@ -285,12 +285,12 @@ export const ROLE_SUMMARY: Record<Role, string> = {
   integration_team: "Integration caller: works the guests assigned to them.",
   welcome_lead: "Welcome overview, guest lookup and LCM Metrics; exports guest PDFs; prints QR codes; merges duplicate guests; imports past guest entries.",
   welcome_team: "Welcome overview and guest lookup; prints QR codes.",
-  tkp_member: "Member home only. No staff areas.",
+  tkp_member: "Member Home only. No staff areas.",
   registrar: "Owns Grow: creates and publishes classes, assigns teachers and graders, keeps the rosters and waitlists, exports.",
   course_author: "Teaches the classes the Registrar assigns: builds their sessions and content. Sees only those classes.",
   grader: "Marks the classes the Registrar assigns. Sees only those classes.",
   project_lead: "Coordinates their own projects: edits them, and marks positions filled or closed. Can't approve posts.",
-  prayer_moderator: "Moderates the Prayer Wall and prays over the private requests sent to the prayer team.",
+  prayer_coordinator: "Coordinates the Prayer Wall and prays over the private requests sent to the prayer team.",
   department_leader: "Creates and runs their own department's events, such as 168 Hours of Praise for Music, and chooses who is on each event's team.",
   event_team: "Sees the events they're on the team for. What they can change comes from their role on each event: programme or music coordinator, duty manager or viewer.",
 };
@@ -299,16 +299,16 @@ export const ROLE_SUMMARY: Record<Role, string> = {
 export const PERMISSION_LABEL: Record<Permission, { area: string; label: string }> = {
   "dashboard.view": { area: "Dashboard", label: "Church dashboard" },
   "welcome.overview.view": { area: "Welcome", label: "Overview" },
-  "welcome.lookup.view": { area: "Welcome", label: "Guest lookup" },
+  "welcome.lookup.view": { area: "Welcome", label: "Guest Lookup" },
   "welcome.lcm.view": { area: "Welcome", label: "LCM Metrics" },
   "welcome.export": { area: "Welcome", label: "Export guest PDF" },
-  "connect.queue.view": { area: "Connect", label: "Work queue" },
-  "connect.log.view": { area: "Connect", label: "Log follow-up" },
+  "connect.queue.view": { area: "Connect", label: "Work Queue" },
+  "connect.log.view": { area: "Connect", label: "Log Follow-Up" },
   "connect.scripts.view": { area: "Connect", label: "Scripts" },
   "connect.guestTrack.view": { area: "Connect", label: "Guest Track" },
-  "connect.journey.view": { area: "Connect", label: "Guest journey" },
-  "connect.phaseBoard.view": { area: "Connect", label: "Phase board" },
-  "connect.metrics.view": { area: "Connect", label: "Team metrics" },
+  "connect.journey.view": { area: "Connect", label: "Guest Journey" },
+  "connect.phaseBoard.view": { area: "Connect", label: "Phase Board" },
+  "connect.metrics.view": { area: "Connect", label: "Team Metrics" },
   "belong.view": { area: "Journey", label: "Belong" },
   "grow.view": { area: "Journey", label: "Grow" },
   "care.view": { area: "Journey", label: "Care" },
@@ -316,16 +316,16 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "lead.view": { area: "Journey", label: "Lead" },
   "go.view": { area: "Journey", label: "Go" },
   "transform.view": { area: "Journey", label: "Transform" },
-  "member.home": { area: "Member", label: "Member home" },
+  "member.home": { area: "Member", label: "Member Home" },
   "admin.users": { area: "Admin", label: "Users and roles" },
-  "admin.audit": { area: "Admin", label: "Audit log" },
+  "admin.audit": { area: "Admin", label: "Audit Log" },
   "admin.settings": { area: "Admin", label: "Settings" },
   "config.cells": { area: "Admin", label: "Cells and ZIPs" },
   "config.services": { area: "Admin", label: "Services" },
   "qr.view": { area: "Welcome", label: "QR codes and scan counts" },
   "qr.print": { area: "Welcome", label: "Print QR codes" },
   "qr.manage": { area: "Welcome", label: "Create and change QR codes" },
-  "welcome.duplicates.view": { area: "Welcome", label: "Duplicate guests" },
+  "welcome.duplicates.view": { area: "Welcome", label: "Duplicate Guests" },
   "welcome.duplicates.merge": { area: "Welcome", label: "Merge duplicate guests" },
   "welcome.import": { area: "Welcome", label: "Import past guest entries" },
   "welcome.import.followups": { area: "Welcome", label: "Import follow-up tracker records" },

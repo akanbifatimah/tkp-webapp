@@ -1,8 +1,10 @@
-import { AlarmClock, CalendarDays, CheckCircle2, CircleDashed, UserPlus, UserX, Users } from "lucide-react";
+import { AlarmClock, CalendarDays, CheckCircle2, CircleDashed, Eye, SquarePen, UserPlus, UserX, Users } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, DetailList, DetailSection, RowAction, type Column } from "@/components/ui/DataTable";
+import { Dialog } from "@/components/ui/Dialog";
 import { ConfidentialChip, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { Tile } from "@/components/ui/Tile";
 import { useToast } from "@/components/ui/Toast";
@@ -11,13 +13,13 @@ import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { TEAM_LABEL, type Team } from "@/lib/permissions";
 import { serviceDateLong, serviceDateShort } from "@/lib/time";
-import { CONNECT_TAGLINE, TEAM_SHORT } from "./model";
-import { CellDot, ContactActions, PhaseChip, ProgressDots, TeamSwitch } from "./parts";
+import { TEAM_SHORT } from "./model";
+import { CellDot, ContactActions, PhaseChip, PreferredContact, ProgressDots, TeamSwitch } from "./parts";
 import { connectKeys, useAssign, useQueue } from "./queries";
 import { nextStepLabel } from "./rules";
 import type { ConnectMember, QueueResponse, QueueRow } from "./types";
 
-/** TKP Connect UI-C1 · Work queue: "Who do I need to reach today?" */
+/** TKP Connect UI-C1 · Work Queue: "Who do I need to reach today?" */
 
 export const logHref = (connectId: number, team: Team) => `/connect/log/${connectId}?team=${team}`;
 
@@ -26,29 +28,27 @@ export function QueuePage() {
   const { pathname } = useLocation();
   const team = (params.get("team") as Team | null) ?? undefined;
   const date = params.get("date") ?? undefined;
-  const queue = useQueue(team, date);
+  const type = params.get("type") ?? undefined;
+  const queue = useQueue(team, date, type);
   const d = queue.data;
   const [who, setWho] = useState<string>("all");
 
   // Keep the address in step with what the server chose (latest date, default team).
+  // Not while the previous team's or date's answer is still on screen: syncing then
+  // would write the old team back into the address and undo the click.
   useEffect(() => {
-    // Only while this page owns the address (not while it animates out).
-    if (!d || pathname !== "/connect/queue") return;
-    if (params.get("team") !== d.team || params.get("date") !== d.date) {
-      setParams({ team: d.team, date: d.date }, { replace: true });
+    if (!d || queue.isPlaceholderData || pathname !== "/connect/queue") return;
+    const wantType = d.serviceType === "all" ? null : d.serviceType;
+    if (params.get("team") !== d.team || params.get("date") !== d.date || params.get("type") !== wantType) {
+      setParams({ team: d.team, date: d.date, ...(wantType ? { type: wantType } : {}) }, { replace: true });
     }
-  }, [d, params, setParams, pathname]);
+  }, [d, queue.isPlaceholderData, params, setParams, pathname]);
 
-  useEffect(() => setWho("all"), [team, date]);
+  useEffect(() => setWho("all"), [team, date, type]);
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader
-        eyebrow="Connect · Who do I need to reach today?"
-        title="Work queue"
-        tagline={CONNECT_TAGLINE}
-        actions={<ConfidentialChip />}
-      />
+      <PageHeader title="Work Queue" actions={<ConfidentialChip />} />
 
       {queue.isError && !d ? (
         <QueueError error={queue.error} />
@@ -61,7 +61,8 @@ export function QueuePage() {
           setWho={setWho}
           fetching={queue.isFetching}
           onTeam={(t) => setParams({ team: t })}
-          onDate={(v) => setParams({ team: d.team, date: v })}
+          onDate={(v) => setParams({ team: d.team, date: v, ...(type ? { type } : {}) })}
+          onType={(v) => setParams({ team: d.team, date: d.date, ...(v === "all" ? {} : { type: v }) })}
         />
       )}
     </motion.div>
@@ -82,6 +83,8 @@ function QueueError({ error }: { error: Error }) {
   return <ErrorBanner>{error.message}</ErrorBanner>;
 }
 
+const selectClass = "h-11 min-w-52 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink shadow-card";
+
 function QueueBody({
   data: d,
   who,
@@ -89,6 +92,7 @@ function QueueBody({
   fetching,
   onTeam,
   onDate,
+  onType,
 }: {
   data: QueueResponse;
   who: string;
@@ -96,29 +100,17 @@ function QueueBody({
   fetching: boolean;
   onTeam: (t: Team) => void;
   onDate: (d: string) => void;
+  onType: (t: string) => void;
 }) {
   const co = d.team === "church_office";
   const admin = d.seesWholeTeam;
   const col = co ? "coMemberId" : "itMemberId";
   const all = d.rows;
   const rows = all.filter((r) => (who === "all" ? true : who === "un" ? !r[col] : r[col] === who));
-  const dateLbl = d.date === "all" ? "all service dates" : `${serviceDateLong(d.date)} service`;
+  const dateLbl = `${d.date === "all" ? "all service dates" : `${serviceDateLong(d.date)} service`}${d.serviceType === "all" ? "" : ` · ${d.serviceType}`}`;
 
   return (
     <div className={cn("space-y-6 transition-opacity", fetching && "opacity-70")}>
-      <motion.p variants={fadeUp} className="max-w-3xl text-[15px] text-muted">
-        {co ? (
-          <>
-            Church office makes <b className="text-ink">one</b> welcome call to every guest.
-          </>
-        ) : (
-          <>
-            The Integration Team follows up in <b className="text-ink">3 phases over 12 weeks</b>.
-          </>
-        )}{" "}
-        Every guest has one Church office person and one Integration Team person.
-      </motion.p>
-
       <motion.div variants={fadeUp} className="flex flex-wrap items-end gap-3">
         <TeamSwitch id="queue" teams={d.teams} value={d.team} onChange={onTeam} />
         <label className="grid gap-1">
@@ -126,12 +118,8 @@ function QueueBody({
             <CalendarDays className="size-3.5" aria-hidden />
             Service date
           </span>
-          <select
-            value={d.date}
-            onChange={(e) => onDate(e.target.value)}
-            className="h-11 min-w-56 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink shadow-card"
-          >
-            <option value="all">All service dates</option>
+          <select value={d.date} onChange={(e) => onDate(e.target.value)} className={selectClass}>
+            <option value="all">All service dates (backlog)</option>
             {d.dates.map((x) => (
               <option key={x} value={x}>
                 {serviceDateLong(x)}
@@ -139,28 +127,32 @@ function QueueBody({
             ))}
           </select>
         </label>
+        <label className="grid gap-1">
+          <span className="text-xs font-extrabold tracking-wide text-muted uppercase">Service type</span>
+          <select value={d.serviceType} onChange={(e) => onType(e.target.value)} className={selectClass}>
+            <option value="all">All services</option>
+            {d.serviceTypes.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
         {!admin ? <Chip tone="maroon">Assigned to you · {all.length}</Chip> : null}
-        <p className="basis-full text-xs font-semibold text-muted">
-          Opens on the latest service date · pick “All service dates” to see the backlog
-        </p>
       </motion.div>
 
       <Tiles data={d} rows={rows} who={who} dateLbl={dateLbl} />
 
-      {admin ? <NameButtons members={d.members} rows={all} col={col} who={who} setWho={setWho} /> : null}
-
       {d.truncated ? <p className="text-sm font-semibold text-warn">Showing the first {all.length} guests. Pick one service date to see the rest.</p> : null}
 
-      {!rows.length ? (
+      {!all.length ? (
         <motion.div variants={fadeUp} className="rounded-3xl bg-white shadow-card">
-          <EmptyState icon={<Users />} title={all.length ? "No guests for this person" : admin ? "No open guests" : "No guests assigned to you"}>
-            {all.length ? "Choose Everyone to see the whole list." : `Nothing open for ${dateLbl}. When new guests arrive from the welcome form, they appear here within five minutes.`}
+          <EmptyState icon={<Users />} title={admin ? "No open guests" : "No guests assigned to you"}>
+            {`Nothing open for ${dateLbl}. When new guests arrive from the welcome form, they appear here within five minutes.`}
           </EmptyState>
         </motion.div>
-      ) : admin ? (
-        <AssignList data={d} rows={rows} dateLbl={dateLbl} />
       ) : (
-        <MyGuests data={d} rows={rows} />
+        <GuestTable data={d} rows={rows} all={all} dateLbl={dateLbl} who={who} setWho={setWho} />
       )}
     </div>
   );
@@ -174,7 +166,7 @@ function Tiles({ data: d, rows, who, dateLbl }: { data: QueueResponse; rows: Que
   const all = d.rows;
   const count = (f: (r: QueueRow) => boolean) => rows.filter(f).length;
   const pct = (n: number, of: number) => (of ? Math.round((100 * n) / of) : 0);
-  const key = `${d.team}-${d.date}-${who}`;
+  const key = `${d.team}-${d.date}-${d.serviceType}-${who}`;
 
   let tiles: React.ReactNode;
   if (co) {
@@ -215,7 +207,7 @@ function Tiles({ data: d, rows, who, dateLbl }: { data: QueueResponse; rows: Que
     tiles = (
       <>
         <Tile label="Total guests" value={admin ? rows.length : d.totalGuests} hint={dateLbl} icon={<Users />} accent="teal" />
-        <Tile label="48 hrs overdue" value={count((r) => r.overdue48)} critical icon={<AlarmClock />} />
+        <Tile label="48 hrs overdue" value={count((r) => r.overdue48)} hint="no first contact yet" critical icon={<AlarmClock />} />
         <Tile label="Phase 1" value={count((r) => r.phase === 1)} hint="weeks 1–2" accent="phase" />
         <Tile label="Phase 2" value={count((r) => r.phase === 2)} hint="weeks 3–4" accent="phase" />
         <Tile label="Phase 3" value={count((r) => r.phase === 3)} hint="weeks 5–12" accent="phase" />
@@ -236,9 +228,10 @@ function Tiles({ data: d, rows, who, dateLbl }: { data: QueueResponse; rows: Que
   );
 }
 
-/* ----------------------------------------------------------------- name buttons (FI-53) */
+/* ----------------------------------------------------------------- person filter (FI-53) */
 
-function NameButtons({
+/** "Show numbers for": one person, everyone, or the guests nobody has yet. Drives the tiles and the table. */
+function PersonFilter({
   members,
   rows,
   col,
@@ -251,168 +244,240 @@ function NameButtons({
   who: string;
   setWho: (w: string) => void;
 }) {
-  const btn = (k: string, label: string, n: number, warn = false) => {
-    const on = who === k;
-    return (
-      <button
-        key={k}
-        type="button"
-        onClick={() => setWho(k)}
-        aria-pressed={on}
-        className={cn(
-          "relative inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold transition-colors",
-          on ? "border-ink text-cream-50" : warn ? "border-crit/30 bg-crit-soft text-crit hover:border-crit/60" : "border-line bg-white text-ink hover:border-maroon-200",
-        )}
-      >
-        {on ? <motion.span layoutId="who-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ type: "spring", stiffness: 500, damping: 38 }} /> : null}
-        <span className="relative">{label}</span>
-        <span className={cn("relative rounded-full px-1.5 text-[11px] tabular", on ? "bg-white/20" : "bg-cream-200")}>{n}</span>
-      </button>
-    );
-  };
   return (
-    <motion.div variants={fadeUp} className="flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-xs font-extrabold tracking-wide text-muted uppercase">Show numbers for</span>
-      {btn("all", "Everyone", rows.length)}
-      {members.map((m) => btn(m.id, m.fullName, rows.filter((r) => r[col] === m.id).length))}
-      {btn("un", "Not assigned", rows.filter((r) => !r[col]).length, true)}
-    </motion.div>
+    <label className="flex items-center gap-2">
+      <span className="text-xs font-extrabold tracking-wide whitespace-nowrap text-muted uppercase">Show numbers for</span>
+      <select
+        value={who}
+        onChange={(e) => setWho(e.target.value)}
+        className={cn("h-10 rounded-xl border bg-white px-3 text-sm font-bold", who === "un" ? "border-crit/40 text-crit" : "border-line text-ink")}
+      >
+        <option value="all">Everyone ({rows.length})</option>
+        {members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.fullName} ({rows.filter((r) => r[col] === m.id).length})
+          </option>
+        ))}
+        <option value="un">Not assigned ({rows.filter((r) => !r[col]).length})</option>
+      </select>
+    </label>
   );
 }
 
-/* ----------------------------------------------------------------- whole-team list */
+/* ----------------------------------------------------------------- the table */
 
-function AssignList({ data: d, rows, dateLbl }: { data: QueueResponse; rows: QueueRow[]; dateLbl: string }) {
+function GuestTable({
+  data: d,
+  rows,
+  all,
+  dateLbl,
+  who,
+  setWho,
+}: {
+  data: QueueResponse;
+  rows: QueueRow[];
+  all: QueueRow[];
+  dateLbl: string;
+  who: string;
+  setWho: (w: string) => void;
+}) {
   const co = d.team === "church_office";
+  const admin = d.seesWholeTeam;
+  const col = co ? "coMemberId" : "itMemberId";
+  const [viewing, setViewing] = useState<number | null>(null);
+  const current = viewing === null ? null : (all.find((r) => r.connectId === viewing) ?? null);
+
+  // Members: Church Office not contacted first, Integration 48h overdue first (UI-C1). Admins: API order.
+  const ordered = useMemo(
+    () => (admin ? rows : [...rows].sort((a, b) => (co ? Number(a.coContacted) - Number(b.coContacted) : Number(b.overdue48) - Number(a.overdue48)))),
+    [rows, admin, co],
+  );
+
+  const columns: Column<QueueRow>[] = [
+    {
+      id: "guest",
+      header: "Guest",
+      value: (r) => `${r.firstName} ${r.lastName}`,
+      cell: (r) => (
+        <button type="button" onClick={() => setViewing(r.connectId)} className="text-left">
+          <span className="block font-bold whitespace-nowrap text-maroon-800 hover:underline">
+            {r.firstName} {r.lastName}
+          </span>
+          <CellDot cell={r.cellGroup} />
+        </button>
+      ),
+    },
+    {
+      id: "service",
+      header: "Service",
+      value: (r) => `${r.serviceDate} ${r.serviceType}`,
+      exportValue: (r) => `${r.serviceDate} · ${r.serviceType}`,
+      cell: (r) => (
+        <span className="block leading-tight whitespace-nowrap">
+          <span className="font-semibold text-ink">{serviceDateShort(r.serviceDate)}</span>
+          <span className="block text-xs text-muted">{r.serviceType}</span>
+        </span>
+      ),
+    },
+    {
+      id: "person",
+      header: `${TEAM_SHORT[d.team]} person`,
+      value: (r) => (co ? r.coName : r.itName) ?? "",
+      cell: (r) => <AssignCell data={d} row={r} />,
+    },
+    ...(co
+      ? [
+          {
+            id: "status",
+            header: "Status",
+            value: (r: QueueRow) => (!r.coMemberId ? "" : r.coContacted ? "Contacted" : "Not contacted"),
+            cell: (r: QueueRow) => <CoStatus row={r} />,
+          },
+        ]
+      : [
+          {
+            id: "stage",
+            header: "Stage",
+            value: (r: QueueRow) => r.phase * 100 + r.weekNo,
+            searchable: false,
+            exportValue: (r: QueueRow) => `Phase ${r.phase} · week ${r.weekNo || 1}`,
+            cell: (r: QueueRow) => <PhaseChip phase={r.phase} week={r.weekNo} />,
+          },
+          {
+            id: "clock",
+            header: "Clock",
+            value: (r: QueueRow) => (r.overdue48 ? 0 : r.weekNo || 1),
+            searchable: false,
+            exportValue: (r: QueueRow) => (r.overdue48 ? "48h overdue" : `Week ${r.weekNo || 1} of 12`),
+            cell: (r: QueueRow) => <Clock row={r} />,
+          },
+          {
+            id: "next",
+            header: "Next step",
+            hideBelow: "xl" as const,
+            value: (r: QueueRow) => nextStepLabel(r.phase, r.done[`p${r.phase}` as const]),
+            cell: (r: QueueRow) => <NextStep row={r} />,
+          },
+        ]),
+    {
+      id: "way",
+      header: "Way to contact",
+      hideBelow: "lg",
+      value: (r) => r.preferredContact ?? "",
+      cell: (r) => <PreferredContact value={r.preferredContact} />,
+    },
+  ];
+
   return (
-    <motion.section variants={fadeUp} className="@container rounded-3xl border border-white bg-white shadow-card">
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-4">
-        <h2 className="font-display text-lg font-semibold text-maroon-900">
-          {d.canAssign ? "Assign guests" : "Guests"} · {dateLbl}
-        </h2>
-        <p className="text-xs font-semibold text-muted">
-          {d.canAssign ? "Choose who follows up each guest. " : ""}Call · Text · WhatsApp work only on guests assigned to you. On other members’ guests,{" "}
-          <b>👁 Log</b> opens their log view only.
-        </p>
-      </header>
-
-      {/* Table on wide screens */}
-      <div className="hidden @4xl:block">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="text-xs font-extrabold tracking-wide text-muted uppercase">
-              <th className="px-5 py-3">Guest</th>
-              <th className="px-3 py-3">Service</th>
-              <th className="px-3 py-3">{TEAM_SHORT[d.team]} person</th>
-              {co ? <th className="px-3 py-3">Status</th> : <><th className="px-3 py-3">Stage</th><th className="px-3 py-3">Clock</th><th className="px-3 py-3">Next step</th></>}
-              <th className="px-5 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <motion.tbody variants={stagger(0.025)} initial="hidden" animate="show">
-            <AnimatePresence initial={false}>
-              {rows.map((r) => (
-                <motion.tr
-                  key={r.connectId}
-                  layout="position"
-                  variants={fadeUp}
-                  exit={{ opacity: 0 }}
-                  className={cn("border-t border-line align-middle", !r[co ? "coMemberId" : "itMemberId"] && "bg-crit-soft/40")}
-                >
-                  <td className="px-5 py-3">
-                    <Link to={logHref(r.connectId, d.team)} className="font-bold text-maroon-800 hover:underline">
-                      {r.firstName} {r.lastName}
-                    </Link>
-                    <div className="mt-0.5">
-                      <CellDot cell={r.cellGroup} />
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 whitespace-nowrap text-muted">{serviceDateShort(r.serviceDate)}</td>
-                  <td className="px-3 py-3">
-                    <AssignCell data={d} row={r} />
-                  </td>
-                  {co ? (
-                    <td className="px-3 py-3">
-                      <CoStatus row={r} />
-                    </td>
-                  ) : (
-                    <>
-                      <td className="px-3 py-3">
-                        <PhaseChip phase={r.phase} week={r.weekNo} />
-                      </td>
-                      <td className="px-3 py-3">
-                        <Clock row={r} />
-                      </td>
-                      <td className="px-3 py-3">
-                        <NextStep row={r} />
-                      </td>
-                    </>
-                  )}
-                  <td className="px-5 py-3">
-                    <div className="flex justify-end">
-                      <ContactActions
-                        size="sm"
-                        iconOnly
-                        phone={r.phone}
-                        mine={r[co ? "coMemberId" : "itMemberId"] === d.me.id}
-                        logHref={logHref(r.connectId, d.team)}
-                        viewOnlyLog={!!r[co ? "coMemberId" : "itMemberId"]}
-                      />
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
-            </AnimatePresence>
-          </motion.tbody>
-        </table>
-      </div>
-
-      {/* Cards on phones and narrow screens (UI-G2) */}
-      <motion.ul variants={stagger(0.03)} initial="hidden" animate="show" className="grid gap-3 p-3 @4xl:hidden">
-        {rows.map((r) => {
-          const col = co ? "coMemberId" : "itMemberId";
+    <>
+      <DataTable
+        title={admin ? `${d.canAssign ? "Assign guests" : "Guests"} · ${dateLbl}` : `My guests · ${rows.length}`}
+        rows={ordered}
+        columns={columns}
+        rowKey={(r) => r.connectId}
+        itemLabel={["guest", "guests"]}
+        searchPlaceholder="Search name, cell or person"
+        toolbar={admin ? <PersonFilter members={d.members} rows={all} col={col} who={who} setWho={setWho} /> : undefined}
+        rowClassName={(r) => !r[col] && "bg-crit-soft/40"}
+        rowActions={(r) => {
+          const mine = r[col] === d.me.id;
           return (
-            <motion.li
-              key={r.connectId}
-              layout="position"
-              variants={fadeUp}
-              className={cn("rounded-2xl border p-4", r[col] ? "border-line bg-cream-50/60" : "border-crit/25 bg-crit-soft/40")}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <Link to={logHref(r.connectId, d.team)} className="font-bold text-maroon-800 hover:underline">
-                    {r.firstName} {r.lastName}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <CellDot cell={r.cellGroup} />
-                    <span className="text-xs font-semibold text-muted">Service {serviceDateShort(r.serviceDate)}</span>
-                  </div>
-                </div>
-                {co ? <CoStatus row={r} /> : <Clock row={r} />}
-              </div>
-              {co ? null : (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <PhaseChip phase={r.phase} week={r.weekNo} />
-                  <NextStep row={r} />
-                </div>
+            <>
+              <RowAction label="View details" icon={<Eye />} onClick={() => setViewing(r.connectId)} />
+              {mine ? (
+                <RowAction label="Log follow-up" icon={<SquarePen />} to={logHref(r.connectId, d.team)} tone="primary" />
+              ) : r[col] ? (
+                <RowAction label="Open the log (view only)" icon={<Eye />} to={logHref(r.connectId, d.team)} />
+              ) : (
+                <RowAction label="Log follow-up" icon={<SquarePen />} disabled disabledReason="Not assigned to you" />
               )}
-              <div className="mt-3">
-                <AssignCell data={d} row={r} />
-              </div>
-              <div className="mt-3">
-                <ContactActions phone={r.phone} mine={r[col] === d.me.id} logHref={logHref(r.connectId, d.team)} viewOnlyLog={!!r[col]} />
-              </div>
-            </motion.li>
+            </>
           );
-        })}
-      </motion.ul>
-    </motion.section>
+        }}
+      />
+      <GuestDialog data={d} row={current} onClose={() => setViewing(null)} />
+    </>
+  );
+}
+
+/** "View": everything about the guest in the queue, and the ways to reach them. */
+function GuestDialog({ data: d, row: r, onClose }: { data: QueueResponse; row: QueueRow | null; onClose: () => void }) {
+  const co = d.team === "church_office";
+  const col = co ? "coMemberId" : "itMemberId";
+  const mine = !!r && r[col] === d.me.id;
+  return (
+    <Dialog
+      open={!!r}
+      onClose={onClose}
+      title={r ? `${r.firstName} ${r.lastName}` : ""}
+      meta={
+        r ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {co ? <CoStatus row={r} /> : <PhaseChip phase={r.phase} week={r.weekNo} />}
+            {r.overdue48 ? <Chip tone="crit">48h overdue</Chip> : null}
+            <CellDot cell={r.cellGroup} />
+          </div>
+        ) : null
+      }
+      footer={
+        r ? (
+          <ContactActions
+            phone={r.phone}
+            email={r.email}
+            preferred={r.preferredContact}
+            mine={mine}
+            logHref={logHref(r.connectId, d.team)}
+            viewOnlyLog={!!r[col]}
+          />
+        ) : null
+      }
+    >
+      {r ? (
+        <div className="space-y-4 p-5 sm:p-6">
+          <DetailSection title="Contact">
+            <DetailList
+              items={[
+                ["Phone", r.phone],
+                ["Email", r.email],
+                ["Way to contact", <PreferredContact key="w" value={r.preferredContact} />],
+                ["Cell group", r.cellGroup === "N/A" ? "No cell" : r.cellGroup],
+              ]}
+            />
+          </DetailSection>
+          <DetailSection title="Visit">
+            <DetailList
+              items={[
+                ["Service date", serviceDateLong(r.serviceDate)],
+                ["Service type", r.serviceType],
+                ["Returned for a 2nd visit", r.returned2ndVisit ? "Yes" : "Not yet"],
+                ["Journey", r.status],
+              ]}
+            />
+          </DetailSection>
+          <DetailSection title="Follow-up">
+            <DetailList
+              items={[
+                ["Church office person", r.coName ?? "Not assigned"],
+                ["Integration Team person", r.itName ?? "Not assigned"],
+                ["Church office call", r.coContacted ? "Contacted" : r.coMemberId ? "Not contacted yet" : null],
+                ["Call attempts", r.coAttempts],
+                ["Last call outcome", r.coLastCallOutcome],
+                ["Church office next action", r.coNextAction],
+                ["Phase", `Phase ${r.phase} · week ${r.weekNo || 1} of 12`],
+                ["Next step", <NextStep key="n" row={r} />],
+              ]}
+            />
+          </DetailSection>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }
 
 /** The assign dropdown (FI-54): saves straight away; on error it reverts with a toast. */
 function AssignCell({ data: d, row: r }: { data: QueueResponse; row: QueueRow }) {
   const toast = useToast();
-  const queueKey = useMemo(() => connectKeys.queue(d.team, d.date), [d.team, d.date]);
+  const queueKey = useMemo(() => connectKeys.queue(d.team, d.date, d.serviceType === "all" ? undefined : d.serviceType), [d.team, d.date, d.serviceType]);
   const mutation = useAssign(queueKey);
   const co = d.team === "church_office";
   const current = co ? r.coMemberId : r.itMemberId;
@@ -420,7 +485,7 @@ function AssignCell({ data: d, row: r }: { data: QueueResponse; row: QueueRow })
   const [flash, setFlash] = useState(false);
 
   if (!d.canAssign) {
-    return <span className={cn("text-sm font-semibold", current ? "text-ink" : "text-crit")}>{currentName ?? "— Not assigned —"}</span>;
+    return <span className={cn("text-sm font-semibold whitespace-nowrap", current ? "text-ink" : "text-crit")}>{currentName ?? "— Not assigned —"}</span>;
   }
   return (
     <span className="relative inline-flex items-center">
@@ -443,7 +508,7 @@ function AssignCell({ data: d, row: r }: { data: QueueResponse; row: QueueRow })
           );
         }}
         className={cn(
-          "h-9 w-full max-w-56 rounded-xl border px-2.5 text-[13px] font-bold transition-[border-color,box-shadow] disabled:cursor-wait",
+          "h-9 w-full max-w-56 min-w-40 rounded-xl border px-2.5 text-[13px] font-bold transition-[border-color,box-shadow] disabled:cursor-wait",
           current ? "border-line bg-white text-ink" : "border-crit/40 bg-crit-soft text-crit",
           flash && "border-ok ring-4 ring-ok/15",
         )}
@@ -459,7 +524,7 @@ function AssignCell({ data: d, row: r }: { data: QueueResponse; row: QueueRow })
       </select>
       <AnimatePresence>
         {flash ? (
-          <motion.span initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} className="absolute -right-2 -top-2 grid size-5 place-items-center rounded-full bg-ok text-white shadow-card">
+          <motion.span initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full bg-ok text-white shadow-card">
             <CheckCircle2 className="size-3.5" aria-hidden />
           </motion.span>
         ) : null}
@@ -489,70 +554,6 @@ function NextStep({ row: r }: { row: QueueRow }) {
       <span className="text-[13px] font-semibold text-ink">{nextStepLabel(r.phase, done)}</span>
       <ProgressDots phase={r.phase} done={done} />
     </span>
-  );
-}
-
-/* ----------------------------------------------------------------- member view: my guests */
-
-function MyGuests({ data: d, rows }: { data: QueueResponse; rows: QueueRow[] }) {
-  const co = d.team === "church_office";
-  // Church Office: not contacted first. Integration: 48h overdue first (UI-C1).
-  const sorted = [...rows].sort((a, b) => (co ? Number(a.coContacted) - Number(b.coContacted) : Number(b.overdue48) - Number(a.overdue48)));
-  return (
-    <motion.section variants={fadeUp} className="space-y-3">
-      <h2 className="font-display text-lg font-semibold text-maroon-900">My guests · {rows.length}</h2>
-      <motion.ul variants={stagger(0.04)} initial="hidden" animate="show" className="grid gap-3">
-        {sorted.map((r) => {
-          const crit = co ? !r.coContacted : r.overdue48;
-          const done = r.done[`p${r.phase}` as const];
-          return (
-            <motion.li
-              key={r.connectId}
-              layout="position"
-              variants={fadeUp}
-              className={cn(
-                "grid gap-4 rounded-2xl border bg-white p-4 shadow-card sm:grid-cols-[6.5rem_1fr_auto] sm:items-center",
-                crit ? "border-crit/25" : co ? "border-ok/25" : "border-white",
-              )}
-            >
-              <div className={cn("flex items-baseline gap-2 rounded-xl px-3 py-2 sm:flex-col sm:gap-0", crit ? "bg-crit-soft text-crit" : co ? "bg-ok-soft text-ok" : "bg-cream-200 text-ink")}>
-                <b className="text-[15px] leading-tight whitespace-nowrap">
-                  {co ? (r.coContacted ? "Contacted" : "Not yet") : r.overdue48 ? "48h overdue" : `Wk ${r.weekNo || 1}`}
-                </b>
-                <span className="text-xs font-semibold opacity-80">{co ? (r.coContacted ? "call logged" : "one call") : "of 12"}</span>
-              </div>
-              <div className="min-w-0">
-                <Link to={logHref(r.connectId, d.team)} className="text-[16px] font-bold text-maroon-800 hover:underline">
-                  {r.firstName} {r.lastName}
-                </Link>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  {co ? null : <PhaseChip phase={r.phase} />}
-                  <Chip>Service {serviceDateShort(r.serviceDate)}</Chip>
-                  {co ? <CoStatus row={r} /> : null}
-                  <CellDot cell={r.cellGroup} />
-                </div>
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-                  {co ? (
-                    r.coContacted ? (
-                      "Done — the Integration Team carries the 12 weeks."
-                    ) : (
-                      <>
-                        <b className="text-ink">Next step:</b> one welcome call, then Log it.
-                      </>
-                    )
-                  ) : (
-                    <>
-                      <b className="text-ink">Next step:</b> {nextStepLabel(r.phase, done)} <ProgressDots phase={r.phase} done={done} />
-                    </>
-                  )}
-                </p>
-              </div>
-              <ContactActions phone={r.phone} mine logHref={logHref(r.connectId, d.team)} viewOnlyLog={false} />
-            </motion.li>
-          );
-        })}
-      </motion.ul>
-    </motion.section>
   );
 }
 

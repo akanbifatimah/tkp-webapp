@@ -63,6 +63,8 @@ export type GuestSearchResponse = { items: GuestItem[]; total: number; truncated
 export type GuestRecord = GuestItem & {
   middleName: string | null;
   email: string | null;
+  /** "Way to Contact" (welcome form, Nov 2026); null on older entries. */
+  preferredContact: string | null;
   address: string | null;
   apt: string | null;
   state: string | null;

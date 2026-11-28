@@ -9,7 +9,7 @@ import { PROJECT_STATUS_LABEL, type Ministry, type ProjectStatus } from "./proje
 const STATUS_TONE: Record<ProjectStatus, ChipTone> = { submitted: "gold", changes: "warn", live: "ok", declined: "crit", closed: "neutral" };
 export const ProjectStatusChip = ({ status }: { status: ProjectStatus }) => <Chip tone={STATUS_TONE[status]}>{PROJECT_STATUS_LABEL[status]}</Chip>;
 
-const ICON: Record<Ministry, ReactNode> = {
+export const ICON: Record<Ministry, ReactNode> = {
   Media: <Clapperboard />,
   Music: <Music />,
   Education: <BookOpen />,

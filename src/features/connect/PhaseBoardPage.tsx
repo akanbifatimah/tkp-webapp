@@ -9,15 +9,15 @@ import { fadeUp, stagger } from "@/lib/motion";
 import type { Team } from "@/lib/permissions";
 import { churchDate, serviceDateShort } from "@/lib/time";
 import { DraftNotice } from "./DraftNotice";
-import { CONNECT_TAGLINE, PHASES, type Phase } from "./model";
+import { PHASES, type Phase } from "./model";
 import { CellDot, ProgressDots, TeamSwitch } from "./parts";
 import { useQueue } from "./queries";
 import type { QueueRow } from "./types";
 
 /**
- * TKP Connect UI-C6 (PLANNED) · Phase board: every open guest by phase, as
+ * TKP Connect UI-C6 (PLANNED) · Phase Board: every open guest by phase, as
  * cards with the assignee. Read-only: guests move between phases only when
- * “Phase n Complete” is ticked on Log follow-up (BR-12), so no drag and drop.
+ * “Phase n Complete” is ticked on Log Follow-Up (BR-12), so no drag and drop.
  */
 
 /** Planned length of each phase in days (Phase 1 weeks 1–2, Phase 2 weeks 3–4, Phase 3 weeks 5–12). */
@@ -40,7 +40,7 @@ export function PhaseBoardPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Connect · 12 weeks at a glance" title="Phase board" tagline={CONNECT_TAGLINE} actions={<ConfidentialChip />} />
+      <PageHeader title="Phase Board" actions={<ConfidentialChip />} />
       <DraftNotice questions="Q12, Q13">
         Columns follow today’s phases (no Guest Track or Paused columns from the older mockup). Who sees the board, including the Church Office, is still to be confirmed.
       </DraftNotice>
@@ -79,7 +79,7 @@ export function PhaseBoardPage() {
                 ))}
             </div>
             <p className="flex items-center gap-1.5 text-xs text-muted">
-              <Info className="size-3.5" aria-hidden /> Amber cards have stayed past the phase’s planned length. Tap a card for the guest’s journey.
+              <Info className="size-3.5" aria-hidden /> Amber: past the phase’s planned length
             </p>
           </motion.div>
 

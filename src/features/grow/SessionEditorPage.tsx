@@ -255,10 +255,8 @@ function Editor({ c, s }: { c: CourseDetail; s: Session | null }) {
           Back to {c.title}
         </button>
       </motion.div>
-      <PageHeader
-        eyebrow={c.title}
-        title={s ? `Session ${s.number}: ${s.title}` : "Add a session"}
-        tagline={canEdit ? "The video, study notes and takeaways people see for this session." : "You can read this session. Its teachers and the Registrar change it."}
+      <PageHeader meta={c.title}
+        title={s ? `Session ${s.number}: ${s.title}` : "Add a Session"}
         actions={
           s && canEdit ? (
             s.state === "published" ? (

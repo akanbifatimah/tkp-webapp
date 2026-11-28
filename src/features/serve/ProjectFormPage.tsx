@@ -124,7 +124,7 @@ function Form({ existing }: { existing: ProjectDetail | null }) {
           {existing ? `Back to ${existing.name}` : "Back to projects"}
         </button>
       </motion.div>
-      <PageHeader eyebrow="6 · Serve" title={existing ? "Edit project" : "New project"} tagline={existing ? existing.name : reviewer ? "It goes live in the app when you publish." : "It goes to the pastoral team for review."} />
+      <PageHeader meta={existing ? existing.name : undefined} title={existing ? "Edit Project" : "New Project"} />
       {banner ? <ErrorBanner>{banner}</ErrorBanner> : null}
 
       <Section n={1} title="Project details" hint="Introduce the initiative to the church family.">

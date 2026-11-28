@@ -122,7 +122,7 @@ Request: `{ "ticket": "…" }`. 200: a new `mfa` object (same ticket, new code; 
 
 | Field | Values |
 |---|---|
-| `roles[]` | `tech_admin`, `tech_team`, `lead_pastor`, `church_admin`, `church_office_admin`, `church_office`, `integration_admin`, `integration_team`, `welcome_lead`, `welcome_team`, `tkp_member`, and for the PRD modules `registrar`, `course_author`, `grader`, `project_lead`, `prayer_moderator` |
+| `roles[]` | `tech_admin`, `tech_team`, `lead_pastor`, `church_admin`, `church_office_admin`, `church_office`, `integration_admin`, `integration_team`, `welcome_lead`, `welcome_team`, `tkp_member`, and for the PRD modules `registrar`, `course_author`, `grader`, `project_lead`, `prayer_coordinator` |
 | `connectTeam` | `church_office`, `integration`, `both`, or `null` (doc 02) |
 | `isTeamAdmin` | true for Church Office Admin and Integration Admin |
 
@@ -206,20 +206,22 @@ Follows TKP Connect API-C1…C6 (`integration-app/harris-consult/04-app-function
 - A team role without a follow-up team gets `403 NO_FOLLOW_UP_TEAM` "You are not on a follow-up team yet. Ask the team lead to add you."
 - Roles without Connect get `403 FORBIDDEN` "Access Denied, restricted to the church office or integration team members only".
 
-### `GET /connect/queue?team=&date=` (API-C1)
+### `GET /connect/queue?team=&date=&type=` (API-C1)
 
-`date` is `YYYY-MM-DD` or `all`. The default is the **latest service date that has Active journeys**. Rows are Active journeys only, ordered by service date (newest first), last name, then first name. Capped at 1,500 (`truncated`).
+`date` is `YYYY-MM-DD` or `all`. `type` (added Nov 2026) is a service name such as `Sunday 2nd Service`, or `all`; Sundays have more than one service. A type not held on the chosen date falls back to `all`. The response echoes `serviceType` and lists `serviceTypes`, the types with Active journeys on the chosen date. The default is the **latest service date that has Active journeys**. Rows are Active journeys only, ordered by service date (newest first), last name, then first name. Capped at 1,500 (`truncated`).
 
 ```json
 {
   "me": { "id": "u08", "fullName": "Joy Ibekwe" },
   "team": "integration", "teams": ["integration"], "date": "2026-11-15", "dates": ["2026-11-15", "2026-11-08"],
+  "serviceType": "all", "serviceTypes": ["Sunday 1st Service", "Sunday 2nd Service"],
   "seesWholeTeam": true, "canAssign": true,
   "members": [{ "id": "u09", "fullName": "Tobi Martins", "isTeamAdmin": false }],
   "totalGuests": 8, "truncated": false,
   "rows": [{
     "connectId": 106, "guestId": 5106, "serviceDate": "2026-11-15", "serviceType": "Sunday 1st Service",
-    "firstName": "Victor", "lastName": "Harris", "phone": "(281) 555-0139", "cellGroup": "Red",
+    "firstName": "Victor", "lastName": "Harris", "phone": "(281) 555-0139", "email": "victor.harris@example.com",
+    "preferredContact": "WhatsApp", "cellGroup": "Red",
     "clockStartAt": "2026-11-15T16:42:00Z", "status": "Active", "phase": 1, "weekNo": 1,
     "coMemberId": "u06", "coName": "Lydia Fashola", "itMemberId": "u10", "itName": "Hannah Greene",
     "coContacted": false, "coAttempts": 0, "coLastCallOutcome": null, "coNextAction": null,
@@ -228,6 +230,7 @@ Follows TKP Connect API-C1…C6 (`integration-app/harris-consult/04-app-function
 }
 ```
 
+- `email` and `preferredContact` (added Nov 2026) come from the welcome form. `preferredContact` is the guest’s **Way to Contact**: `Phone Call`, `Text Message`, `WhatsApp`, `Email`, or `null` on older entries. Connect offers Email as a way to contact alongside Call, Text and WhatsApp.
 - `weekNo` follows BR-15: whole weeks since the service date + 1, in church time.
 - `overdue48` follows BR-13: Active, Phase 1, no *48 Hr Welcome* tick, more than 48 h since `clockStartAt`.
 - `coContacted` means at least one saved Church Office log.
@@ -2005,9 +2008,11 @@ The mock is `src/mocks/grow-forum.ts`, with its seed in `src/mocks/seed/forum.ts
 - **Staff read, reply as pastors and moderate** here: the class's teachers and the Registrar.
 - **Graders, Church Admin and Tech Team** can read only. They never see hidden posts.
 
-### `GET /learn/courses/{id}/forum?filter=&q=&sort=&page=`
+### `GET /learn/courses/{id}/forum?filter=&q=&sort=&page=&pageSize=`
 
-`{ course: { id, title, enrolled, moderators }, stats: { threads, needsPastor, participation, participants }, counts, pinned, items, page, pageSize: 10, total, can: { moderate, reply } }`
+`{ course: { id, title, enrolled, moderators }, stats: { threads, needsPastor, participation, participants }, counts, pinned, items, page, pageSize, total, can: { moderate, reply } }`
+
+- **`pageSize`:** 5–100, default 10 (the table’s rows-per-page choice).
 
 - **`filter`:** `all`, `pastor` ("Pastor replies needed"), `reflection`, `prayer`, `question` or `testimony`. The Figma has the first five; testimonies are the Figma's "Uplifting testimony" tag.
 - **`q`:** searches titles, posts and author names.
@@ -2087,9 +2092,9 @@ The mock is `src/mocks/prayer-api.ts`, with its seed in `src/mocks/seed/prayer.t
 
 | Key | Who | Lets them |
 |---|---|---|
-| `prayer.view` | Tech Admin, Tech Team, Church Admin, Prayer Moderator | The moderation queue |
-| `prayer.moderate` | Tech Admin, Church Admin, Prayer Moderator | Approve, edit, remove, restore, notes, "Who posted?" |
-| `prayer.private` | **Prayer Moderator only** | Private requests to the prayer team |
+| `prayer.view` | Tech Admin, Tech Team, Church Admin, Prayer Coordinator | The moderation queue |
+| `prayer.moderate` | Tech Admin, Church Admin, Prayer Coordinator | Approve, edit, remove, restore, notes, "Who posted?" |
+| `prayer.private` | **Prayer Coordinator only** | Private requests to the prayer team |
 | `prayer.settings` | Tech Admin, Church Admin | Prayer Wall settings |
 
 - **Private requests are the one thing the Tech Admin doesn't see.** TKP chose to keep them to the prayer team.
@@ -2099,10 +2104,10 @@ The mock is `src/mocks/prayer-api.ts`, with its seed in `src/mocks/seed/prayer.t
 ### Request states
 
 `pending`, then `published`, `hidden` or `removed`:
-- **`pending`:** waiting for a moderator. Every new request starts here while the setting is **hold for review**, TKP's choice. A request that trips the care check starts here in either mode.
+- **`pending`:** waiting for a coordinator. Every new request starts here while the setting is **hold for review**, TKP's choice. A request that trips the care check starts here in either mode.
 - **`published`:** on the wall.
-- **`hidden`:** taken off the wall automatically after enough reports (PR-5), waiting for a moderator.
-- **`removed`:** taken down by a moderator, or because its retention period ended. It's kept for the purge days, then deleted for good (PR-11). It can be restored until then.
+- **`hidden`:** taken off the wall automatically after enough reports (PR-5), waiting for a coordinator.
+- **`removed`:** taken down by a coordinator, or because its retention period ended. It's kept for the purge days, then deleted for good (PR-11). It can be restored until then.
 
 ### Staff routes
 

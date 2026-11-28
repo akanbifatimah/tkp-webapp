@@ -38,7 +38,7 @@ export const PERIOD_LABEL: Record<Period, string> = {
 export const REPORTS: ReportDef[] = [
   {
     id: "lcm-pack",
-    title: "Leadership monthly pack",
+    title: "Leadership Monthly Pack",
     summary: "The Leadership Council Meeting report: guests month over month and year to date, who is visiting, where from, ratings, emerging ZIPs, follow-up and growth.",
     source: "Welcome form and Connect",
     covers: "W-8, PL-1",
@@ -50,7 +50,7 @@ export const REPORTS: ReportDef[] = [
   },
   {
     id: "ratings-referrals",
-    title: "Ratings and referrals",
+    title: "Ratings and Referrals",
     summary: "Average rating per area with the low ratings, how guests heard of the church, who invited them, where they live and the cell group split.",
     source: "Welcome form",
     covers: "W-10, PL-2",
@@ -62,7 +62,7 @@ export const REPORTS: ReportDef[] = [
   },
   {
     id: "ytd-service-location",
-    title: "Year to date by service and location",
+    title: "Year to Date by Service and Location",
     summary: "First-time guests this year against the same months last year, by month, by service, by cell group and by city.",
     source: "Welcome form",
     covers: "W-11, PL-2",
@@ -86,7 +86,7 @@ export const REPORTS: ReportDef[] = [
   },
   {
     id: "team-metrics",
-    title: "Follow-up team metrics",
+    title: "Follow-Up Team Metrics",
     summary: "Each caller's and team's follow-up: on-time calls, outcomes, phase progress.",
     source: "Connect",
     covers: "C-9",
@@ -98,7 +98,7 @@ export const REPORTS: ReportDef[] = [
   },
   {
     id: "executive",
-    title: "Executive snapshot",
+    title: "Executive Snapshot",
     summary: "The church dashboard: this week's guests, follow-up health, cells and alerts at a glance.",
     source: "All modules",
     covers: "PL-5",

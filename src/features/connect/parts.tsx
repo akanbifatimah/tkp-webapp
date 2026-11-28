@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, MessageCircle, MessageSquareText, Phone, SquarePen } from "lucide-react";
+import { Check, Copy, Eye, Mail, MessageCircle, MessageSquareText, Phone, SquarePen, Star } from "lucide-react";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -87,8 +87,29 @@ export function ProgressDots({ phase, done }: { phase: Phase; done: number }) {
  * Call · Text · WhatsApp · Log (FI-55). Active only for your own guests; for
  * whole-team viewers 👁 Log opens other people's guests view only.
  */
+/** "Way to Contact" on the welcome form → the matching action. */
+export const PREFERRED_ACTION: Record<string, "Call" | "Text" | "WhatsApp" | "Email"> = {
+  "Phone Call": "Call",
+  "Text Message": "Text",
+  WhatsApp: "WhatsApp",
+  Email: "Email",
+};
+
+/** The guest's preferred way to be contacted, as a small chip. */
+export function PreferredContact({ value }: { value: string | null | undefined }) {
+  if (!value) return <span className="text-sm text-muted">Not given</span>;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-gold-100 px-2.5 py-1 text-xs leading-none font-bold whitespace-nowrap text-gold-800">
+      <Star className="size-3 fill-current" aria-hidden />
+      {value}
+    </span>
+  );
+}
+
 export function ContactActions({
   phone,
+  email = null,
+  preferred = null,
   mine,
   logHref,
   viewOnlyLog,
@@ -96,6 +117,9 @@ export function ContactActions({
   iconOnly = false,
 }: {
   phone: string | null;
+  email?: string | null;
+  /** "Way to Contact" from the welcome form; that action gets a gold star. */
+  preferred?: string | null;
   mine: boolean;
   logHref: string;
   viewOnlyLog: boolean;
@@ -112,14 +136,27 @@ export function ContactActions({
   const off = "border-line/70 bg-cream-50 text-muted/50";
   const offReason = "Assigned to someone else. Only they can call and log.";
 
-  const action = (label: string, icon: ReactNode, href: string | null, external?: boolean) =>
+  const pref = preferred ? PREFERRED_ACTION[preferred] : undefined;
+  const star = (label: string) =>
+    pref === label ? (
+      <span className="absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-gold-500 text-white ring-2 ring-white" aria-hidden>
+        <Star className="size-2.5 fill-current" />
+      </span>
+    ) : null;
+  const action = (label: string, icon: ReactNode, href: string | null, external?: boolean, missing = "No phone number") =>
     mine && href ? (
-      <a href={href} title={iconOnly ? label : undefined} className={cn(base, on, iconOnly && "w-8 px-0")} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+      <a
+        href={href}
+        title={pref === label ? `${label} (preferred)` : iconOnly ? label : undefined}
+        className={cn(base, on, "relative", iconOnly && "w-8 px-0", pref === label && "border-gold-400")}
+        {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      >
         {icon}
-        <span className={iconOnly ? "sr-only" : "max-sm:sr-only"}>{label}</span>
+        <span className={iconOnly ? "sr-only" : "max-sm:sr-only"}>{label}{pref === label ? " (preferred)" : ""}</span>
+        {star(label)}
       </a>
     ) : (
-      <Tooltip label={!mine ? offReason : "No phone number"}>
+      <Tooltip label={!mine ? offReason : missing}>
         <span className={cn(base, off, iconOnly && "w-8 px-0")} aria-disabled="true">
           {icon}
           <span className={iconOnly ? "sr-only" : "max-sm:sr-only"}>{label}</span>
@@ -132,6 +169,7 @@ export function ContactActions({
       {action("Call", <Phone className="size-3.5" aria-hidden />, d ? `tel:${d}` : null)}
       {action("Text", <MessageSquareText className="size-3.5" aria-hidden />, d ? `sms:${d}` : null)}
       {action("WhatsApp", <MessageCircle className="size-3.5" aria-hidden />, d ? `https://wa.me/${waNumber(phone)}` : null, true)}
+      {action("Email", <Mail className="size-3.5" aria-hidden />, email ? `mailto:${email}` : null, false, "No email address")}
       {mine ? (
         <Link to={logHref} className={cn(base, "border-ink bg-ink text-cream-50 hover:bg-maroon-900")}>
           <SquarePen className="size-3.5" aria-hidden />

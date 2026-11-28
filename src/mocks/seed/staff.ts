@@ -92,8 +92,8 @@ export const STAFF: StaffRecord[] = [
   s("u22", "Esther Oyelaran", ["course_author"], null),
   s("u24", "Kemi Adebayo", ["grader"], null),
   // Care (M9): the Intercessory Prayer Secretaries named in the Figma Prayer Wall
-  s("u25", "Folasade Ayeni", ["prayer_moderator"], null),
-  s("u26", "Tiwa Bakare", ["prayer_moderator"], null),
+  s("u25", "Folasade Ayeni", ["prayer_coordinator"], null),
+  s("u26", "Tiwa Bakare", ["prayer_coordinator"], null),
   // Serve (M9): a Project Lead, the Figma's "Emmanuel K. · Project Lead"
   s("u27", "Emmanuel Kalu", ["project_lead"], null),
   // Events (M10): the Music department's leader, who owns 168 Hours of Praise, and the 168HOP team

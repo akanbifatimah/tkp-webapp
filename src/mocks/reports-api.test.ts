@@ -162,7 +162,7 @@ describe("reports: schedules", () => {
 
   it("create, change, pause, send now, delete; every step audited", () => {
     const s = must(createSchedule(user(CHURCH_ADMIN), input));
-    expect(s).toMatchObject({ reportTitle: "Year to date by service and location", active: true, recipients: [{ id: PASTOR, name: "Samuel Bankole" }], rowVer: 1 });
+    expect(s).toMatchObject({ reportTitle: "Year to Date by Service and Location", active: true, recipients: [{ id: PASTOR, name: "Samuel Bankole" }], rowVer: 1 });
     expect(s.nextRunAt).not.toBeNull();
     expect(code(createSchedule(user(CHURCH_ADMIN), input))).toBe("NAME_TAKEN");
     expect(code(createSchedule(user(CHURCH_ADMIN), { ...input, name: "x2", frequency: "monthly", day: 31 }))).toBe("VALIDATION_FAILED");

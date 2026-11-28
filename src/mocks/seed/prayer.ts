@@ -136,7 +136,7 @@ export function seedPrayer(now = Date.now()) {
   });
   const posts = [...REVIEW.map(make), ...WALL.map(make)];
 
-  // Taken off the wall by reports (PR-5), waiting for a moderator.
+  // Taken off the wall by reports (PR-5), waiting for a coordinator.
   posts.push(
     make([
       "Everyone should come to my prayer meeting on Saturday, call 832 for details and bring your friends",

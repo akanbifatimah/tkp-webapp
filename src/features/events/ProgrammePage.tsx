@@ -90,10 +90,8 @@ function View({ p }: { p: ProgrammeResponse }) {
           <ArrowLeft className="size-4" aria-hidden /> {p.event.name}
         </Link>
       </motion.div>
-      <PageHeader
-        eyebrow={p.event.name}
+      <PageHeader meta={`${p.slots.length} slots over ${p.days.length} days, in ${zoneLabel(tz).toLowerCase()}.${p.can.edit ? " Changes save as you go." : ""}`}
         title="Programme"
-        tagline={`${p.slots.length} slots over ${p.days.length} days, in ${zoneLabel(tz).toLowerCase()}.${p.can.edit ? " Changes save as you go." : ""}`}
         actions={
           <>
             <div className="inline-flex rounded-xl border border-line bg-white p-1" role="group" aria-label="View">
@@ -116,7 +114,7 @@ function View({ p }: { p: ProgrammeResponse }) {
             </div>
             {p.can.directory ? (
               <Button variant="ghost" icon={<Users className="size-4" />} onClick={() => void navigate("/events/people")}>
-                People directory
+                People Directory
               </Button>
             ) : null}
           </>

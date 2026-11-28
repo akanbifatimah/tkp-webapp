@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, type Column } from "@/components/ui/DataTable";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
@@ -49,10 +50,8 @@ export function ImportWizardPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader
-        eyebrow={`Import · ${IMPORT_KIND_LABEL[job.kind]}`}
+      <PageHeader meta={`${IMPORT_KIND_LABEL[job.kind]} · ${fileSize(job.fileSize)} · ${job.counts.total} rows${job.status === "draft" ? ` · kept until ${formatWhen(job.expiresAt)}` : ""}`}
         title={job.fileName}
-        tagline={`${fileSize(job.fileSize)} · ${job.counts.total} rows${job.status === "draft" ? ` · kept until ${formatWhen(job.expiresAt)}` : ""}`}
         actions={
           <>
             <Link to="/welcome/import" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold text-ink hover:border-maroon-200">
@@ -311,16 +310,13 @@ const STATUS_CHIP: Record<RowStatus, { label: string; tone: "ok" | "gold" | "neu
   error: { label: "To fix", tone: "crit" },
 };
 type Filter = RowStatus | "all" | "warnings";
-const PAGE = 50;
 
 export function PreviewTable({ job, readOnly }: { job: ImportJob; readOnly?: boolean }) {
   const [filter, setFilter] = useState<Filter>(job.counts.error && !readOnly ? "error" : "all");
-  const [page, setPage] = useState(0);
   const rows = useMemo(
     () => job.rows.filter((r) => filter === "all" || (filter === "warnings" ? r.warnings.length > 0 : r.status === filter)),
     [job.rows, filter],
   );
-  const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
   const pills: [Filter, string, number][] = [
     ["all", "All", job.counts.total],
     ["new", "New", job.counts.new],
@@ -330,89 +326,78 @@ export function PreviewTable({ job, readOnly }: { job: ImportJob; readOnly?: boo
     ["warnings", "With a warning", job.counts.warnings],
   ];
   const guests = job.kind === "guests";
+  const who = (r: ImportPreviewRow) => (guests ? [r.values.firstName, r.values.lastName].filter(Boolean).join(" ") || "No name" : (r.values.caller ?? "No caller"));
+
+  const columns: Column<ImportPreviewRow>[] = [
+    { id: "row", header: "Row", value: (r) => r.rowNo, className: "font-semibold text-muted tabular", cell: (r) => r.rowNo },
+    {
+      id: "status",
+      header: "Status",
+      value: (r) => STATUS_CHIP[r.status].label,
+      cell: (r) => (
+        <>
+          <Chip tone={STATUS_CHIP[r.status].tone}>{STATUS_CHIP[r.status].label}</Chip>
+          {r.fixed.length ? <span className="mt-1 block text-xs text-muted">Fixed here</span> : null}
+        </>
+      ),
+    },
+    { id: "when", header: guests ? "Visit" : "Contact", sortable: false, className: "text-ink", cell: (r) => (guests ? <VisitCell r={r} /> : <ContactCell r={r} />) },
+    {
+      id: "who",
+      header: guests ? "Guest" : "Caller",
+      value: (r) => `${who(r)} ${r.values.phone ?? ""} ${r.values.email ?? ""}`,
+      className: "text-ink",
+      cell: (r) =>
+        guests ? (
+          <>
+            <b>{who(r)}</b>
+            <span className="block text-xs text-muted">{[r.values.phone, r.values.email].filter(Boolean).join(" · ") || "No phone or email"}</span>
+          </>
+        ) : (
+          <>
+            <b>{who(r)}</b>
+            <span className="block text-xs text-muted">
+              {r.values.team} · {r.values.method}
+            </span>
+          </>
+        ),
+    },
+    { id: "match", header: "Matched to", hideBelow: "md", value: (r) => r.match ?? "", className: "text-xs text-ink", cell: (r) => r.match ?? "—" },
+    { id: "issues", header: "What to know", sortable: false, className: "align-top", cell: (r) => <Issues r={r} job={job} readOnly={readOnly} /> },
+  ];
 
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Show rows">
-        {pills.map(([id, label, n]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={filter === id}
-            onClick={() => {
-              setFilter(id);
-              setPage(0);
-            }}
-            className={cn(
-              "h-8 rounded-full border px-3 text-xs font-bold transition-colors",
-              filter === id ? "border-maroon-700 bg-maroon-700 text-cream-50" : "border-line bg-white text-ink hover:border-maroon-200",
-            )}
-          >
-            {label} · {n}
-          </button>
-        ))}
-      </div>
-      {/* relative: keeps the sr-only labels in the Fix cells inside this scroll box on phones. */}
-      <div className="relative overflow-x-auto rounded-2xl border border-line bg-white">
-        <table className="w-full min-w-200 text-left text-sm">
-          <thead className="bg-cream-100 text-xs text-muted">
-            <tr>
-              <th className="px-3 py-2 font-bold">Row</th>
-              <th className="px-3 py-2 font-bold">Status</th>
-              <th className="px-3 py-2 font-bold">{guests ? "Visit" : "Contact"}</th>
-              <th className="px-3 py-2 font-bold">{guests ? "Guest" : "Caller"}</th>
-              <th className="px-3 py-2 font-bold">Matched to</th>
-              <th className="px-3 py-2 font-bold">What to know</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {shown.map((r) => (
-              <tr key={r.rowNo} className={cn("align-top", r.status === "error" && "bg-crit-soft/30")}>
-                <td className="px-3 py-2.5 font-semibold text-muted tabular">{r.rowNo}</td>
-                <td className="px-3 py-2.5">
-                  <Chip tone={STATUS_CHIP[r.status].tone}>{STATUS_CHIP[r.status].label}</Chip>
-                  {r.fixed.length ? <span className="mt-1 block text-xs text-muted">Fixed here</span> : null}
-                </td>
-                <td className="px-3 py-2.5 text-ink">{guests ? <VisitCell r={r} /> : <ContactCell r={r} />}</td>
-                <td className="px-3 py-2.5 text-ink">
-                  {guests ? (
-                    <>
-                      <b>{[r.values.firstName, r.values.lastName].filter(Boolean).join(" ") || "No name"}</b>
-                      <span className="block text-xs text-muted">{[r.values.phone, r.values.email].filter(Boolean).join(" · ") || "No phone or email"}</span>
-                    </>
-                  ) : (
-                    <>
-                      <b>{r.values.caller ?? "No caller"}</b>
-                      <span className="block text-xs text-muted">
-                        {r.values.team} · {r.values.method}
-                      </span>
-                    </>
-                  )}
-                </td>
-                <td className="px-3 py-2.5 text-xs text-ink">{r.match ?? "—"}</td>
-                <td className="px-3 py-2.5">
-                  <Issues r={r} job={job} readOnly={readOnly} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!shown.length ? <p className="px-4 py-6 text-center text-sm text-muted">No rows here.</p> : null}
-      </div>
-      {rows.length > PAGE ? (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <span className="text-muted">
-            {page * PAGE + 1}–{Math.min(rows.length, (page + 1) * PAGE)} of {rows.length}
-          </span>
-          <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            Previous
-          </Button>
-          <Button variant="ghost" size="sm" disabled={(page + 1) * PAGE >= rows.length} onClick={() => setPage((p) => p + 1)}>
-            Next
-          </Button>
+    <DataTable
+      bare
+      numbered={false}
+      rows={rows}
+      columns={columns}
+      rowKey={(r) => r.rowNo}
+      itemLabel={["row", "rows"]}
+      searchPlaceholder="Search name, phone or row"
+      defaultPageSize={50}
+      pageSizes={[10, 20, 50, 100]}
+      rowClassName={(r) => r.status === "error" && "bg-crit-soft/30"}
+      toolbar={
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Show rows">
+          {pills.map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+              className={cn(
+                "h-8 rounded-full border px-3 text-xs font-bold transition-colors",
+                filter === id ? "border-maroon-700 bg-maroon-700 text-cream-50" : "border-line bg-white text-ink hover:border-maroon-200",
+              )}
+            >
+              {label} · {n}
+            </button>
+          ))}
         </div>
-      ) : null}
-    </div>
+      }
+      className="min-w-0 rounded-2xl border border-line bg-white p-3"
+    />
   );
 }
 

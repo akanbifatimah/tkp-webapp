@@ -78,17 +78,17 @@ describe("doc 02 Connect rules", () => {
 });
 
 describe("landing and navigation", () => {
-  it("roles that see the Welcome Overview land there; TKP Member lands on Member home", () => {
+  it("roles that see the Welcome Overview land there; TKP Member lands on Member Home", () => {
     expect(landingPath("welcome_team")).toBe("/welcome");
     expect(landingPath("integration_team")).toBe("/welcome");
     expect(landingPath("tkp_member")).toBe("/home");
   });
 
-  it("FI-07: a Welcome Team member sees Overview and Guest lookup (plus QR codes, PRD 5.8)", () => {
+  it("FI-07: a Welcome Team member sees Overview and Guest Lookup (plus QR codes, PRD 5.8)", () => {
     const perms = permissionsFor(["welcome_team"]);
     const nav = visibleNav((p) => perms.has(p));
     expect(nav.map((g) => g.id)).toEqual(["welcome"]);
-    expect(nav[0]?.tabs?.map((t) => t.label)).toEqual(["Overview", "Guest lookup", "QR codes"]);
+    expect(nav[0]?.tabs?.map((t) => t.label)).toEqual(["Overview", "Guest Lookup", "QR Codes"]);
   });
 
   it("M7 QR codes (PRD 5.8): admins and the integration lead manage, the welcome team prints, the pastor sees counts", () => {
@@ -141,8 +141,8 @@ describe("landing and navigation", () => {
       const perms = permissionsFor([role]);
       return visibleNav((p) => perms.has(p)).find((g) => g.id === "admin");
     };
-    expect(nav("tech_admin")?.tabs?.map((t) => t.label)).toEqual(["Users", "Roles", "Cells and ZIPs", "Services", "Audit log", "Settings"]);
-    expect(nav("tech_team")?.tabs?.map((t) => t.label)).toEqual(["Audit log"]);
+    expect(nav("tech_admin")?.tabs?.map((t) => t.label)).toEqual(["Users", "Roles", "Cells and ZIPs", "Services", "Audit Log", "Settings"]);
+    expect(nav("tech_team")?.tabs?.map((t) => t.label)).toEqual(["Audit Log"]);
     expect(nav("tech_team")?.to).toBe("/admin/audit");
     expect(nav("lead_pastor")).toBeUndefined();
   });
@@ -193,21 +193,21 @@ describe("landing and navigation", () => {
     const member = visibleNav((p) => can("tkp_member", p)).find((g) => g.id === "grow");
     expect(member?.tabs).toEqual([]);
     const registrar = visibleNav((p) => can("registrar", p)).find((g) => g.id === "grow");
-    expect(registrar?.tabs?.map((t) => t.label)).toEqual(["Dashboard", "Classes", "Certificates", "Drop-off report"]);
+    expect(registrar?.tabs?.map((t) => t.label)).toEqual(["Dashboard", "Classes", "Certificates", "Drop-Off Report"]);
     const teacher = visibleNav((p) => can("course_author", p)).find((g) => g.id === "grow");
     expect(teacher?.tabs?.map((t) => t.label)).toEqual(["Dashboard", "Classes", "Certificates"]);
   });
 
-  it("M9 Care: moderators, Church Admin and Tech Admin moderate; Tech Team looks; private requests for moderators only", () => {
+  it("M9 Care: coordinators, Church Admin and Tech Admin moderate; Tech Team looks; private requests for coordinators only", () => {
     const care = (r: Role) => (["prayer.view", "prayer.moderate", "prayer.private", "prayer.settings"] as Permission[]).filter((p) => can(r, p));
-    expect(care("prayer_moderator")).toEqual(["prayer.view", "prayer.moderate", "prayer.private"]);
+    expect(care("prayer_coordinator")).toEqual(["prayer.view", "prayer.moderate", "prayer.private"]);
     expect(care("church_admin")).toEqual(["prayer.view", "prayer.moderate", "prayer.settings"]);
     expect(care("tech_admin")).toEqual(["prayer.view", "prayer.moderate", "prayer.settings"]);
     expect(care("tech_team")).toEqual(["prayer.view"]);
     for (const r of ["lead_pastor", "welcome_lead", "registrar", "tkp_member"] as Role[]) expect(care(r)).toEqual([]);
-    expect(landingPath("prayer_moderator")).toBe("/care");
-    const mod = visibleNav((p) => can("prayer_moderator", p)).find((g) => g.id === "care");
-    expect(mod?.tabs?.map((t) => t.label)).toEqual(["Prayer Wall", "Private requests"]);
+    expect(landingPath("prayer_coordinator")).toBe("/care");
+    const mod = visibleNav((p) => can("prayer_coordinator", p)).find((g) => g.id === "care");
+    expect(mod?.tabs?.map((t) => t.label)).toEqual(["Prayer Wall", "Private Requests"]);
     const member = visibleNav((p) => can("tkp_member", p)).find((g) => g.id === "care");
     expect(member?.tabs).toEqual([]);
   });
@@ -217,7 +217,7 @@ describe("landing and navigation", () => {
     for (const r of ["tech_admin", "church_admin", "lead_pastor"] as Role[]) expect(serve(r)).toEqual(["projects.view", "projects.all", "projects.review"]);
     expect(serve("tech_team")).toEqual(["projects.view", "projects.all"]);
     expect(serve("project_lead")).toEqual(["projects.view", "projects.lead"]);
-    for (const r of ["welcome_lead", "registrar", "prayer_moderator", "tkp_member"] as Role[]) expect(serve(r)).toEqual([]);
+    for (const r of ["welcome_lead", "registrar", "prayer_coordinator", "tkp_member"] as Role[]) expect(serve(r)).toEqual([]);
     expect(landingPath("project_lead")).toBe("/serve");
     expect(visibleNav((p) => can("tkp_member", p)).find((g) => g.id === "serve")?.tabs).toEqual([]);
   });
@@ -229,7 +229,7 @@ describe("landing and navigation", () => {
     expect(ev("lead_pastor")).toEqual(["events.view", "event.view_summary"]);
     expect(ev("department_leader")).toEqual(["events.view", "event.create"]);
     expect(ev("event_team")).toEqual(["events.view"]);
-    for (const r of ["welcome_lead", "registrar", "prayer_moderator", "project_lead", "tkp_member"] as Role[]) expect(ev(r)).toEqual([]);
+    for (const r of ["welcome_lead", "registrar", "prayer_coordinator", "project_lead", "tkp_member"] as Role[]) expect(ev(r)).toEqual([]);
     expect(landingPath("department_leader")).toBe("/events");
     expect(landingPath("event_team")).toBe("/events");
     expect(visibleNav((p) => can("event_team", p)).map((g) => g.id)).toEqual(["events"]);

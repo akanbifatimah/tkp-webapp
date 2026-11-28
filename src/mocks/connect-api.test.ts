@@ -198,3 +198,31 @@ describe("save log (FI-57…FI-66)", () => {
     expect(team.ok && team.body.all && team.body.logs.some((l) => l.authorId !== "u08")).toBe(true);
   });
 });
+
+describe("service type and way to contact (team feedback, Nov 2026)", () => {
+  it("lists the service types open on the date and filters by one", () => {
+    const all = getQueue(joy(), { team: "integration", date: "all" });
+    if (!all.ok) throw new Error("queue");
+    expect(all.body.serviceType).toBe("all");
+    expect(all.body.serviceTypes.length).toBeGreaterThan(1);
+    const type = all.body.serviceTypes[0]!;
+    const one = getQueue(joy(), { team: "integration", date: "all", type });
+    if (!one.ok) throw new Error("queue");
+    expect(one.body.serviceType).toBe(type);
+    expect(one.body.rows.length).toBeGreaterThan(0);
+    expect(one.body.rows.every((x) => x.serviceType === type)).toBe(true);
+    expect(one.body.rows.length).toBeLessThan(all.body.rows.length);
+  });
+
+  it("ignores a service type that isn't on the chosen date", () => {
+    const res = getQueue(joy(), { team: "integration", date: "all", type: "Not a service" });
+    expect(res.ok && res.body.serviceType).toBe("all");
+  });
+
+  it("each row carries the email and the way to contact", () => {
+    const res = getQueue(joy(), { team: "integration", date: "all" });
+    if (!res.ok) throw new Error("queue");
+    expect(res.body.rows.every((x) => "email" in x && "preferredContact" in x)).toBe(true);
+    expect(res.body.rows.some((x) => x.preferredContact === "Email")).toBe(true);
+  });
+});

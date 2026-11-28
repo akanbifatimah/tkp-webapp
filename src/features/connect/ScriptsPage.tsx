@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ConfidentialChip, PageHeader } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
-import { CONNECT_TAGLINE, stepLabel } from "./model";
+import { stepLabel } from "./model";
 import { ScriptBody, ScriptButtons, ScriptMeta } from "./parts";
 import { SCRIPTS } from "./scripts";
 
@@ -26,7 +26,7 @@ export function ScriptsPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Connect" title="Scripts" tagline={CONNECT_TAGLINE} actions={<ConfidentialChip />} />
+      <PageHeader title="Scripts" actions={<ConfidentialChip />} />
 
       <motion.div variants={fadeUp} className="flex flex-wrap gap-2" role="radiogroup" aria-label="Show scripts for">
         {FILTERS.map((f) => {
@@ -52,7 +52,7 @@ export function ScriptsPage() {
         <span className="font-extrabold tracking-wide text-ink uppercase">Legend</span>
         <span>
           <span className="rounded-md bg-gold-100 px-1 font-bold text-gold-800">[Name]</span> <span className="rounded-md bg-gold-100 px-1 font-bold text-gold-800">[Your Name]</span>{" "}
-          <span className="rounded-md bg-gold-100 px-1 font-bold text-gold-800">[Day]</span> are filled in on Log follow-up
+          <span className="rounded-md bg-gold-100 px-1 font-bold text-gold-800">[Day]</span> are filled in on Log Follow-Up
         </span>
         <span>
           <span className="rounded-md bg-gold-100/60 px-1 font-bold text-gold-600">[Department]</span> <span className="rounded-md bg-gold-100/60 px-1 font-bold text-gold-600">[Cell Group]</span> you fill in by hand

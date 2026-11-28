@@ -102,7 +102,7 @@ export const growHandlers = [
     path(`${R}/courses/:id/forum`),
     route((u, r, c) => {
       const p = new URL(r.url).searchParams;
-      return listForum(u, id(c), { filter: p.get("filter") ?? undefined, q: p.get("q") ?? undefined, sort: p.get("sort") ?? undefined, page: Number(p.get("page")) || 1 });
+      return listForum(u, id(c), { filter: p.get("filter") ?? undefined, q: p.get("q") ?? undefined, sort: p.get("sort") ?? undefined, page: Number(p.get("page")) || 1, pageSize: Number(p.get("pageSize")) || undefined });
     }),
   ),
   http.post(path(`${R}/courses/:id/forum`), route(async (u, r, c) => createPrompt(u, id(c), await body<Partial<NewPromptInput>>(r)))),

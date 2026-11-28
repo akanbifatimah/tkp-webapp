@@ -12,13 +12,13 @@ import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { formatStamp, serviceDateLong, serviceDateShort } from "@/lib/time";
 import { DraftNotice } from "./DraftNotice";
-import { CONNECT_TAGLINE, PHASES, STEPS, type Phase } from "./model";
+import { PHASES, STEPS, type Phase } from "./model";
 import { CellDot, PhaseChip } from "./parts";
 import { useJourney } from "./queries";
 import type { JourneyEvent, JourneyResponse } from "./types";
 
 /**
- * TKP Connect UI-C5 (PLANNED) · Guest journey: one guest's whole journey on a
+ * TKP Connect UI-C5 (PLANNED) · Guest Journey: one guest's whole journey on a
  * timeline: both teams' logs, checklist ticks, outcomes and phase changes.
  * Connect roles; the Welcome Lead and Welcome Team view only.
  */
@@ -39,14 +39,14 @@ export function JourneyPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Connect · One guest, start to finish" title="Guest journey" tagline={CONNECT_TAGLINE} actions={<ConfidentialChip />} />
+      <PageHeader title="Guest Journey" actions={<ConfidentialChip />} />
       <DraftNotice questions="Q13">The layout follows the approved mockup, adjusted to today’s data model (Active · Completed · Closed, no Paused). Final design still to be agreed.</DraftNotice>
       {id === null ? <GuestPicker /> : q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : !q.data ? <Skeleton className="h-125 rounded-3xl" /> : <Journey d={q.data} />}
     </motion.div>
   );
 }
 
-/** Without a guest chosen: find one (uses Guest lookup's search). */
+/** Without a guest chosen: find one (uses Guest Lookup's search). */
 function GuestPicker() {
   const [name, setName] = useState("");
   const navigate = useNavigate();
@@ -91,7 +91,7 @@ function GuestPicker() {
         </ul>
       ) : (
         <EmptyState icon={<UserRound />} title="Choose a guest">
-          Type at least two letters of a name, or open a guest from the Work queue, the Phase board or Guest lookup.
+          Type at least two letters of a name, or open a guest from the Work Queue, the Phase Board or Guest Lookup.
         </EmptyState>
       )}
     </motion.section>
@@ -115,7 +115,7 @@ function Journey({ d }: { d: JourneyResponse }) {
             {(g.firstName[0] ?? "") + (g.lastName[0] ?? "")}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Guest journey · Connect #{g.connectId}</p>
+            <p className="text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Guest Journey · Connect #{g.connectId}</p>
             <h2 className="font-display text-[28px] leading-tight font-semibold text-maroon-900">
               {g.firstName} {g.lastName}
             </h2>
@@ -136,7 +136,7 @@ function Journey({ d }: { d: JourneyResponse }) {
                 to={`/connect/log/${g.connectId}`}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-linear-to-br from-gold-300 via-gold-500 to-gold-600 px-4 text-sm font-extrabold text-maroon-950 shadow-glow"
               >
-                <SquarePen className="size-4" aria-hidden /> Log follow-up
+                <SquarePen className="size-4" aria-hidden /> Log Follow-Up
               </Link>
             ) : null}
             <ViewEntryButton onClick={() => setEntry(g.guestId)} />

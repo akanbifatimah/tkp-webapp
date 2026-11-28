@@ -1,11 +1,12 @@
-import { AlertTriangle, HandHeart, Inbox, Lock, Mail, RotateCcw, StickyNote, UserRoundCheck, XCircle } from "lucide-react";
+import { AlertTriangle, Eye, HandHeart, Inbox, Mail, RotateCcw, StickyNote, UserRoundCheck, XCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { DataTable, RowAction, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
-import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
+import { EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { Field, inputClass } from "@/features/admin/parts";
 import { useAuth } from "@/features/auth/auth";
@@ -17,8 +18,8 @@ import { usePrayOver, usePrivateNote, usePrivateRequests, usePrivateStatus } fro
 import { PRIVATE_STATUS_LABEL, type PrivateRequest, type PrivateStatus } from "./prayer-types";
 
 /**
- * Care › Private requests (PRD PR-3, OS-2): requests sent to the prayer team
- * instead of the wall. Only Prayer Moderators see them (TKP, 2026-11-26).
+ * Care › Private Requests (PRD PR-3, OS-2): requests sent to the prayer team
+ * instead of the wall. Only Prayer Coordinators see them (TKP, 2026-11-26).
  */
 
 const TONE: Record<PrivateStatus, ChipTone> = { new: "gold", praying: "maroon", follow_up: "crit", closed: "neutral" };
@@ -35,14 +36,12 @@ export function PrivateRequestsPage() {
   const [status, setStatus] = useState<PrivateStatus | "">("");
   const q = usePrivateRequests(status);
   const [followUp, setFollowUp] = useState<PrivateRequest | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const d = q.data;
+  const viewed = viewing ? (d?.items.find((r) => r.id === viewing) ?? null) : null;
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="5 · Care" title="Private requests" tagline="Sent to the prayer team only. They never appear on the wall." />
-      <motion.p variants={fadeUp} className="-mt-3 inline-flex items-center gap-2 rounded-full bg-cream-200 px-3 py-1.5 text-xs font-bold text-muted">
-        <Lock className="size-3.5" aria-hidden />
-        Only Prayer Moderators see this page. Every request is held in trust.
-      </motion.p>
+      <PageHeader title="Private Requests" />
       {q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : null}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
         {FILTERS.map((f) => (
@@ -62,23 +61,70 @@ export function PrivateRequestsPage() {
       </div>
       {!d ? (
         <Skeleton className="h-96 w-full rounded-3xl" />
-      ) : d.items.length ? (
-        <motion.ul variants={stagger(0.03)} initial="hidden" animate="show" className="space-y-3">
-          {d.items.map((r) => (
-            <RequestCard key={r.id} r={r} onFollowUp={() => setFollowUp(r)} />
-          ))}
-        </motion.ul>
       ) : (
-        <Card>
-          <EmptyState icon={<Inbox />} title="Nothing here">
-            Private requests show here as people send them.
-          </EmptyState>
-        </Card>
+        <DataTable
+          key={status}
+          rows={d.items}
+          columns={COLUMNS}
+          rowKey={(r) => r.id}
+          itemLabel={["request", "requests"]}
+          searchPlaceholder="Search requests or names"
+          rowClassName={(r) => (r.distress.length ? "border-l-4 border-l-crit" : r.status === "new" && "border-l-4 border-l-gold-500")}
+          empty={
+            <EmptyState icon={<Inbox />} title="Nothing here">
+              Private Requests show here as people send them.
+            </EmptyState>
+          }
+          rowActions={(r) => <RowAction label="View and respond" icon={<Eye />} onClick={() => setViewing(r.id)} />}
+        />
       )}
+      <Dialog open={!!viewed} onClose={() => setViewing(null)} title={viewed ? (viewed.name ?? "No name given") : ""} className="max-w-3xl">
+        {viewed ? (
+          <ul className="p-3 sm:p-4">
+            <RequestCard
+              r={viewed}
+              onFollowUp={() => {
+                setViewing(null);
+                setFollowUp(viewed);
+              }}
+            />
+          </ul>
+        ) : null}
+      </Dialog>
       <FollowUpDialog request={followUp} onClose={() => setFollowUp(null)} />
     </motion.div>
   );
 }
+
+const KIND = (r: PrivateRequest) => (r.posterKind === "learner" ? "External Student" : r.posterKind === "member" ? "Member" : "Guest");
+
+const COLUMNS: Column<PrivateRequest>[] = [
+  {
+    id: "request",
+    header: "Request",
+    value: (r) => `${r.name ?? ""} ${r.text}`,
+    exportValue: (r) => r.text,
+    cell: (r) => (
+      <span className="block max-w-xl">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-ink">{r.name ?? "No name given"}</span>
+          <Chip>{KIND(r)}</Chip>
+          {r.distress.length ? (
+            <Chip tone="crit" icon={<AlertTriangle className="size-3" aria-hidden />}>
+              Care check
+            </Chip>
+          ) : null}
+        </span>
+        <span className="mt-0.5 line-clamp-2 text-sm text-ink/85">{r.text}</span>
+      </span>
+    ),
+  },
+  { id: "category", header: "Category", hideBelow: "md", value: (r) => r.category, cell: (r) => <Chip tone="gold">{r.category}</Chip> },
+  { id: "status", header: "Status", value: (r) => PRIVATE_STATUS_LABEL[r.status], cell: (r) => <Chip tone={TONE[r.status]}>{PRIVATE_STATUS_LABEL[r.status]}</Chip> },
+  { id: "contact", header: "Contact", hideBelow: "lg", value: (r) => r.contact ?? "", className: "text-sm", cell: (r) => r.contact ?? <span className="text-muted">None left</span> },
+  { id: "prayed", header: "Prayed over", hideBelow: "xl", value: (r) => r.prayedBy.length, searchable: false, className: "text-xs text-muted", cell: (r) => (r.prayedBy.length ? r.prayedBy.map((x) => x.name.split(" ")[0]).join(", ") : "—") },
+  { id: "sent", header: "Sent", value: (r) => r.createdAt, searchable: false, className: "text-xs whitespace-nowrap text-muted", cell: (r) => ago(r.createdAt) },
+];
 
 function RequestCard({ r, onFollowUp }: { r: PrivateRequest; onFollowUp: () => void }) {
   const { member } = useAuth();

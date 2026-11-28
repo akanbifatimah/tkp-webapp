@@ -23,7 +23,7 @@ export const growKeys = {
   thread: (id: string) => ["learn", "thread", id] as const,
 };
 
-export const useForum = (courseId: string, q: { filter: ForumFilter; q: string; sort: ForumSort; page: number }) =>
+export const useForum = (courseId: string, q: { filter: ForumFilter; q: string; sort: ForumSort; page: number; pageSize?: number }) =>
   useQuery({ queryKey: growKeys.forum(courseId, q), queryFn: ({ signal }) => api.learn.forum(courseId, q, signal), placeholderData: (prev) => prev });
 export const useThread = (id: string) => useQuery({ queryKey: growKeys.thread(id), queryFn: ({ signal }) => api.learn.thread(id, signal) });
 

@@ -101,10 +101,8 @@ function Review({ d, list }: { d: SubmissionDetail; list: string }) {
           </button>
         </span>
       </motion.div>
-      <PageHeader
-        eyebrow={d.assessment.courseTitle}
+      <PageHeader meta={<>{d.assessment.courseTitle}<span aria-hidden> · </span>{`Submitted ${formatWhen(d.submittedAt)} · ${d.attended} of ${d.sessions} sessions attended`}</>}
         title={`${d.assessment.title}: ${d.name}`}
-        tagline={`Submitted ${formatWhen(d.submittedAt)} · ${d.attended} of ${d.sessions} sessions attended`}
       />
       <motion.div variants={fadeUp} className="-mt-3 flex flex-wrap gap-2">
         {returned ? (

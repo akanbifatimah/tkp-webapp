@@ -1,17 +1,18 @@
-import { ArrowLeft, ClipboardPen, Inbox, MailCheck, Search, Send, UserX } from "lucide-react";
+import { ArrowLeft, ClipboardPen, Eye, Inbox, MailCheck, Send, Undo2, UserX } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { DataTable, RowAction, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
-import { Field, Initials, inputClass, selectClass } from "@/features/admin/parts";
+import { Field, Initials, inputClass } from "@/features/admin/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { fadeUp, stagger } from "@/lib/motion";
+import { stagger } from "@/lib/motion";
 import { formatWhen } from "@/lib/time";
 import { plural } from "./grow-parts";
 import { useExcuse, useRemind, useSubmissions } from "./grow-queries";
@@ -32,10 +33,7 @@ const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something 
 export function SubmissionsPage() {
   const { id = "", aid = "" } = useParams();
   const q = useSubmissions(aid);
-  const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("review");
-  const [text, setText] = useState("");
-  const [sort, setSort] = useState<"newest" | "oldest" | "name">("oldest");
   const [excusing, setExcusing] = useState<PendingRow | null>(null);
   const d = q.data;
 
@@ -54,12 +52,11 @@ export function SubmissionsPage() {
     );
   if (!d) return <Skeleton className="mt-6 h-150 w-full rounded-3xl" />;
 
-  const n = text.trim().toLowerCase();
+  // Oldest first, as before; the table sorts and searches from here.
   const rows = d.items
     .filter((x) => (filter === "review" ? x.state !== "returned" : filter === "returned" ? x.state === "returned" : true))
-    .filter((x) => !n || x.name.toLowerCase().includes(n) || (x.preview ?? "").toLowerCase().includes(n))
-    .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : sort === "newest" ? b.submittedAt.localeCompare(a.submittedAt) : a.submittedAt.localeCompare(b.submittedAt)));
-  const pending = d.pending.filter((p) => !n || p.name.toLowerCase().includes(n));
+    .sort((x, y) => x.submittedAt.localeCompare(y.submittedAt));
+  const pending = d.pending;
   const chips: { id: Filter; label: string; count: number }[] = [
     { id: "pending", label: "Not submitted", count: d.counts.pending + d.counts.excused },
     { id: "all", label: "All submissions", count: d.counts.all },
@@ -70,61 +67,54 @@ export function SubmissionsPage() {
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       {back}
-      <PageHeader
-        eyebrow={`${d.assessment.courseTitle} · after session ${d.assessment.afterSession}`}
+      <PageHeader meta={<>{`${d.assessment.courseTitle} · after session ${d.assessment.afterSession}`}<span aria-hidden> · </span>{`${ASSESSMENT_STATUS_LABEL[d.assessment.status]}${d.assessment.closesAt ? ` · closes ${formatWhen(d.assessment.closesAt)}` : ""}`}</>}
         title={d.assessment.title}
-        tagline={`${ASSESSMENT_STATUS_LABEL[d.assessment.status]}${d.assessment.closesAt ? ` · closes ${formatWhen(d.assessment.closesAt)}` : ""}`}
       />
 
-      <Card className="space-y-3 bg-cream-100">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <label className="relative block flex-1">
-            <span className="sr-only">Search answers</span>
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search by name or what they wrote…" className={cn(inputClass(), "pl-10")} />
-          </label>
-          <label className="sm:w-48">
-            <span className="sr-only">Sort</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={selectClass(false)}>
-              <option value="oldest">Oldest first</option>
-              <option value="newest">Newest first</option>
-              <option value="name">By name</option>
-            </select>
-          </label>
-        </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-          {chips.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={filter === c.id}
-              onClick={() => setFilter(c.id)}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors",
-                filter === c.id ? (c.id === "review" ? "border-crit bg-crit text-white" : "border-ink bg-ink text-cream-50") : "border-line bg-white text-muted hover:text-ink",
-              )}
-            >
-              {c.id === "review" && c.count ? <span className={cn("size-1.5 rounded-full", filter === c.id ? "bg-white" : "bg-crit")} aria-hidden /> : null}
-              {c.label} ({c.count})
-            </button>
-          ))}
-        </div>
-      </Card>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+        {chips.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={filter === c.id}
+            onClick={() => setFilter(c.id)}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors",
+              filter === c.id ? (c.id === "review" ? "border-crit bg-crit text-white" : "border-ink bg-ink text-cream-50") : "border-line bg-white text-muted hover:text-ink",
+            )}
+          >
+            {c.id === "review" && c.count ? <span className={cn("size-1.5 rounded-full", filter === c.id ? "bg-white" : "bg-crit")} aria-hidden /> : null}
+            {c.label} ({c.count})
+          </button>
+        ))}
+      </div>
 
       {filter === "pending" ? (
-        <PendingList rows={pending} canExcuse={d.can.excuse} onExcuse={setExcusing} assessmentId={aid} />
-      ) : rows.length ? (
-        <motion.ul variants={stagger(0.02)} initial="hidden" animate="show" className="space-y-3">
-          {rows.map((r) => (
-            <SubmissionItem key={r.id} r={r} canReview={d.can.review} onOpen={() => void navigate(`/grow/classes/${id}/assessments/${aid}/submissions/${r.id}`)} />
-          ))}
-        </motion.ul>
+        <PendingList key="pending" rows={pending} canExcuse={d.can.excuse} onExcuse={setExcusing} assessmentId={aid} />
       ) : (
-        <Card>
-          <EmptyState icon={<Inbox />} title={filter === "review" ? "Nothing waiting for review" : "No answers here"}>
-            {filter === "review" ? "Every answer so far has been returned." : n ? "Try another search." : "Answers show here as people submit them."}
-          </EmptyState>
-        </Card>
+        <DataTable
+          key={filter}
+          rows={rows}
+          columns={SUBMISSION_COLUMNS}
+          rowKey={(r) => r.id}
+          itemLabel={["answer", "answers"]}
+          searchPlaceholder="Search by name or what they wrote"
+          rowClassName={(r) => r.state !== "returned" && "border-l-4 border-l-crit"}
+          empty={
+            <EmptyState icon={<Inbox />} title={filter === "review" ? "Nothing waiting for review" : "No answers here"}>
+              {filter === "review" ? "Every answer so far has been returned." : "Answers show here as people submit them."}
+            </EmptyState>
+          }
+          rowActions={(r) => {
+            const waiting = r.state !== "returned";
+            const to = `/grow/classes/${id}/assessments/${aid}/submissions/${r.id}`;
+            return waiting && d.can.review ? (
+              <RowAction label={`Review ${r.name}'s answers`} icon={<ClipboardPen />} to={to} tone="primary" />
+            ) : (
+              <RowAction label={`Open ${r.name}'s answers`} icon={<Eye />} to={to} />
+            );
+          }}
+        />
       )}
 
       <PendingSummary d={d} onShow={() => setFilter("pending")} />
@@ -133,28 +123,47 @@ export function SubmissionsPage() {
   );
 }
 
-function SubmissionItem({ r, canReview, onOpen }: { r: SubmissionRow; canReview: boolean; onOpen: () => void }) {
-  const waiting = r.state !== "returned";
-  return (
-    <motion.li variants={fadeUp} className={cn("flex flex-col gap-3 rounded-3xl border border-white bg-white p-4 shadow-card sm:flex-row sm:items-center sm:p-5", waiting && "border-l-4 border-l-crit")}>
-      <Initials name={r.name} muted={!waiting} />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-ink">{r.name}</span>
+const SUBMISSION_COLUMNS: Column<SubmissionRow>[] = [
+  {
+    id: "name",
+    header: "Name",
+    value: (r) => r.name,
+    cell: (r) => (
+      <span className="flex items-center gap-3">
+        <Initials name={r.name} muted={r.state === "returned"} />
+        <span className="min-w-0">
+          <span className="block font-bold text-ink">{r.name}</span>
           {r.state === "in_review" ? <Chip tone="warn">Saved for later{r.reviewer ? ` · ${r.reviewer}` : ""}</Chip> : null}
           {r.state === "returned" && r.outcome ? <Chip tone={r.outcome === "passed" ? "ok" : "gold"}>{OUTCOME_LABEL[r.outcome].split(":")[0]}</Chip> : null}
-        </p>
-        <p className="text-xs text-muted">
-          Submitted {formatWhen(r.submittedAt)} ({ago(r.submittedAt)}){r.state === "returned" && r.reviewer ? ` · returned by ${r.reviewer}` : ""}
-        </p>
-        {r.preview ? <p className="mt-1 line-clamp-2 text-sm text-ink/80 italic">“{r.preview}”</p> : null}
-      </div>
-      <Button size="sm" variant={waiting && canReview ? "gold" : "ghost"} icon={<ClipboardPen className="size-4" />} onClick={onOpen} className="shrink-0 self-start sm:self-center">
-        {waiting && canReview ? "Review" : "Open"}
-      </Button>
-    </motion.li>
-  );
-}
+        </span>
+      </span>
+    ),
+  },
+  {
+    id: "submitted",
+    header: "Submitted",
+    value: (r) => r.submittedAt,
+    searchable: false,
+    exportValue: (r) => formatWhen(r.submittedAt),
+    className: "text-xs whitespace-nowrap text-muted",
+    cell: (r) => (
+      <>
+        {formatWhen(r.submittedAt)}
+        <span className="block">{ago(r.submittedAt)}</span>
+      </>
+    ),
+  },
+  { id: "reviewer", header: "Returned by", hideBelow: "lg", value: (r) => (r.state === "returned" ? (r.reviewer ?? "") : ""), className: "text-sm whitespace-nowrap", cell: (r) => (r.state === "returned" && r.reviewer ? r.reviewer : "—") },
+  {
+    id: "preview",
+    header: "What they wrote",
+    hideBelow: "md",
+    value: (r) => r.preview ?? "",
+    sortable: false,
+    className: "max-w-96",
+    cell: (r) => (r.preview ? <span className="line-clamp-2 text-sm text-ink/80 italic">“{r.preview}”</span> : "—"),
+  },
+];
 
 function PendingList({ rows, canExcuse, onExcuse, assessmentId }: { rows: PendingRow[]; canExcuse: boolean; onExcuse: (r: PendingRow) => void; assessmentId: string }) {
   const excuse = useExcuse();
@@ -174,35 +183,40 @@ function PendingList({ rows, canExcuse, onExcuse, assessmentId }: { rows: Pendin
       excuse.mutate({ assessmentId, enrolmentId: r.enrolmentId, reason: null }, { onSuccess: () => toast.show(`${r.name} is no longer excused`), onError: (e) => toast.show(errText(e), { tone: "crit" }) });
   };
   return (
-    <Card className="p-0 sm:p-0">
-      <ul className="divide-y divide-line/70">
-        {rows.map((r) => (
-          <li key={r.enrolmentId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-6">
-            <Initials name={r.name} muted />
-            <span className="min-w-0 flex-1 basis-48">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-ink">{r.name}</span>
+    <DataTable
+      rows={rows}
+      columns={[
+        {
+          id: "name",
+          header: "Name",
+          value: (r) => r.name,
+          cell: (r) => (
+            <span className="flex items-center gap-3">
+              <Initials name={r.name} muted />
+              <span className="min-w-0">
+                <span className="block font-bold text-ink">{r.name}</span>
                 {r.excused ? <Chip>Excused: {r.excused}</Chip> : null}
               </span>
-              <span className="block text-xs text-muted">
-                Attended {r.attended} of {r.sessions} sessions{r.watched !== null ? ` · watched ${r.watched}% of the recording` : ""}
-              </span>
             </span>
-            {canExcuse ? (
+          ),
+        },
+        { id: "attended", header: "Attended", value: (r) => r.attended, searchable: false, exportValue: (r) => `${r.attended} of ${r.sessions}`, className: "text-sm whitespace-nowrap", cell: (r) => `${r.attended} of ${r.sessions} sessions` },
+        { id: "watched", header: "Recording watched", hideBelow: "md", value: (r) => r.watched, searchable: false, className: "text-sm", cell: (r) => (r.watched !== null ? `${r.watched}%` : "—") },
+      ]}
+      rowKey={(r) => r.enrolmentId}
+      itemLabel={["person", "people"]}
+      searchPlaceholder="Search by name"
+      rowActions={
+        canExcuse
+          ? (r) =>
               r.excused ? (
-                <Button size="sm" variant="ghost" onClick={() => void takeBack(r)}>
-                  Take back
-                </Button>
+                <RowAction label={`Take back ${r.name}'s excusal`} icon={<Undo2 />} onClick={() => void takeBack(r)} />
               ) : (
-                <Button size="sm" variant="ghost" icon={<UserX className="size-4" />} onClick={() => onExcuse(r)}>
-                  Excuse
-                </Button>
+                <RowAction label={`Excuse ${r.name}`} icon={<UserX />} onClick={() => onExcuse(r)} />
               )
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </Card>
+          : undefined
+      }
+    />
   );
 }
 

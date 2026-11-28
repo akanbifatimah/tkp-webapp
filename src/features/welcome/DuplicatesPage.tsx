@@ -1,10 +1,11 @@
-import { Check, GitMerge, History, RotateCcw, TriangleAlert, Undo2, UserX, Users } from "lucide-react";
+import { Check, Eye, GitMerge, History, RotateCcw, TriangleAlert, Undo2, UserX, Users } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, RowAction, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
-import { Card, ConfidentialChip, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
+import { ConfidentialChip, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -30,13 +31,12 @@ export function DuplicatesPage() {
   const [tab, setTab] = useState<"review" | "dismissed" | "merged">("review");
   const [merging, setMerging] = useState<DuplicateGroup | null>(null);
   const [dismissing, setDismissing] = useState<DuplicateGroup | null>(null);
+  const [viewing, setViewing] = useState<DuplicateGroup | null>(null);
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="Welcome"
-        title="Duplicate guests"
-        tagline="The same person with more than one record, matched by phone or email, never by name."
+        title="Duplicate Guests"
         actions={<ConfidentialChip />}
       />
 
@@ -70,44 +70,12 @@ export function DuplicatesPage() {
             ))}
           </div>
 
-          {!d.can.merge ? (
-            <p className="text-sm text-muted">You can see possible duplicates. Tech Admin, Church Admin, Integration Admin and the Welcome Lead merge them.</p>
-          ) : null}
-
           {tab === "review" ? (
-            d.groups.length ? (
-              <div className="space-y-4">
-                {d.groups.map((g) => (
-                  <GroupCard key={g.id} g={g} canMerge={d.can.merge} onMerge={() => setMerging(g)} onDismiss={() => setDismissing(g)} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState icon={<Users className="size-6" />} title="No duplicates to review">
-                Every guest has their own phone and email. New matches show here when someone fills in the form again.
-              </EmptyState>
-            )
+            <GroupTable groups={d.groups} canMerge={d.can.merge} onView={setViewing} onMerge={setMerging} onDismiss={setDismissing} />
           ) : tab === "merged" ? (
-            d.merges.length ? (
-              <div className="space-y-3">
-                {d.merges.map((m) => (
-                  <MergeRow key={m.id} m={m} canMerge={d.can.merge} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState icon={<History className="size-6" />} title="No merges yet">
-                Every merge is listed here, and can be undone.
-              </EmptyState>
-            )
-          ) : d.dismissed.length ? (
-            <div className="space-y-3">
-              {d.dismissed.map((p) => (
-                <DismissedRow key={p.key} p={p} canMerge={d.can.merge} />
-              ))}
-            </div>
+            <MergeTable merges={d.merges} canMerge={d.can.merge} />
           ) : (
-            <EmptyState icon={<UserX className="size-6" />} title="Nothing marked yet">
-              Pairs you mark “not the same person”, such as a couple sharing a phone, are listed here and never suggested again.
-            </EmptyState>
+            <DismissedTable pairs={d.dismissed} canMerge={d.can.merge} />
           )}
         </>
       ) : q.isPending ? (
@@ -117,6 +85,19 @@ export function DuplicatesPage() {
         </div>
       ) : null}
 
+      <GroupDialog
+        group={viewing}
+        canMerge={!!d?.can.merge}
+        onClose={() => setViewing(null)}
+        onMerge={(g) => {
+          setViewing(null);
+          setMerging(g);
+        }}
+        onDismiss={(g) => {
+          setViewing(null);
+          setDismissing(g);
+        }}
+      />
       <MergeDialog group={merging} onClose={() => setMerging(null)} />
       <DismissDialog group={dismissing} onClose={() => setDismissing(null)} />
     </motion.div>
@@ -125,58 +106,207 @@ export function DuplicatesPage() {
 
 /* ----------------------------------------------------------------- pieces */
 
-function GroupCard({ g, canMerge, onMerge, onDismiss }: { g: DuplicateGroup; canMerge: boolean; onMerge: () => void; onDismiss: () => void }) {
+const groupNames = (g: DuplicateGroup) => g.people.map((p) => p.name).join(" · ");
+
+function GroupTable({
+  groups,
+  canMerge,
+  onView,
+  onMerge,
+  onDismiss,
+}: {
+  groups: DuplicateGroup[];
+  canMerge: boolean;
+  onView: (g: DuplicateGroup) => void;
+  onMerge: (g: DuplicateGroup) => void;
+  onDismiss: (g: DuplicateGroup) => void;
+}) {
+  const columns: Column<DuplicateGroup>[] = [
+    {
+      id: "records",
+      header: "Records",
+      value: (g) => `${groupNames(g)} ${g.people.map((p) => `#${p.connectId} ${p.fields.phone ?? ""} ${p.fields.email ?? ""}`).join(" ")}`,
+      exportValue: groupNames,
+      cell: (g) => (
+        <button type="button" onClick={() => onView(g)} className="text-left">
+          <span className="block font-bold text-ink hover:underline">{groupNames(g)}</span>
+          <span className="text-xs text-muted">{g.people.map((p) => `#${p.connectId}`).join(", ")}</span>
+        </button>
+      ),
+    },
+    {
+      id: "match",
+      header: "Matched on",
+      value: (g) => g.reasons.join(", "),
+      cell: (g) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <ReasonChips reasons={g.reasons} />
+          {g.namesDiffer ? (
+            <Chip tone="warn">
+              <TriangleAlert className="size-3.5" aria-hidden />
+              Names differ
+            </Chip>
+          ) : null}
+        </span>
+      ),
+    },
+    { id: "count", header: "Records", align: "right", hideBelow: "md", value: (g) => g.people.length, searchable: false, className: "tabular", cell: (g) => g.people.length },
+    { id: "newest", header: "Newest visit", hideBelow: "lg", value: (g) => g.newest, searchable: false, className: "whitespace-nowrap text-muted", cell: (g) => serviceDateShort(g.newest) },
+  ];
   return (
-    <Card className="p-0">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-        <ReasonChips reasons={g.reasons} />
-        {g.namesDiffer ? (
-          <Chip tone="warn">
-            <TriangleAlert className="size-3.5" aria-hidden />
-            Names differ: check before merging
-          </Chip>
-        ) : null}
-        <span className="ml-auto text-xs font-bold text-muted">{g.people.length} records</span>
-      </div>
-      <ul className="divide-y divide-line">
-        {g.people.map((p) => (
-          <li key={p.connectId} className="grid gap-x-6 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
-            <div className="min-w-0">
-              <p className="truncate font-bold text-ink">
-                {p.name} <span className="font-semibold text-muted">#{p.connectId}</span>
-              </p>
-              <p className="truncate text-xs text-muted">{[p.fields.phone, p.fields.email].filter(Boolean).join(" · ") || "No phone or email"}</p>
-            </div>
-            <p className="text-sm text-ink">
-              First came {serviceDateShort(p.firstVisit)}
-              <span className="block text-xs text-muted">
-                {p.visits} {p.visits === 1 ? "visit" : "visits"} · {p.serviceTypes.join(", ")}
-              </span>
-            </p>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <JourneyChip p={p} />
-              <span className="text-xs text-muted">
-                {callers(p)} · {p.logs} {p.logs === 1 ? "note" : "notes"}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {canMerge ? (
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
-          <Button variant="ghost" size="sm" icon={<UserX className="size-4" />} onClick={onDismiss}>
-            Not the same person
-          </Button>
-          <Button size="sm" icon={<GitMerge className="size-4" />} onClick={onMerge}>
-            Review and merge
-          </Button>
-        </div>
-      ) : null}
-    </Card>
+    <DataTable
+      rows={groups}
+      columns={columns}
+      rowKey={(g) => g.id}
+      itemLabel={["match", "matches"]}
+      searchPlaceholder="Search name, phone, email or #"
+      empty={
+        <EmptyState icon={<Users className="size-6" />} title="No duplicates to review">
+          Every guest has their own phone and email. New matches show here when someone fills in the form again.
+        </EmptyState>
+      }
+      rowActions={(g) => (
+        <>
+          <RowAction label="View the records side by side" icon={<Eye />} onClick={() => onView(g)} />
+          {canMerge ? (
+            <>
+              <RowAction label="Not the same person" icon={<UserX />} onClick={() => onDismiss(g)} />
+              <RowAction label="Review and merge" icon={<GitMerge />} onClick={() => onMerge(g)} tone="primary" />
+            </>
+          ) : null}
+        </>
+      )}
+    />
   );
 }
 
-function MergeRow({ m, canMerge }: { m: MergeHistory; canMerge: boolean }) {
+/** Every record in a match, as the old card showed it. */
+function GroupDialog({
+  group: g,
+  canMerge,
+  onClose,
+  onMerge,
+  onDismiss,
+}: {
+  group: DuplicateGroup | null;
+  canMerge: boolean;
+  onClose: () => void;
+  onMerge: (g: DuplicateGroup) => void;
+  onDismiss: (g: DuplicateGroup) => void;
+}) {
+  return (
+    <Dialog
+      open={!!g}
+      onClose={onClose}
+      className="max-w-3xl"
+      title={g ? groupNames(g) : ""}
+      meta={
+        g ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <ReasonChips reasons={g.reasons} />
+            {g.namesDiffer ? (
+              <Chip tone="warn">
+                <TriangleAlert className="size-3.5" aria-hidden />
+                Names differ: check before merging
+              </Chip>
+            ) : null}
+          </div>
+        ) : null
+      }
+      footer={
+        g && canMerge ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" size="sm" icon={<UserX className="size-4" />} onClick={() => onDismiss(g)}>
+              Not the same person
+            </Button>
+            <Button size="sm" icon={<GitMerge className="size-4" />} onClick={() => onMerge(g)}>
+              Review and merge
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      {g ? (
+        <ul className="divide-y divide-line bg-white">
+          {g.people.map((p) => (
+            <li key={p.connectId} className="grid gap-x-6 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
+              <div className="min-w-0">
+                <p className="truncate font-bold text-ink">
+                  {p.name} <span className="font-semibold text-muted">#{p.connectId}</span>
+                </p>
+                <p className="truncate text-xs text-muted">{[p.fields.phone, p.fields.email].filter(Boolean).join(" · ") || "No phone or email"}</p>
+              </div>
+              <p className="text-sm text-ink">
+                First came {serviceDateShort(p.firstVisit)}
+                <span className="block text-xs text-muted">
+                  {p.visits} {p.visits === 1 ? "visit" : "visits"} · {p.serviceTypes.join(", ")}
+                </span>
+              </p>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <JourneyChip p={p} />
+                <span className="text-xs text-muted">
+                  {callers(p)} · {p.logs} {p.logs === 1 ? "note" : "notes"}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Dialog>
+  );
+}
+
+function MergeTable({ merges, canMerge }: { merges: MergeHistory[]; canMerge: boolean }) {
+  const columns: Column<MergeHistory>[] = [
+    {
+      id: "merge",
+      header: "Merge",
+      value: (m) => `${m.merged.map((x) => x.name).join(", ")} into ${m.keptName} #${m.keptId}`,
+      cell: (m) => (
+        <span className={cn(m.undoneAt && "opacity-70")}>
+          <span className="font-bold text-ink">
+            {m.merged.map((x) => x.name).join(", ")} <span className="font-semibold text-muted">into</span> {m.keptName}{" "}
+            <span className="font-semibold text-muted">#{m.keptId}</span>
+          </span>
+          {m.blocked ? <span className="mt-0.5 block text-xs font-semibold text-warn">{m.blocked}</span> : null}
+        </span>
+      ),
+    },
+    { id: "by", header: "Merged by", hideBelow: "md", value: (m) => m.by ?? "", className: "whitespace-nowrap", cell: (m) => m.by ?? "someone" },
+    { id: "at", header: "When", value: (m) => m.at, searchable: false, exportValue: (m) => formatWhen(m.at), className: "whitespace-nowrap text-muted", cell: (m) => formatWhen(m.at) },
+    {
+      id: "status",
+      header: "Status",
+      value: (m) => (m.undoneAt ? "Undone" : "Merged"),
+      exportValue: (m) => (m.undoneAt ? `Undone by ${m.undoneBy ?? "someone"} · ${formatWhen(m.undoneAt)}` : "Merged"),
+      cell: (m) =>
+        m.undoneAt ? (
+          <span title={`Undone by ${m.undoneBy ?? "someone"} · ${formatWhen(m.undoneAt)}`}>
+            <Chip tone="neutral">Undone</Chip>
+          </span>
+        ) : (
+          <Chip tone="ok">Merged</Chip>
+        ),
+    },
+  ];
+  return (
+    <DataTable
+      rows={merges}
+      columns={columns}
+      rowKey={(m) => m.id}
+      itemLabel={["merge", "merges"]}
+      searchPlaceholder="Search names or #"
+      empty={
+        <EmptyState icon={<History className="size-6" />} title="No merges yet">
+          Every merge is listed here, and can be undone.
+        </EmptyState>
+      }
+      rowActions={canMerge ? (m) => (m.undoneAt ? null : <UndoMerge m={m} />) : undefined}
+    />
+  );
+}
+
+function UndoMerge({ m }: { m: MergeHistory }) {
   const unmerge = useUnmerge();
   const confirm = useConfirm();
   const toast = useToast();
@@ -200,71 +330,74 @@ function MergeRow({ m, canMerge }: { m: MergeHistory; canMerge: boolean }) {
     });
   };
   return (
-    <Card className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3", m.undoneAt && "opacity-70")}>
-      <div className="min-w-0 flex-1">
-        <p className="font-bold text-ink">
-          {m.merged.map((x) => x.name).join(", ")} <span className="font-semibold text-muted">into</span> {m.keptName}{" "}
-          <span className="font-semibold text-muted">#{m.keptId}</span>
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          Merged by {m.by ?? "someone"} · {formatWhen(m.at)}
-          {m.undoneAt ? ` · undone by ${m.undoneBy ?? "someone"} · ${formatWhen(m.undoneAt)}` : ""}
-        </p>
-        {m.blocked ? <p className="mt-1 text-xs font-semibold text-warn">{m.blocked}</p> : null}
-      </div>
-      {m.undoneAt ? (
-        <Chip tone="neutral">Undone</Chip>
-      ) : canMerge ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Undo2 className="size-4" />}
-          loading={unmerge.isPending}
-          disabled={!!m.blocked}
-          disabledReason={m.blocked ?? undefined}
-          onClick={() => void undo()}
-        >
-          Undo merge
-        </Button>
-      ) : null}
-    </Card>
+    <RowAction
+      label="Undo merge"
+      icon={<Undo2 />}
+      onClick={() => void undo()}
+      disabled={!!m.blocked || unmerge.isPending}
+      disabledReason={m.blocked ?? "Working…"}
+    />
   );
 }
 
-function DismissedRow({ p, canMerge }: { p: DismissedPair; canMerge: boolean }) {
+function DismissedTable({ pairs, canMerge }: { pairs: DismissedPair[]; canMerge: boolean }) {
+  const columns: Column<DismissedPair>[] = [
+    {
+      id: "pair",
+      header: "Records",
+      value: (p) => `${p.names[0]} and ${p.names[1]}`,
+      cell: (p) => (
+        <span className="font-bold text-ink">
+          {p.names[0]} <span className="font-semibold text-muted">and</span> {p.names[1]}
+        </span>
+      ),
+    },
+    {
+      id: "match",
+      header: "Matched on",
+      value: (p) => p.reasons.join(", "),
+      cell: (p) => (
+        <span className="flex flex-wrap gap-1.5">
+          <ReasonChips reasons={p.reasons} />
+        </span>
+      ),
+    },
+    { id: "by", header: "Marked by", hideBelow: "md", value: (p) => p.by ?? "", className: "whitespace-nowrap", cell: (p) => p.by ?? "someone" },
+    { id: "at", header: "On", value: (p) => p.at, searchable: false, exportValue: (p) => p.at.slice(0, 10), className: "whitespace-nowrap text-muted", cell: (p) => serviceDateShort(p.at.slice(0, 10)) },
+    { id: "note", header: "Why", hideBelow: "lg", value: (p) => p.note ?? "", className: "max-w-72 text-sm text-muted", cell: (p) => (p.note ? `“${p.note}”` : "—") },
+  ];
+  return (
+    <DataTable
+      rows={pairs}
+      columns={columns}
+      rowKey={(p) => p.key}
+      itemLabel={["pair", "pairs"]}
+      searchPlaceholder="Search names"
+      empty={
+        <EmptyState icon={<UserX className="size-6" />} title="Nothing marked yet">
+          Pairs you mark “not the same person”, such as a couple sharing a phone, are listed here and never suggested again.
+        </EmptyState>
+      }
+      rowActions={canMerge ? (p) => <PutBack p={p} /> : undefined}
+    />
+  );
+}
+
+function PutBack({ p }: { p: DismissedPair }) {
   const restore = useRestoreDuplicate();
   const toast = useToast();
   return (
-    <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="font-bold text-ink">
-          {p.names[0]} <span className="font-semibold text-muted">and</span> {p.names[1]}
-        </p>
-        <div className="mt-1 flex flex-wrap gap-1.5">
-          <ReasonChips reasons={p.reasons} />
-        </div>
-        <p className="mt-1.5 text-xs text-muted">
-          Marked by {p.by ?? "someone"} on {serviceDateShort(p.at.slice(0, 10))}
-          {p.note ? ` · “${p.note}”` : ""}
-        </p>
-      </div>
-      {canMerge ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<RotateCcw className="size-4" />}
-          loading={restore.isPending}
-          onClick={() =>
-            restore.mutate(p.key, {
-              onSuccess: () => toast.show(`${p.names[0]} and ${p.names[1]} are back in the review list`),
-              onError: (e) => toast.show(e instanceof ApiError ? e.message : "That didn't work. Try again.", { tone: "crit" }),
-            })
-          }
-        >
-          Put back for review
-        </Button>
-      ) : null}
-    </Card>
+    <RowAction
+      label="Put back for review"
+      icon={<RotateCcw />}
+      disabled={restore.isPending}
+      onClick={() =>
+        restore.mutate(p.key, {
+          onSuccess: () => toast.show(`${p.names[0]} and ${p.names[1]} are back in the review list`),
+          onError: (e) => toast.show(e instanceof ApiError ? e.message : "That didn't work. Try again.", { tone: "crit" }),
+        })
+      }
+    />
   );
 }
 

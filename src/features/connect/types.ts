@@ -12,6 +12,9 @@ export type QueueRow = {
   firstName: string;
   lastName: string;
   phone: string | null;
+  email: string | null;
+  /** "Way to Contact" from the welcome form: Phone Call, Text Message, WhatsApp or Email. */
+  preferredContact: string | null;
   cellGroup: string;
   clockStartAt: string;
   status: JourneyStatus;
@@ -38,6 +41,9 @@ export type QueueResponse = {
   /** "YYYY-MM-DD" or "all". */
   date: string;
   dates: string[];
+  /** Service type filter ("all" or a service name), and the types open on the chosen date. */
+  serviceType: string;
+  serviceTypes: string[];
   seesWholeTeam: boolean;
   canAssign: boolean;
   members: ConnectMember[];
@@ -169,6 +175,8 @@ export type GuestEntry = {
   country: string | null;
   phone: string | null;
   email: string | null;
+  /** "Way to Contact" (added to the welcome form Nov 2026); null on older entries. */
+  preferredContact?: string | null;
   bestTimeToVisit: string | null;
   howHeard: string | null;
   howHeardOther: string | null;
@@ -185,7 +193,7 @@ export type GuestEntry = {
   cellGroup: string;
   visitNumber: number;
   membershipIntent?: string | null;
-  /** The person's Connect journey, for ✎ Log follow-up. */
+  /** The person's Connect journey, for ✎ Log Follow-Up. */
   connectId?: number | null;
 };
 
@@ -214,7 +222,7 @@ export type GuestTrackRow = {
 
 export type GuestTrackResponse = { me: { id: string; fullName: string }; seesAll: boolean; rows: GuestTrackRow[] };
 
-/** Guest journey (UI-C5): one guest's whole journey. */
+/** Guest Journey (UI-C5): one guest's whole journey. */
 export type JourneyEvent = { at: string; kind: "form" | "contact" | "tick" | "phase" | "return" | "closed" | "completed"; text: string; by: string | null };
 
 export type JourneyResponse = {
@@ -227,7 +235,7 @@ export type JourneyResponse = {
   events: JourneyEvent[];
 };
 
-/** Team metrics (UI-C7, doc 01 §8.2): DRAFT definitions, to confirm (TKP Connect Q10–Q12). */
+/** Team Metrics (UI-C7, doc 01 §8.2): DRAFT definitions, to confirm (TKP Connect Q10–Q12). */
 export type Ratio = { done: number; due: number };
 export type MetricsResponse = {
   period: { key: string; label: string; start: string; end: string };

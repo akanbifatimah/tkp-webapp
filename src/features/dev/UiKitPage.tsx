@@ -20,9 +20,7 @@ export function UiKitPage() {
   return (
     <motion.div variants={stagger(0.06)} initial="hidden" animate="show" className="space-y-8">
       <PageHeader
-        eyebrow="Foundation · M0"
-        title="UI kit"
-        tagline="Every building block of TKP Hub, with fictional data."
+        title="UI Kit"
         actions={<ConfidentialChip />}
       />
 
@@ -82,7 +80,7 @@ export function UiKitPage() {
               Save log
             </Button>
             <Button variant="gold" size="sm" icon={<SquarePen className="size-3.5" />}>
-              Log follow-up
+              Log Follow-Up
             </Button>
             <Button variant="dark">Dark</Button>
             <Button variant="ghost">Ghost</Button>

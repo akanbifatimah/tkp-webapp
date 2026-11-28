@@ -5,7 +5,6 @@ import { useLocation, useOutlet } from "react-router";
 import { Logo } from "@/components/ui/Logo";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/features/auth/auth";
-import { pageTransition } from "@/lib/motion";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { formatLongDay, greeting } from "@/lib/time";
 import { IdleGuard } from "./IdleGuard";
@@ -105,18 +104,9 @@ export function AppShell() {
         className="min-h-[calc(100svh-4rem)] min-w-0 flex-1 bg-cream-100 lg:min-h-svh"
       >
         <TopStrip />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={pathname}
-            variants={pageTransition}
-            initial="initial"
-            animate="enter"
-            exit="exit"
-            className="px-4 pt-2 pb-12 sm:px-6 lg:px-10"
-          >
-            {outlet}
-          </motion.div>
-        </AnimatePresence>
+        <div key={pathname} className="px-4 pt-2 pb-12 sm:px-6 lg:px-10">
+          {outlet}
+        </div>
       </main>
     </div>
   );

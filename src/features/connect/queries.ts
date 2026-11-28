@@ -7,15 +7,15 @@ import type { QueueResponse, SaveLogBody } from "./types";
 
 export const connectKeys = {
   all: ["connect"] as const,
-  queue: (team?: Team, date?: string) => ["connect", "queue", team ?? "", date ?? ""] as const,
+  queue: (team?: Team, date?: string, type?: string) => ["connect", "queue", team ?? "", date ?? "", type ?? ""] as const,
   guest: (id: number, team?: Team) => ["connect", "guest", id, team ?? ""] as const,
   logs: (team?: Team) => ["connect", "logs", team ?? ""] as const,
 };
 
-export function useQueue(team?: Team, date?: string) {
+export function useQueue(team?: Team, date?: string, type?: string) {
   return useQuery({
-    queryKey: connectKeys.queue(team, date),
-    queryFn: ({ signal }) => api.connect.queue({ team, date }, signal),
+    queryKey: connectKeys.queue(team, date, type),
+    queryFn: ({ signal }) => api.connect.queue({ team, date, type }, signal),
     placeholderData: keepPreviousData,
   });
 }

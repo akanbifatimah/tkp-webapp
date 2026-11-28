@@ -7,10 +7,10 @@ export const PRAYER_CATEGORIES = ["Healing", "Family", "Work", "Guidance", "Than
 export type PrayerCategory = (typeof PRAYER_CATEGORIES)[number];
 
 /**
- * pending  = waiting for a moderator (hold-for-review mode, or flagged)
+ * pending  = waiting for a coordinator (hold-for-review mode, or flagged)
  * published = on the public wall
  * hidden   = taken off the wall automatically after enough reports (PR-5), waiting for review
- * removed  = taken down by a moderator; soft-deleted, purged after the set days (PR-11)
+ * removed  = taken down by a coordinator; soft-deleted, purged after the set days (PR-11)
  */
 export type PrayerStatus = "pending" | "published" | "hidden" | "removed";
 export const PRAYER_STATUS_LABEL: Record<PrayerStatus, string> = {
@@ -38,7 +38,7 @@ export type PrayerPost = {
   createdAt: string;
   publishedAt: string | null;
   answered: boolean;
-  /** Who marked it answered, for accountability (TKP, 2026-11-26): the poster, or a moderator by name. */
+  /** Who marked it answered, for accountability (TKP, 2026-11-26): the poster, or a coordinator by name. */
   answeredBy: { by: string; at: string } | null;
   prayed: number;
   reports: PrayerReport[];
@@ -84,10 +84,10 @@ export type PrayerListResponse = {
   can: { moderate: boolean; settings: boolean; identity: boolean };
 };
 
-/** PR-7: who posted, shown only to moderators and system admins, and logged when looked at. */
+/** PR-7: who posted, shown only to coordinators and system admins, and logged when looked at. */
 export type PosterIdentity = { kind: PosterKind; name: string | null; email: string | null; device: string; posts: number; removed: number };
 
-/** Private requests to the prayer team (PR-3), never on the wall. */
+/** Private Requests to the prayer team (PR-3), never on the wall. */
 export type PrivateStatus = "new" | "praying" | "follow_up" | "closed";
 export const PRIVATE_STATUS_LABEL: Record<PrivateStatus, string> = {
   new: "New",

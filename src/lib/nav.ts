@@ -49,7 +49,7 @@ export const NAV: NavGroup[] = [
   },
   {
     id: "home",
-    label: "Member home",
+    label: "Member Home",
     icon: Home,
     to: "/home",
     permission: "member.home",
@@ -63,10 +63,10 @@ export const NAV: NavGroup[] = [
     permission: "welcome.overview.view",
     tabs: [
       { label: "Overview", to: "/welcome", permission: "welcome.overview.view", end: true },
-      { label: "Guest lookup", to: "/welcome/lookup", permission: "welcome.lookup.view" },
+      { label: "Guest Lookup", to: "/welcome/lookup", permission: "welcome.lookup.view" },
       { label: "LCM Metrics", to: "/welcome/lcm", permission: "welcome.lcm.view" },
       // PRD 5.8: QR codes sit under Welcome (the welcome team prints them).
-      { label: "QR codes", to: "/welcome/qr", permission: "qr.view" },
+      { label: "QR Codes", to: "/welcome/qr", permission: "qr.view" },
       // PRD W-14 / WT-7: duplicate review and merge.
       { label: "Duplicates", to: "/welcome/duplicates", permission: "welcome.duplicates.view" },
       // PRD W-16 / WT-7: the import wizard and its history.
@@ -81,14 +81,14 @@ export const NAV: NavGroup[] = [
     to: "/connect/queue",
     permission: "connect.queue.view",
     tabs: [
-      { label: "Work queue", to: "/connect/queue", permission: "connect.queue.view" },
-      { label: "Log follow-up", to: "/connect/log", permission: "connect.log.view" },
+      { label: "Work Queue", to: "/connect/queue", permission: "connect.queue.view" },
+      { label: "Log Follow-Up", to: "/connect/log", permission: "connect.log.view" },
       { label: "Scripts", to: "/connect/scripts", permission: "connect.scripts.view" },
       // PLANNED tabs (TKP Connect UI-C4…C7), drafts awaiting sign-off.
       { label: "Guest Track", to: "/connect/guest-track", permission: "connect.guestTrack.view" },
-      { label: "Guest journey", to: "/connect/journey", permission: "connect.journey.view" },
-      { label: "Phase board", to: "/connect/board", permission: "connect.phaseBoard.view" },
-      { label: "Team metrics", to: "/connect/metrics", permission: "connect.metrics.view" },
+      { label: "Guest Journey", to: "/connect/journey", permission: "connect.journey.view" },
+      { label: "Phase Board", to: "/connect/board", permission: "connect.phaseBoard.view" },
+      { label: "Team Metrics", to: "/connect/metrics", permission: "connect.metrics.view" },
     ],
   },
   {
@@ -125,7 +125,7 @@ export const NAV: NavGroup[] = [
       { label: "Dashboard", to: "/grow", permission: "learn.view", end: true },
       { label: "Classes", to: "/grow/classes", permission: "learn.view" },
       { label: "Certificates", to: "/grow/certificates", permission: "learn.view" },
-      { label: "Drop-off report", to: "/grow/drop-off", permission: "learn.all" },
+      { label: "Drop-Off Report", to: "/grow/drop-off", permission: "learn.all" },
     ],
   },
   {
@@ -138,7 +138,7 @@ export const NAV: NavGroup[] = [
     permission: "care.view",
     tabs: [
       { label: "Prayer Wall", to: "/care", permission: "prayer.view", end: true },
-      { label: "Private requests", to: "/care/private", permission: "prayer.private" },
+      { label: "Private Requests", to: "/care/private", permission: "prayer.private" },
     ],
   },
   {
@@ -166,7 +166,7 @@ export const NAV: NavGroup[] = [
       { label: "Roles", to: "/admin/roles", permission: "admin.users" },
       { label: "Cells and ZIPs", to: "/admin/cells", permission: "config.cells" },
       { label: "Services", to: "/admin/services", permission: "config.services" },
-      { label: "Audit log", to: "/admin/audit", permission: "admin.audit" },
+      { label: "Audit Log", to: "/admin/audit", permission: "admin.audit" },
       { label: "Settings", to: "/admin/settings", permission: "admin.settings" },
     ],
   },

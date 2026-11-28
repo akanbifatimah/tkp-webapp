@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { Tooltip } from "./Tooltip";
 
 /**
- * Buttons. Meanings kept from TKP Connect: gold = Save log and ✎ Log follow-up;
+ * Buttons. Meanings kept from TKP Connect: gold = Save log and ✎ Log Follow-Up;
  * disabled buttons say why in a tooltip.
  */
 type Variant = "primary" | "gold" | "dark" | "ghost" | "subtle" | "danger" | "onDark";

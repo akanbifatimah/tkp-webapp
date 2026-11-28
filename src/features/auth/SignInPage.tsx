@@ -1,18 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
-import { AnimatePresence, motion, type Variants } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
-import { CrownBackdrop } from "@/components/three/CrownBackdrop";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/ui/Logo";
 import { ApiError, api, type MfaChallenge } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { env } from "@/lib/env";
-import { EASE_OUT } from "@/lib/motion";
 import { landingPath } from "@/lib/permissions";
 import { safeNext, useAuth } from "./auth";
 import { DemoAccounts } from "./DemoAccounts";
@@ -26,16 +24,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const JOURNEY = ["Welcome", "Connect", "Belong", "Grow", "Care", "Serve", "Lead", "Go", "Transform"];
 
-const intro: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08, delayChildren: 0.15 } },
-};
-const rise: Variants = {
-  hidden: { opacity: 0, y: 18, filter: "blur(6px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.7, ease: EASE_OUT } },
-};
 
 export function SignInPage() {
   const { status, activeRole } = useAuth();
@@ -47,54 +36,13 @@ export function SignInPage() {
   const idle = params.get("idle") === "1";
   if (status === "signed-in" && activeRole && !changed) return <Navigate to={next ?? landingPath(activeRole)} replace />;
 
+  // The form alone, centred under the logo (team feedback, Nov 2026).
   return (
-    <div className="grain relative isolate min-h-svh overflow-hidden bg-sanctuary text-cream-100">
-      <div className="mx-auto grid min-h-svh max-w-7xl lg:grid-cols-[1.1fr_1fr]">
-        {/* Brand side */}
-        <section className="relative flex flex-col px-6 pt-6 sm:px-10 lg:min-h-svh lg:pt-10 lg:pb-12">
-          <Logo />
-          <div className="relative mt-4 h-[34svh] min-h-60 lg:mt-0 lg:h-auto lg:flex-1">
-            <CrownBackdrop />
-          </div>
-          <motion.div variants={intro} initial="hidden" animate="show" className="relative z-10 hidden lg:block">
-            <motion.p variants={rise} className="text-xs font-extrabold tracking-[0.24em] text-gold-300/80 uppercase">
-              RCCG The King's Palace · Katy, Texas
-            </motion.p>
-            <motion.h1 variants={rise} className="mt-3 font-display text-[56px] leading-[1.02] font-semibold tracking-tight">
-              From first visit <span className="text-gold-shimmer italic">to family.</span>
-            </motion.h1>
-            <motion.ol variants={rise} className="mt-6 flex flex-wrap gap-x-2 gap-y-1 text-[13px] font-bold text-cream-100/60">
-              {JOURNEY.map((step, i) => (
-                <li key={step} className="flex items-center gap-2">
-                  <span className={cn(i < 2 && "text-gold-300")}>{step}</span>
-                  {i < JOURNEY.length - 1 ? <span aria-hidden className="text-cream-100/25">·</span> : null}
-                </li>
-              ))}
-            </motion.ol>
-            <motion.blockquote variants={rise} className="mt-8 max-w-md border-l-2 border-gold-500/60 pl-4">
-              <p className="font-display text-lg text-cream-100/90 italic">
-                “I was glad when they said to me, Let us go into the house of the Lord.”
-              </p>
-              <footer className="mt-1 text-sm font-semibold text-gold-300/80">Psalm 122:1</footer>
-            </motion.blockquote>
-          </motion.div>
-        </section>
-
-        {/* Form side */}
-        <section className="relative z-10 flex min-w-0 items-start justify-center px-4 pb-10 sm:px-8 lg:items-center lg:py-12">
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.1 }}
-            className="w-full max-w-110 min-w-0 rounded-[28px] border border-white/60 bg-cream-100 p-6 text-ink shadow-panel sm:p-9"
-          >
-            <SignInCard next={next} changed={changed} idle={idle} />
-          </motion.div>
-        </section>
+    <div className="grain relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-sanctuary px-4 py-10 text-cream-100 sm:px-8">
+      <Logo large className="relative z-10 mb-8" />
+      <div className="relative z-10 w-full max-w-xl min-w-0 rounded-[28px] border border-white/60 bg-cream-100 p-6 text-ink shadow-panel sm:p-10">
+        <SignInCard next={next} changed={changed} idle={idle} />
       </div>
-      <p className="relative z-10 px-6 pb-6 text-center font-display text-sm text-cream-100/70 italic lg:hidden">
-        “I was glad when they said to me, Let us go into the house of the Lord.” · Psalm 122:1
-      </p>
     </div>
   );
 }

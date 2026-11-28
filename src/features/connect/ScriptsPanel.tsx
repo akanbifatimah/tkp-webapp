@@ -9,7 +9,7 @@ import type { ScriptTokens } from "./rules";
 import { SCRIPTS, type Script } from "./scripts";
 
 /**
- * Scripts beside the Log follow-up form (UI-C2, FI-68). Church Office: the 4
+ * Scripts beside the Log Follow-Up form (UI-C2, FI-68). Church Office: the 4
  * welcome-call scripts. Integration: grouped by phase, the selected phase open.
  * Collapsible on desktop; below the form on phones.
  */

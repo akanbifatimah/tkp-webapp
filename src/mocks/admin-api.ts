@@ -229,7 +229,7 @@ export const grantsSensitive = (before: readonly Role[], after: readonly Role[])
 
 /* ================================================================= audit */
 
-/** Which actions fall under each filter on the Audit log. */
+/** Which actions fall under each filter on the Audit Log. */
 export const AUDIT_CATEGORY: Record<AuditCategory, (action: string) => boolean> = {
   "sign-in": (a) => a.startsWith("sign_") || a.startsWith("password.") || a.startsWith("mfa."),
   welcome: (a) => a.startsWith("welcome.") && !a.endsWith(".export"),

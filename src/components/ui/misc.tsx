@@ -60,24 +60,17 @@ export function ErrorBanner({ children, action }: { children: ReactNode; action?
   );
 }
 
-/** Page title block (Figma: navy heading, warm subtitle, actions on the right). */
-export function PageHeader({
-  eyebrow,
-  title,
-  tagline,
-  actions,
-}: {
-  eyebrow?: ReactNode;
-  title: ReactNode;
-  tagline?: ReactNode;
-  actions?: ReactNode;
-}) {
+/**
+ * Page title block: the title and actions on the right. No eyebrow or
+ * description line (team feedback, Nov 2026). `meta` is only for facts about
+ * the record on screen (an event's dates, a class schedule), never for prose.
+ */
+export function PageHeader({ title, meta, actions }: { title: ReactNode; meta?: ReactNode; actions?: ReactNode }) {
   return (
     <motion.header variants={fadeUp} className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow ? <p className="mb-1 text-xs font-extrabold tracking-[0.18em] text-gold-600 uppercase">{eyebrow}</p> : null}
         <h1 className="font-display text-[28px] leading-tight font-semibold tracking-tight text-navy-900 sm:text-[34px]">{title}</h1>
-        {tagline ? <p className="mt-1 text-[15px] text-muted italic">{tagline}</p> : null}
+        {meta ? <p className="mt-1 text-sm font-semibold text-muted">{meta}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </motion.header>

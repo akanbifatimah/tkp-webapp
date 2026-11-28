@@ -1,11 +1,12 @@
-import { Award, CircleCheck, Download, FileCheck2, Info, PenLine, RefreshCcw, RotateCcw, ShieldCheck, ShieldX } from "lucide-react";
+import { Award, CircleCheck, Download, Eye, FileCheck2, PenLine, RefreshCcw, RotateCcw, ShieldX } from "lucide-react";
 import { motion } from "motion/react";
 import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, RowAction } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import { SignatureCapture } from "@/components/ui/SignatureCapture";
-import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
+import { EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { Field, IconAction, inputClass, selectClass } from "@/features/admin/parts";
 import { api, ApiError } from "@/lib/api";
@@ -38,153 +39,138 @@ export function CertificatesPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-7">
-      <PageHeader eyebrow="Grow" title="Certificates" tagline="Issued when the completion rules are met. Every issue is recorded." />
+      <PageHeader title="Certificates" />
       {q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : null}
       {!d ? (
         <Skeleton className="h-125 w-full rounded-3xl" />
       ) : (
         <>
-          <section aria-labelledby="ready-h" className="space-y-3">
-            <header className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="ready-h" className="flex items-center gap-2.5 font-display text-2xl font-semibold text-maroon-950">
+          <DataTable
+            printTitle="Ready to issue"
+            title={
+              <span className="flex items-center gap-2.5">
                 Ready to issue <Chip tone="gold">{d.ready.length}</Chip>
-              </h2>
-              <span className="flex flex-wrap items-center gap-3">
-                {courses.length > 1 ? (
-                  <label>
-                    <span className="sr-only">Class</span>
-                    <select value={course} onChange={(e) => setCourse(e.target.value)} className={cn(selectClass(!!course), "w-auto")}>
-                      <option value="">Every class</option>
-                      {courses.map(([id, t]) => (
-                        <option key={id} value={id}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <span className="text-xs text-muted">Each one checked and issued on its own</span>
               </span>
-            </header>
-            {ready.length ? (
-              <Card className="p-0 sm:p-0">
-                <ul className="divide-y divide-line/70">
-                  {ready.map((r) => (
-                    <li key={r.enrolmentId} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-                      <div className="min-w-0 flex-1">
-                        <p className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-ink">{r.name}</span>
-                          <Chip>{r.courseTitle}</Chip>
-                        </p>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ok">
-                          <span className="inline-flex items-center gap-1">
-                            <CircleCheck className="size-4" aria-hidden />
-                            Attended {r.attended} of {r.sessions}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <FileCheck2 className="size-4" aria-hidden />
-                            {r.assessment}
-                          </span>
-                        </p>
-                      </div>
-                      <span className="flex shrink-0 items-center gap-2">
-                        {d.can.issue ? (
-                          <Button size="sm" variant="dark" icon={<Award className="size-4" />} onClick={() => setOpen({ mode: "review", ready: r })}>
-                            Issue certificate
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="subtle" onClick={() => setOpen({ mode: "review", ready: r })}>
-                            Preview
-                          </Button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            ) : (
-              <Card>
-                <EmptyState icon={<Award />} title="Nobody is waiting for a certificate">
-                  People show here once they meet their class's attendance and assessment rules.
-                </EmptyState>
-              </Card>
-            )}
-            {d.inProgress.length ? (
-              <details className="rounded-3xl border border-white bg-white shadow-card">
-                <summary className="cursor-pointer px-4 py-4 text-sm font-bold text-ink sm:px-6">
-                  Still working towards it <span className="font-semibold text-muted">{d.inProgress.length}</span>
-                </summary>
-                <ul className="max-h-96 divide-y divide-line/70 overflow-y-auto border-t border-line/70">
-                  {d.inProgress.map((r) => (
-                    <li key={r.enrolmentId} className="px-4 py-3 text-sm sm:px-6">
-                      <span className="font-bold text-ink">{r.name}</span> <span className="text-muted">· {r.courseTitle}</span>
-                      <span className="block text-xs text-muted">{r.missing.join(" · ")}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </section>
-
-          <section aria-labelledby="issued-h" className="space-y-3">
-            <header className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="issued-h" className="font-display text-2xl font-semibold text-maroon-950">
-                Issued <span className="text-sm font-semibold text-muted">Permanent register</span>
-              </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-cream-200 px-3 py-1.5 text-xs text-muted">
-                <Info className="size-3.5" aria-hidden />
-                Reissue creates a new copy and keeps the old one. A reason is needed for the pastoral audit.
-              </span>
-            </header>
-            <Card className="p-0 sm:p-0">
-              {d.issued.length ? (
-                <ul className="divide-y divide-line/70">
-                  <li className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem_9rem_6rem] gap-3 rounded-t-3xl bg-cream-100 px-6 py-3 text-xs font-extrabold tracking-[0.08em] text-muted uppercase lg:grid">
-                    <span>Recipient</span>
-                    <span>Pathway course</span>
-                    <span>Issue date</span>
-                    <span>Serial number</span>
-                    <span>Status</span>
-                    <span className="sr-only">Actions</span>
-                  </li>
-                  {d.issued.map((c) => (
-                    <li key={c.id} className="grid gap-1 px-4 py-3.5 text-sm sm:px-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem_9rem_6rem] lg:items-center lg:gap-3">
-                      <span className="font-bold text-ink">{c.name}</span>
-                      <span className="text-muted">{c.courseTitle}</span>
-                      <span className="text-muted">{dayFmt.format(new Date(c.issuedAt))}</span>
-                      <span className="font-mono text-xs text-ink">{c.serial}</span>
-                      <span>
-                        <Chip tone={c.status === "valid" ? "ok" : c.status === "revoked" ? "crit" : "neutral"}>{c.status === "replaced" ? `Replaced by ${c.replacedBy}` : CERT_STATUS_LABEL[c.status]}</Chip>
-                      </span>
-                      <span className="flex items-center gap-1 lg:justify-end">
-                        <IconAction label={`View ${c.serial}`} icon={<Award />} onClick={() => setOpen({ mode: "view", cert: c })} />
-                        {d.can.issue && c.status === "valid" ? (
-                          <>
-                            <IconAction label={`Reissue ${c.serial}`} icon={<RefreshCcw />} onClick={() => setReissuing(c)} />
-                            <IconAction label={`Revoke ${c.serial}`} icon={<ShieldX />} tone="crit" onClick={() => setRevoking(c)} />
-                          </>
-                        ) : null}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+            }
+            rows={ready}
+            columns={[
+              { id: "name", header: "Name", value: (r) => r.name, className: "font-bold text-ink", cell: (r) => r.name },
+              { id: "course", header: "Class", value: (r) => r.courseTitle, cell: (r) => <Chip>{r.courseTitle}</Chip> },
+              {
+                id: "attended",
+                header: "Attended",
+                hideBelow: "md",
+                value: (r) => r.attended,
+                searchable: false,
+                exportValue: (r) => `${r.attended} of ${r.sessions}`,
+                className: "text-sm whitespace-nowrap text-ok",
+                cell: (r) => (
+                  <span className="inline-flex items-center gap-1">
+                    <CircleCheck className="size-4" aria-hidden />
+                    {r.attended} of {r.sessions}
+                  </span>
+                ),
+              },
+              {
+                id: "assessment",
+                header: "Assessment",
+                hideBelow: "lg",
+                value: (r) => r.assessment,
+                className: "text-sm text-ok",
+                cell: (r) => (
+                  <span className="inline-flex items-center gap-1">
+                    <FileCheck2 className="size-4" aria-hidden />
+                    {r.assessment}
+                  </span>
+                ),
+              },
+            ]}
+            rowKey={(r) => r.enrolmentId}
+            itemLabel={["person", "people"]}
+            searchPlaceholder="Search name or class"
+            toolbar={
+              courses.length > 1 ? (
+                <label>
+                  <span className="sr-only">Class</span>
+                  <select value={course} onChange={(e) => setCourse(e.target.value)} className={cn(selectClass(!!course), "h-10 w-auto")}>
+                    <option value="">Every class</option>
+                    {courses.map(([id, t]) => (
+                      <option key={id} value={id}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : undefined
+            }
+            empty={
+              <EmptyState icon={<Award />} title="Nobody is waiting for a certificate">
+                People show here once they meet their class's attendance and assessment rules.
+              </EmptyState>
+            }
+            rowActions={(r) =>
+              d.can.issue ? (
+                <RowAction label={`Issue ${r.name}'s certificate`} icon={<Award />} tone="primary" onClick={() => setOpen({ mode: "review", ready: r })} />
               ) : (
-                <EmptyState icon={<Award />} title="No certificates issued yet" />
-              )}
-            </Card>
-          </section>
+                <RowAction label={`Preview ${r.name}'s certificate`} icon={<Eye />} onClick={() => setOpen({ mode: "review", ready: r })} />
+              )
+            }
+          />
 
-          <Card className="flex items-start gap-4 bg-cream-100">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold-100 text-gold-800" aria-hidden>
-              <ShieldCheck className="size-5" />
-            </span>
-            <div>
-              <p className="font-display text-lg font-semibold text-maroon-950">A permanent record</p>
-              <p className="text-sm text-muted">
-                Reissues and corrections are always logged, and nothing is deleted. A revoked certificate stays in the register, and its verify page says it was revoked.
-              </p>
-            </div>
-          </Card>
+          {d.inProgress.length ? (
+            <DataTable
+              printTitle="Still working towards it"
+              title={
+                <span className="flex items-center gap-2.5">
+                  Still working towards it <Chip>{d.inProgress.length}</Chip>
+                </span>
+              }
+              rows={d.inProgress}
+              columns={[
+                { id: "name", header: "Name", value: (r) => r.name, className: "font-bold text-ink", cell: (r) => r.name },
+                { id: "course", header: "Class", value: (r) => r.courseTitle, className: "text-muted", cell: (r) => r.courseTitle },
+                { id: "missing", header: "Still needed", value: (r) => r.missing.join(" · "), className: "text-xs text-muted", cell: (r) => r.missing.join(" · ") },
+              ]}
+              rowKey={(r) => r.enrolmentId}
+              itemLabel={["person", "people"]}
+              searchPlaceholder="Search name or class"
+            />
+          ) : null}
+
+          <DataTable
+            title="Issued"
+            rows={d.issued}
+            columns={[
+              { id: "name", header: "Recipient", value: (c) => c.name, className: "font-bold text-ink", cell: (c) => c.name },
+              { id: "course", header: "Pathway course", hideBelow: "md", value: (c) => c.courseTitle, className: "text-muted", cell: (c) => c.courseTitle },
+              { id: "issued", header: "Issue date", value: (c) => c.issuedAt, searchable: false, exportValue: (c) => dayFmt.format(new Date(c.issuedAt)), className: "whitespace-nowrap text-muted", cell: (c) => dayFmt.format(new Date(c.issuedAt)) },
+              { id: "serial", header: "Serial number", hideBelow: "lg", value: (c) => c.serial, className: "font-mono text-xs text-ink", cell: (c) => c.serial },
+              {
+                id: "status",
+                header: "Status",
+                value: (c) => (c.status === "replaced" ? `Replaced by ${c.replacedBy}` : CERT_STATUS_LABEL[c.status]),
+                cell: (c) => (
+                  <Chip tone={c.status === "valid" ? "ok" : c.status === "revoked" ? "crit" : "neutral"}>{c.status === "replaced" ? `Replaced by ${c.replacedBy}` : CERT_STATUS_LABEL[c.status]}</Chip>
+                ),
+              },
+            ]}
+            rowKey={(c) => c.id}
+            itemLabel={["certificate", "certificates"]}
+            searchPlaceholder="Search name, course or serial"
+            exportName="Certificates issued"
+            empty={<EmptyState icon={<Award />} title="No certificates issued yet" />}
+            rowActions={(c) => (
+              <>
+                <IconAction label={`View ${c.serial}`} icon={<Eye />} onClick={() => setOpen({ mode: "view", cert: c })} />
+                {d.can.issue && c.status === "valid" ? (
+                  <>
+                    <IconAction label={`Reissue ${c.serial}`} icon={<RefreshCcw />} onClick={() => setReissuing(c)} />
+                    <IconAction label={`Revoke ${c.serial}`} icon={<ShieldX />} tone="crit" onClick={() => setRevoking(c)} />
+                  </>
+                ) : null}
+              </>
+            )}
+          />
         </>
       )}
 
@@ -411,7 +397,7 @@ function CertificateDialog({ state, canIssue, onChange, onClose }: { state: Dial
                 />
               ) : null}
               <p className="text-xs text-muted">
-                The class and pathway step come from the class itself. A signature added here is for this certificate only; people save their own on My signature. Any change is kept in the audit log.
+                The class and pathway step come from the class itself. A signature added here is for this certificate only; people save their own on My Signature. Any change is kept in the audit log.
               </p>
             </fieldset>
           ) : null}

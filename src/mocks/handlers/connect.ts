@@ -13,7 +13,7 @@ export const connectHandlers = [
     const auth = authenticate(request);
     if (auth instanceof Response) return auth;
     const q = new URL(request.url).searchParams;
-    return send(getQueue(auth.user, { team: q.get("team"), date: q.get("date") }));
+    return send(getQueue(auth.user, { team: q.get("team"), date: q.get("date"), type: q.get("type") }));
   }),
 
   http.post(path("/connect/assign"), async ({ request }) => {

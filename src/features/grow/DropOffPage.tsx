@@ -12,7 +12,7 @@ import { useDropOff } from "./grow-queries";
 import { DROP_OFF_PERIOD_LABEL, type DropOffPeriod } from "./grow-types";
 
 /**
- * Drop-off report (Figma 136:28729): how many people move from each pathway step
+ * Drop-Off Report (Figma 136:28729): how many people move from each pathway step
  * to the next. Counts only; groups under five are hidden (PRD PL-1). Names are
  * for personal follow-up, never a mass message.
  */
@@ -35,7 +35,7 @@ export function DropOffPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Grow" title="Drop-off report" tagline="Counts by pathway step. Names stay private here: reach out personally, not en masse." />
+      <PageHeader title="Drop-Off Report" />
       {q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : null}
 
       <Card className="flex flex-wrap items-center justify-between gap-3 bg-cream-100 p-4">
@@ -70,7 +70,6 @@ export function DropOffPage() {
                 <p className="font-display text-xl font-semibold text-maroon-950">
                   Most people stop between {d.insight.from} and {d.insight.to}: {d.insight.movedOn} of {d.insight.started} moved on.
                 </p>
-                <p className="mt-1 text-sm text-muted">Worth a conversation with the teachers, not a campaign. A personal call at this point usually helps most.</p>
               </div>
             </motion.div>
           ) : null}
@@ -130,7 +129,6 @@ export function DropOffPage() {
               <h2 id="fu-h" className="font-display text-xl font-semibold text-maroon-950">
                 Follow-ups this week
               </h2>
-              <p className="text-sm text-muted">Contact lists for a natural pause in someone's walk. One person, one call.</p>
             </header>
             {d.followUps.length ? (
               <ul className="space-y-2.5">

@@ -14,6 +14,7 @@ import { QrImage, qrModules } from "./QrImage";
 import { QrStatusChip, shortText } from "./qr-parts";
 import { useLogQrPrint, useQrList } from "./qr-queries";
 import { STATUS_LABEL, type PrintLayout, type QrCode } from "./qr-types";
+import { LOGO_SRC } from "@/lib/brand";
 
 /**
  * Welcome › QR codes › Print (PRD QR-5): poster, table card, bulletin insert,
@@ -104,14 +105,11 @@ export function QrPrintPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
+      <Link to="/welcome/qr" className="inline-flex items-center gap-1 text-sm font-bold text-muted hover:text-maroon-700">
+        <ArrowLeft className="size-3.5" aria-hidden /> QR Codes
+      </Link>
       <PageHeader
-        eyebrow={
-          <Link to="/welcome/qr" className="inline-flex items-center gap-1 hover:text-maroon-700">
-            <ArrowLeft className="size-3.5" aria-hidden /> QR codes
-          </Link>
-        }
-        title="Print QR codes"
-        tagline="Choose the codes and a layout. In the print window, choose Save as PDF for a print-quality file."
+        title="Print QR Codes"
         actions={
           <Button icon={<Printer className="size-4" />} onClick={() => void print()} loading={log.isPending} disabled={!chosen.length} disabledReason="Choose at least one code">
             Print {pages.length ? `${pages.length} ${pages.length === 1 ? "page" : "pages"}` : ""}
@@ -284,7 +282,7 @@ function Sheet({ tiles, spec }: { tiles: QrCode[]; spec: LayoutSpec }) {
         >
           {spec.logo ? (
             <span className="flex items-center gap-2" style={{ fontSize: `${Math.max(9, spec.caption * 0.5)}pt` }}>
-              <img src="/tkp-logo.png" alt="" style={{ height: inch(Math.max(0.35, spec.qr / 7)) }} />
+              <img src={LOGO_SRC} alt="" style={{ height: inch(Math.max(0.35, spec.qr / 7)) }} />
               <span className="font-display font-semibold">The King's Palace</span>
             </span>
           ) : null}

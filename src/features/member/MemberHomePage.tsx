@@ -8,7 +8,7 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { ROLE_LABEL } from "@/lib/permissions";
 
 /**
- * TKP Connect UI-S3 · Member home: the landing page for TKP Members, who have
+ * TKP Connect UI-S3 · Member Home: the landing page for TKP Members, who have
  * no Welcome or Connect access. Today it holds the member's own account; the
  * profile itself arrives with the Belong stage (Part 2).
  */
@@ -21,7 +21,7 @@ export function MemberHomePage() {
 
   return (
     <motion.div variants={stagger(0.07)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="TKP Member" title={`Welcome home, ${first}`} tagline="“I was glad when they said to me, Let us go into the house of the Lord.”" />
+      <PageHeader title={`Welcome home, ${first}`} />
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <Card>

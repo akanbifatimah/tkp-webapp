@@ -303,9 +303,8 @@ function Builder({ c, a }: { c: CourseDetail; a: Assessment | null }) {
           Back to {c.title}
         </button>
       </motion.div>
-      <PageHeader
-        eyebrow={c.title}
-        title={a ? a.title : "New assessment"}
+      <PageHeader meta={c.title}
+        title={a ? a.title : "New Assessment"}
         actions={
           <>
             {a && a.status !== "draft" && a.status !== "scheduled" ? (

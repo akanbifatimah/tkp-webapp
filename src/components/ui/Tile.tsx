@@ -54,14 +54,15 @@ export function Tile({ label, value, format, icon, accent = "maroon", hint, crit
   );
 
   const classes = cn(
-    "relative block w-full rounded-2xl border p-5 text-left shadow-card transition-[box-shadow,border-color,translate] duration-200",
+    "relative flex h-full w-full flex-col rounded-2xl border p-5 text-left shadow-card transition-[box-shadow,border-color,translate] duration-200",
     critical ? "border-crit/20 bg-crit-soft" : "border-white bg-white",
     onClick && "hover:-translate-y-0.5 hover:shadow-lift",
     selected && "border-maroon-700 ring-2 ring-maroon-700/15",
   );
 
   return (
-    <motion.div variants={fadeUp}>
+    // h-full: every tile in a row is as tall as the tallest one.
+    <motion.div variants={fadeUp} className="h-full">
       {onClick ? (
         <button type="button" onClick={onClick} aria-pressed={selected} className={classes}>
           {body}

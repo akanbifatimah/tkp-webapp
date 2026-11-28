@@ -27,7 +27,7 @@ const user = (id: string) => db.staff.find((s) => s.id === id)!;
 const TECH = "u01";
 const TECH_TEAM = "u02";
 const CHURCH_ADMIN = "u04";
-const FOLASADE = "u25"; // Prayer Moderator
+const FOLASADE = "u25"; // Prayer Coordinator
 const TIWA = "u26";
 const code = (r: Result<unknown>) => (r.ok ? null : r.code);
 const last = () => db.audit[0]!;
@@ -40,7 +40,7 @@ let dev = 0;
 const device = () => `test-device-${dev++}`;
 
 describe("Who moderates (TKP, 2026-11-26)", () => {
-  it("Prayer Moderators, Church Admin and Tech Admin moderate; Tech Team looks; others can't", () => {
+  it("Prayer Coordinators, Church Admin and Tech Admin moderate; Tech Team looks; others can't", () => {
     for (const id of [FOLASADE, CHURCH_ADMIN, TECH]) expect(must(listPrayer(user(id), {})).can.moderate).toBe(true);
     expect(must(listPrayer(user(TECH_TEAM), {})).can).toEqual({ moderate: false, settings: false, identity: false });
     for (const id of ["u03", "u11", "u13", "u23"]) expect(listPrayer(user(id), {}).status).toBe(403);
@@ -48,7 +48,7 @@ describe("Who moderates (TKP, 2026-11-26)", () => {
     expect(must(listPrayer(user(FOLASADE), {})).can.settings).toBe(false);
   });
 
-  it("private requests are for the Prayer Moderators only", () => {
+  it("private requests are for the Prayer Coordinators only", () => {
     expect(must(listPrivate(user(FOLASADE), {})).items.length).toBeGreaterThan(0);
     for (const id of [TECH, CHURCH_ADMIN, TECH_TEAM]) expect(listPrivate(user(id), {}).status).toBe(403);
   });
@@ -198,7 +198,7 @@ describe("Settings and retention (PR-4, PR-11)", () => {
   });
 });
 
-describe("Private requests (OS-2)", () => {
+describe("Private Requests (OS-2)", () => {
   it("each team member marks once that they prayed; follow-up needs a note", () => {
     const r = db.prayerPrivate.find((x) => x.status === "new" && !x.prayedBy.length)!;
     const after = must(prayOver(user(FOLASADE), r.id)).request;

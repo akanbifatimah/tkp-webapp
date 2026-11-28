@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -94,33 +93,6 @@ export function Initials({ name, muted }: { name: string; muted?: boolean }) {
     >
       {initials}
     </span>
-  );
-}
-
-/** Page through a server-paged list. */
-export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (total <= pageSize) return null;
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(total, page * pageSize);
-  const btn = "grid size-9 place-items-center rounded-xl border border-line bg-white text-maroon-700 hover:bg-cream-50 disabled:opacity-40";
-  return (
-    <nav aria-label="Pages" className="flex items-center justify-between gap-3 px-1 pt-4 text-sm">
-      <span className="font-semibold text-muted tabular">
-        {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}
-      </span>
-      <span className="flex items-center gap-2">
-        <button type="button" className={btn} onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page">
-          <ChevronLeft className="size-4" />
-        </button>
-        <span className="font-bold text-ink tabular">
-          {page} / {pages}
-        </span>
-        <button type="button" className={btn} onClick={() => onPage(page + 1)} disabled={page >= pages} aria-label="Next page">
-          <ChevronRight className="size-4" />
-        </button>
-      </span>
-    </nav>
   );
 }
 

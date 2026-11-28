@@ -151,7 +151,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "connect.guest.view": "Opened a guest in Connect",
   "connect.log.save": "Saved a follow-up log",
   "connect.journey.view": "Opened a guest journey",
-  "connect.metrics.view": "Opened Team metrics",
+  "connect.metrics.view": "Opened Team Metrics",
   "user.create": "Added a user",
   "user.update": "Changed a user",
   "user.deactivate": "Deactivated a user",

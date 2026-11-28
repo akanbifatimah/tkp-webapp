@@ -71,7 +71,7 @@ export function guestTrack(u: StaffRecord, now = new Date()): Result<GuestTrackR
   return ok({ me: { id: u.id, fullName: u.fullName }, seesAll, rows });
 }
 
-/* ================================================================= Guest journey (UI-C5) */
+/* ================================================================= Guest Journey (UI-C5) */
 
 /** Connect roles, and the Welcome Lead and Welcome Team view only (doc 02 matrix). */
 export function journey(u: StaffRecord, connectId: number, now = new Date()): Result<JourneyResponse> {
@@ -115,6 +115,8 @@ export function journey(u: StaffRecord, connectId: number, now = new Date()): Re
       firstName: r.entry.firstName ?? "",
       lastName: r.entry.lastName ?? "",
       phone: r.entry.phone,
+      email: r.entry.email,
+      preferredContact: r.entry.preferredContact ?? null,
       cellGroup: r.entry.cellGroup,
       clockStartAt: r.clockStartAt,
       status: r.status,
@@ -145,7 +147,7 @@ export function journey(u: StaffRecord, connectId: number, now = new Date()): Re
   });
 }
 
-/* ================================================================= Team metrics (UI-C7) */
+/* ================================================================= Team Metrics (UI-C7) */
 
 /**
  * DRAFT definitions (doc 01 §8.2, doc 09 Q10–Q11). The cohort is the guests whose
@@ -175,7 +177,7 @@ const median = (v: number[]) => {
 };
 
 export function metrics(u: StaffRecord, periodKey: string | null, now = new Date()): Result<MetricsResponse> {
-  // Q12 is open; until it is answered, every Connect role sees Team metrics (doc 02 matrix).
+  // Q12 is open; until it is answered, every Connect role sees Team Metrics (doc 02 matrix).
   if (!hasConnect(u)) return no(403, "FORBIDDEN", CONNECT_ACCESS_DENIED);
   const t = teamsFor(u);
   if (t === "no-team") return no(403, "NO_FOLLOW_UP_TEAM", "You are not on a follow-up team yet. Ask the team lead to add you.");

@@ -182,7 +182,7 @@ describe("Certificates: issue, reissue, revoke (PRD LMS-9)", () => {
   });
 });
 
-describe("Drop-off report (Figma Drop-Off Reports)", () => {
+describe("Drop-Off Report (Figma Drop-Off Reports)", () => {
   it("counts who started each step and who moved on, for the period", () => {
     const r = must(dropOff(user(REGISTRAR), "all"));
     expect(r.steps).toHaveLength(7);

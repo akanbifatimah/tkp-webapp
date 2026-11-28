@@ -14,7 +14,6 @@ import type { Team } from "@/lib/permissions";
 import { formatStamp, serviceDateLong, serviceDateShort, serviceWeekday } from "@/lib/time";
 import { LogsTable } from "./LogsTable";
 import {
-  CONNECT_TAGLINE,
   CO_CLOSING_ACTION,
   IT_MULTI,
   IT_SINGLE,
@@ -41,7 +40,7 @@ import { logHref } from "./QueuePage";
 import { ScriptsPanel } from "./ScriptsPanel";
 import type { GuestResponse, SaveLogBody } from "./types";
 
-/** TKP Connect UI-C2 · Log follow-up: "During or right after the call". */
+/** TKP Connect UI-C2 · Log Follow-Up: "During or right after the call". */
 
 export function LogPage() {
   const { journeyId } = useParams();
@@ -62,14 +61,14 @@ export function LogPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Connect · During or right after the call" title="Log follow-up" tagline={CONNECT_TAGLINE} actions={<ConfidentialChip />} />
+      <PageHeader title="Log Follow-Up" actions={<ConfidentialChip />} />
 
       {id === null ? (
         <motion.div variants={fadeUp} className="rounded-3xl bg-white shadow-card">
           <EmptyState icon={<NotebookPen />} title="No guest chosen">
             Open a guest from the{" "}
             <Link to="/connect/queue" className="font-bold text-maroon-700 hover:underline">
-              Work queue
+              Work Queue
             </Link>{" "}
             and tap <b>✎ Log</b>.
           </EmptyState>
@@ -228,14 +227,14 @@ function LogForm({
     if ((co && f.next === CO_CLOSING_ACTION) || notInt) {
       const ok = await confirm({
         title: `Close ${guestName}’s journey?`,
-        body: `${co ? "“Not Interested in Becoming a Member”" : "Membership “Not Interested”"} closes the journey. ${g.firstName} leaves the Work queue and nobody can log a follow-up for them again. Reopening a journey is not available yet.`,
+        body: `${co ? "“Not Interested in Becoming a Member”" : "Membership “Not Interested”"} closes the journey. ${g.firstName} leaves the Work Queue and nobody can log a follow-up for them again. Reopening a journey is not available yet.`,
         confirmLabel: "Save and close journey",
       });
       if (!ok) return;
     } else if (!co && f.checks.P3Complete && !f.start.P3Complete) {
       const ok = await confirm({
         title: `Complete ${guestName}’s 12-week journey?`,
-        body: `Ticking “Phase 3 Complete” marks the journey Completed. ${g.firstName} leaves the Work queue and no more logs can be saved for them.`,
+        body: `Ticking “Phase 3 Complete” marks the journey Completed. ${g.firstName} leaves the Work Queue and no more logs can be saved for them.`,
         confirmLabel: "Save and complete",
         destructive: false,
       });
@@ -284,7 +283,7 @@ function LogForm({
           <p className="text-xs font-semibold text-muted">
             ←{" "}
             <Link to={`/connect/queue?team=${d.team}`} className="font-bold text-maroon-700 hover:underline">
-              Work queue
+              Work Queue
             </Link>
             {idx !== -1 ? ` · guest ${idx + 1} of ${d.myList.length} assigned to you for ${serviceDateShort(g.serviceDate)}` : ""}
           </p>

@@ -74,7 +74,7 @@ function summary(c: CourseRecord, t: ThreadRecord): ThreadSummary {
 const FILTERS: ForumFilter[] = ["all", "pastor", "reflection", "prayer", "question", "testimony"];
 const matches = (f: ForumFilter, t: ThreadRecord) => (f === "all" ? true : f === "pastor" ? needsPastor(t) : t.kind === f);
 
-export function listForum(u: StaffRecord, courseId: string, q: { filter?: string; q?: string; sort?: string; page?: number }, now = Date.now()): Result<ForumResponse> {
+export function listForum(u: StaffRecord, courseId: string, q: { filter?: string; q?: string; sort?: string; page?: number; pageSize?: number }, now = Date.now()): Result<ForumResponse> {
   const c = findCourse(courseId);
   if (!c || !canSee(u, c)) return no(404, "NOT_FOUND", NOT_FOUND);
   const moderate = canModerate(u, c);
@@ -92,7 +92,8 @@ export function listForum(u: StaffRecord, courseId: string, q: { filter?: string
     .sort((a, b) =>
       sort === "newest" ? b.createdAt.localeCompare(a.createdAt) : sort === "replies" ? b.replies - a.replies : b.lastActivityAt.localeCompare(a.lastActivityAt),
     );
-  const page = Math.max(1, Math.min(Number(q.page) || 1, Math.max(1, Math.ceil(rows.length / PAGE_SIZE))));
+  const size = Math.min(100, Math.max(5, Number(q.pageSize) || PAGE_SIZE));
+  const page = Math.max(1, Math.min(Number(q.page) || 1, Math.max(1, Math.ceil(rows.length / size))));
   const counts = Object.fromEntries(FILTERS.map((f) => [f, all.filter((t) => !t.hidden && matches(f, t)).length])) as Record<ForumFilter, number>;
   const people = activeEnrolments(c.id);
   const since = now - 30 * DAY;
@@ -105,9 +106,9 @@ export function listForum(u: StaffRecord, courseId: string, q: { filter?: string
     stats: { threads: counts.all, needsPastor: counts.pastor, participation: people.length ? Math.round((participants / people.length) * 100) : 0, participants },
     counts,
     pinned: pinnedRec && filter === "all" && !needle ? summary(c, pinnedRec) : null,
-    items: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    items: rows.slice((page - 1) * size, page * size),
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: size,
     total: rows.length,
     can: { moderate, reply: moderate && c.state !== "archived" },
   });

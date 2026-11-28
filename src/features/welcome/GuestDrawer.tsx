@@ -10,7 +10,7 @@ import { useGuestRecord } from "./queries";
 
 /**
  * TKP Connect UI-W2 · the guest record drawer. In sections, with the legacy
- * follow-up notes and ✎ Log follow-up. No prayer request here (BR-30).
+ * follow-up notes and ✎ Log Follow-Up. No prayer request here (BR-30).
  */
 export function GuestDrawer({ id, onClose, onViewEntry }: { id: number | null; onClose: () => void; onViewEntry: (id: number) => void }) {
   const q = useGuestRecord(id);
@@ -45,7 +45,7 @@ export function GuestDrawer({ id, onClose, onViewEntry }: { id: number | null; o
                   to={`/connect/journey/${g.connectId}`}
                   className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-white px-4 text-sm font-bold text-ink hover:border-maroon-200"
                 >
-                  <Route className="size-4" aria-hidden /> Guest journey
+                  <Route className="size-4" aria-hidden /> Guest Journey
                 </Link>
               ) : null}
             </div>
@@ -55,6 +55,7 @@ export function GuestDrawer({ id, onClose, onViewEntry }: { id: number | null; o
             <Kv label="Service" value={`${serviceDateLong(g.serviceDate)} · ${g.serviceType || "—"}`} />
             <Kv label="Phone" value={g.phone} />
             <Kv label="Email" value={g.email} />
+            <Kv label="Way to contact" value={g.preferredContact} />
             <Kv
               label="Address"
               value={

@@ -2,6 +2,7 @@ import { forwardRef, useLayoutEffect, useRef, useState, type CSSProperties, type
 import { QrImage } from "@/features/welcome/QrImage";
 import { cn } from "@/lib/cn";
 import { stepLabel, type Certificate } from "./grow-types";
+import { LOGO_SRC } from "@/lib/brand";
 
 /**
  * The certificate (member view, Figma 131:12926: class, teacher, parish pastor,
@@ -35,7 +36,7 @@ export const CertificatePage = forwardRef<HTMLDivElement, { c: CertificateDraft 
           <Corner className="right-2 bottom-2 rotate-180" />
           <Corner className="bottom-2 left-2 -rotate-90" />
 
-          <img src="/tkp-logo.png" alt="" width={52} height={56} className="h-14 w-auto" />
+          <img src={LOGO_SRC} alt="" width={52} height={56} className="h-14 w-auto" />
           <p className="mt-2 font-display text-[22px] font-semibold text-maroon-900">The King's Palace</p>
           <p className="text-[11px] font-bold tracking-[0.24em] text-gold-800 uppercase">RCCG · TKP Hub</p>
 

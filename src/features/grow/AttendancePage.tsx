@@ -1,9 +1,10 @@
-import { ArrowLeft, CheckCheck, CircleCheck, Church, Info, Lock, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCheck, CircleCheck, Church, Info, Lock, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { ALL_ROWS, DataTable } from "@/components/ui/DataTable";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Card, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
@@ -58,7 +59,6 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
   const save = useSaveAttendance();
   const initial = useMemo(() => Object.fromEntries(sheet.rows.map((r) => [r.enrolmentId, r.mark ?? (sheet.state === "not_started" ? r.suggested : null)])) as Record<string, Mark | null>, [sheet]);
   const [marks, setMarks] = useState(initial);
-  const [text, setText] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"draft" | "final" | null>(null);
@@ -72,8 +72,7 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
   const total = sheet.rows.length;
   const pct = total ? Math.round(((joined + recording) / total) * 100) : 0;
   const dirty = JSON.stringify(marks) !== JSON.stringify(initial);
-  const n = text.trim().toLowerCase();
-  const rows = sheet.rows.filter((r) => !n || r.name.toLowerCase().includes(n));
+  const rows = sheet.rows;
 
   const set = (id: string, m: Mark) => setMarks((x) => ({ ...x, [id]: m }));
 
@@ -104,7 +103,7 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6 pb-4">
       <Back courseId={sheet.courseId} sessionId={sheet.sessionId} title={`session ${sheet.number}`} />
-      <PageHeader eyebrow={`${sheet.courseTitle} · Attendance`} title={`${sheet.number}. ${sheet.sessionTitle}`} tagline={formatWhen(sheet.startsAt)} />
+      <PageHeader meta={<>{`${sheet.courseTitle} · Attendance`}<span aria-hidden> · </span>{formatWhen(sheet.startsAt)}</>} title={`${sheet.number}. ${sheet.sessionTitle}`} />
       <motion.div variants={fadeUp} className="-mt-3 flex flex-wrap gap-2">
         {sheet.state === "saved" ? (
           <Chip tone="ok" icon={<CircleCheck className="size-3" aria-hidden />}>
@@ -143,6 +142,10 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
           </p>
           <p className="text-xs font-extrabold tracking-[0.12em] text-gold-800 uppercase">{pct}% attended</p>
         </div>
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+          <Church className="size-3.5 shrink-0 text-gold-600" aria-hidden />
+          Missed: {GRACE_DAYS} days to watch the recording (until {formatWhen(sheet.graceEndsAt)}), then it counts as attended.
+        </p>
         <span className="mt-3 flex h-2 overflow-hidden rounded-full bg-cream-300" aria-hidden>
           <span className="block h-full bg-gold-600" style={{ width: `${total ? (joined / total) * 100 : 0}%` }} />
           <span className="block h-full bg-gold-300" style={{ width: `${total ? (recording / total) * 100 : 0}%` }} />
@@ -159,24 +162,22 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
               Reset to join logs
             </button>
           </span>
-        ) : (
-          <p className="text-sm text-muted">{sheet.locked ? "The grace period has ended. Only the Registrar can change marks now." : "You can see the marks. The class teachers and the Registrar take attendance."}</p>
-        )}
-        <label className="relative block w-full max-w-xs">
-          <span className="sr-only">Filter by name</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by name…" className={cn(inputClass(), "pl-10")} />
-        </label>
+        ) : sheet.locked ? (
+          <p className="text-sm text-muted">Only the Registrar can change marks now.</p>
+        ) : null}
       </div>
 
-      <Card className="p-2 sm:p-3">
-        <ul className="space-y-2">
-          {rows.map((r) => {
-            const m = marks[r.enrolmentId];
-            return (
-              <li key={r.enrolmentId} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-cream-50 px-3 py-3 sm:px-4">
+      <DataTable
+        rows={rows}
+        columns={[
+          {
+            id: "name",
+            header: "Name",
+            value: (r) => r.name,
+            cell: (r) => (
+              <span className="flex items-center gap-3">
                 <Initials name={r.name} muted />
-                <span className="min-w-0 flex-1 basis-44">
+                <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-bold text-ink">
                     {r.name}
                     {r.flag ? (
@@ -188,7 +189,6 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
                       </Tooltip>
                     ) : null}
                   </span>
-                  <span className="block text-xs text-muted">{r.log}</span>
                   {r.auto ? (
                     <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-gold-800">
                       <Sparkles className="size-3" aria-hidden />
@@ -196,6 +196,18 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
                     </span>
                   ) : null}
                 </span>
+              </span>
+            ),
+          },
+          { id: "log", header: "Join log", hideBelow: "md", value: (r) => r.log, className: "text-xs text-muted", cell: (r) => r.log },
+          {
+            id: "mark",
+            header: "Attendance",
+            value: (r) => (marks[r.enrolmentId] ? MARK_LABEL[marks[r.enrolmentId]!] : ""),
+            searchable: false,
+            cell: (r) => {
+              const m = marks[r.enrolmentId];
+              return (
                 <span className="inline-flex shrink-0 rounded-xl bg-white p-1 shadow-card" role="radiogroup" aria-label={`Attendance for ${r.name}`}>
                   {MARKS.map((k) => (
                     <button
@@ -206,7 +218,7 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
                       disabled={!edit}
                       onClick={() => set(r.enrolmentId, k)}
                       className={cn(
-                        "h-8 rounded-lg px-3 text-xs font-bold transition-colors disabled:cursor-default",
+                        "h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-colors disabled:cursor-default",
                         m === k ? ON[k] : "text-muted enabled:hover:bg-cream-100 enabled:hover:text-ink",
                       )}
                     >
@@ -214,23 +226,15 @@ function Sheet({ sheet }: { sheet: AttendanceSheet }) {
                     </button>
                   ))}
                 </span>
-              </li>
-            );
-          })}
-          {!rows.length ? <li className="px-4 py-6 text-center text-sm text-muted">Nobody matches that name.</li> : null}
-        </ul>
-      </Card>
-
-      <Card className="flex items-start gap-3 bg-cream-100">
-        <Church className="mt-0.5 size-5 shrink-0 text-gold-600" aria-hidden />
-        <div>
-          <p className="font-display text-lg font-semibold text-maroon-950">Grace period</p>
-          <p className="text-sm text-muted">
-            People marked <span className="font-bold text-ink">Missed</span> have {GRACE_DAYS} days to watch the recording. If they watch most of it by{" "}
-            {formatWhen(sheet.graceEndsAt)}, they count as attended without anyone changing the mark.
-          </p>
-        </div>
-      </Card>
+              );
+            },
+          },
+        ]}
+        rowKey={(r) => r.enrolmentId}
+        itemLabel={["person", "people"]}
+        searchPlaceholder="Filter by name"
+        defaultPageSize={ALL_ROWS}
+      />
 
       {edit ? (
         <div className="sticky bottom-3 z-10 space-y-3 rounded-3xl border border-white bg-white/95 p-3 shadow-card backdrop-blur">

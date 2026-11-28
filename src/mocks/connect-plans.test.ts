@@ -56,7 +56,7 @@ describe("Guest Track stages (from the three scripts' timing)", () => {
   });
 });
 
-describe("Guest journey", () => {
+describe("Guest Journey", () => {
   it("the Welcome Team may view it; a TKP Member may not", () => {
     expect(journey(user("u12"), r.connectId, NOW)).toMatchObject({ ok: true });
     expect(journey(user("u13"), r.connectId, NOW)).toMatchObject({ ok: false, message: CONNECT_ACCESS_DENIED });
@@ -68,7 +68,7 @@ describe("Guest journey", () => {
   });
 });
 
-describe("Team metrics (draft definitions)", () => {
+describe("Team Metrics (draft definitions)", () => {
   it("counts a KPI only when ticked by its deadline", () => {
     at("2026-10-04", "2026-10-04T17:00:00Z");
     r.checklist.P1Welcome48h = { at: "2026-10-05T10:00:00Z", byId: "u09", by: "Tobi Martins" }; // within 48 h

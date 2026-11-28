@@ -10,12 +10,11 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { TEAM_LABEL } from "@/lib/permissions";
 import { churchDate } from "@/lib/time";
 import { DraftNotice } from "./DraftNotice";
-import { CONNECT_TAGLINE } from "./model";
 import { useMetrics } from "./queries";
 import type { MetricsResponse, Ratio } from "./types";
 
 /**
- * TKP Connect UI-C7 (PLANNED) · Team metrics: the doc 01 §8.2 metrics, with
+ * TKP Connect UI-C7 (PLANNED) · Team Metrics: the doc 01 §8.2 metrics, with
  * DRAFT definitions (doc 09 Q10–Q12), plus the live Integration % (FI-70).
  */
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -35,7 +34,7 @@ export function MetricsPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Connect · How the teams are doing" title="Team metrics" tagline={CONNECT_TAGLINE} />
+      <PageHeader title="Team Metrics" />
       <DraftNotice questions="Q10, Q11, Q12">
         Definitions follow doc 01 §8.2 and are not confirmed yet. KPI deadlines use Q10’s proposal: 48 hours for the welcome, the welcome call by day 3, culture and interests by the end of week 2. Every Connect role sees this page until Q12 is answered.
       </DraftNotice>

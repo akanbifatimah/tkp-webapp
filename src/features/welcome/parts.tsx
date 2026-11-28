@@ -5,7 +5,7 @@ import { useAuth } from "@/features/auth/auth";
 import { cn } from "@/lib/cn";
 import { RATINGS } from "./model";
 
-/** Small pieces shared by Guest lookup, the drawer and View entry. */
+/** Small pieces shared by Guest Lookup, the drawer and View entry. */
 
 export function CellChip({ cell }: { cell: string }) {
   const tone = ({ Red: "cell-red", Yellow: "cell-yellow", Blue: "cell-blue", Green: "cell-green" } as const)[cell as "Red"];
@@ -20,7 +20,7 @@ export function MemberChip({ value }: { value: string | null }) {
 }
 
 /**
- * ✎ Log follow-up: opens Connect › Log follow-up for that person. Shown only
+ * ✎ Log Follow-Up: opens Connect › Log Follow-Up for that person. Shown only
  * to people who can open Connect, so it never leads to Access Denied.
  */
 export function LogFollowUpLink({ connectId, size = "md" }: { connectId: number | null | undefined; size?: "sm" | "md" }) {
@@ -37,7 +37,23 @@ export function LogFollowUpLink({ connectId, size = "md" }: { connectId: number 
       title="Log a follow-up in Connect"
     >
       <SquarePen className={size === "sm" ? "size-3.5" : "size-4"} aria-hidden />
-      Log follow-up
+      Log Follow-Up
+    </Link>
+  );
+}
+
+/** ✎ Log Follow-Up as an icon in a table row (same rule: only for people who can open Connect). */
+export function LogFollowUpIcon({ connectId }: { connectId: number | null | undefined }) {
+  const { has } = useAuth();
+  if (!has("connect.log.view")) return null;
+  return (
+    <Link
+      to={connectId ? `/connect/log/${connectId}` : "/connect/queue"}
+      title="Log Follow-Up"
+      aria-label="Log Follow-Up"
+      className="grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-gold-300 via-gold-500 to-gold-600 text-maroon-950 hover:brightness-105"
+    >
+      <SquarePen className="size-4" aria-hidden />
     </Link>
   );
 }

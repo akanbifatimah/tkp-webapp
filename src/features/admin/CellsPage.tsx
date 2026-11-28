@@ -1,11 +1,13 @@
-import { MapPin, MapPinOff, Plus, Search, TriangleAlert } from "lucide-react";
+import { MapPin, MapPinOff, Pencil, Plus, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { DataTable, RowAction, type Column } from "@/components/ui/DataTable";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
-import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
+import { EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
+import { Tile } from "@/components/ui/Tile";
 import { useToast } from "@/components/ui/Toast";
 import { CellChip } from "@/features/welcome/parts";
 import { CELL_COLOR } from "@/features/welcome/model";
@@ -30,15 +32,13 @@ type Target = { zip: string; row: ZipRow | null; cell: CellName | null } | "new"
 export function CellsPage() {
   const map = useCellMap();
   const d = map.data;
-  const [q, setQ] = useState("");
+  const [cellFilter, setCellFilter] = useState<CellName | "">("");
   const [target, setTarget] = useState<Target | null>(null);
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="Admin"
         title="Cells and ZIPs"
-        tagline="Which home cell each ZIP code belongs to. Guests are counted in the cell of the ZIP they give."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {d?.updatedAt ? (
@@ -55,35 +55,30 @@ export function CellsPage() {
       />
       {map.isError ? <ErrorBanner>{map.error.message}</ErrorBanner> : null}
       {!d ? (
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {CELL_NAMES.map((c) => (
-            <Skeleton key={c} className="h-72 w-full rounded-3xl" />
+            <Skeleton key={c} className="h-36 w-full rounded-2xl" />
           ))}
         </div>
       ) : (
         <>
-          <motion.div variants={stagger(0)} className="flex flex-wrap items-center gap-3">
-            <label className="relative w-full max-w-xs">
-              <span className="sr-only">Find a ZIP or city</span>
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Find a ZIP or city"
-                className={cn(inputClass(), "pl-10")}
-              />
-            </label>
-            <p className="text-sm text-muted">
-              {plural(d.cells.reduce((a, c) => a + c.zips.length, 0), "ZIP")} on the map · changes apply to past entries too
-            </p>
-          </motion.div>
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {d.cells.map((c) => (
-              <CellCard key={c.cell} cell={c} q={q} onOpen={(row) => setTarget({ zip: row.zip, row, cell: c.cell })} />
+              <Tile
+                key={c.cell}
+                label={`${c.cell} cell`}
+                value={c.zips.length}
+                format={(n) => plural(n, "ZIP")}
+                hint={`${c.thisYear.toLocaleString()} guests this year`}
+                icon={<span className="size-3 rounded-full" style={{ background: CELL_COLOR[c.cell] }} />}
+                accent="gold"
+                selected={cellFilter === c.cell}
+                onClick={() => setCellFilter((f) => (f === c.cell ? "" : c.cell))}
+              />
             ))}
           </div>
-          <Unmapped d={d} q={q} onAdd={(row) => setTarget({ zip: row.zip, row, cell: null })} />
+          <MappedTable d={d} cell={cellFilter} setCell={setCellFilter} onOpen={(row, cell) => setTarget({ zip: row.zip, row, cell })} />
+          <Unmapped d={d} onAdd={(row) => setTarget({ zip: row.zip, row, cell: null })} />
         </>
       )}
       {d ? <ZipDialog target={target} map={d} onClose={() => setTarget(null)} /> : null}
@@ -91,120 +86,95 @@ export function CellsPage() {
   );
 }
 
-const matches = (z: ZipRow, q: string) => {
-  const t = q.trim().toLowerCase();
-  return !t || z.zip.includes(t) || (z.city ?? "").toLowerCase().includes(t) || (z.county ?? "").toLowerCase().includes(t);
-};
+type MappedRow = ZipRow & { cell: CellName };
 
-function CellCard({ cell, q, onOpen }: { cell: CellMapResponse["cells"][number]; q: string; onOpen: (z: ZipRow) => void }) {
-  const zips = cell.zips.filter((z) => matches(z, q));
+const placeOf = (z: ZipRow) => `${z.city ?? ""}${z.county ? ` · ${z.county} County` : ""}`;
+
+/** Every ZIP on the map, with its cell. Pick a cell above or in the filter. */
+function MappedTable({
+  d,
+  cell,
+  setCell,
+  onOpen,
+}: {
+  d: CellMapResponse;
+  cell: CellName | "";
+  setCell: (c: CellName | "") => void;
+  onOpen: (z: ZipRow, cell: CellName) => void;
+}) {
+  const all = useMemo<MappedRow[]>(() => d.cells.flatMap((c) => c.zips.map((z) => ({ ...z, cell: c.cell }))), [d]);
+  const rows = cell ? all.filter((z) => z.cell === cell) : all;
+  const columns: Column<MappedRow>[] = [
+    { id: "zip", header: "ZIP", value: (z) => z.zip, className: "font-mono font-bold text-ink tabular", cell: (z) => z.zip },
+    { id: "cell", header: "Cell", value: (z) => z.cell, cell: (z) => <CellChip cell={z.cell} /> },
+    { id: "place", header: "Place", value: placeOf, className: "text-muted", cell: (z) => placeOf(z) || "—" },
+    { id: "year", header: "This year", align: "right", value: (z) => z.thisYear, searchable: false, className: "font-bold text-ink tabular", cell: (z) => z.thisYear.toLocaleString() },
+    { id: "entries", header: "All entries", align: "right", value: (z) => z.entries, searchable: false, hideBelow: "md", className: "text-muted tabular", cell: (z) => z.entries.toLocaleString() },
+  ];
   return (
-    <Card className="flex flex-col">
-      <header className="flex items-center gap-3 border-b border-line pb-4">
-        <span className="size-3 shrink-0 rounded-full" style={{ background: CELL_COLOR[cell.cell] }} aria-hidden />
-        <h2 className="font-display text-xl font-semibold text-maroon-950">{cell.cell} cell</h2>
-        <span className="ml-auto text-right text-xs leading-tight text-muted">
-          <b className="block text-sm text-ink tabular">{plural(cell.zips.length, "ZIP")}</b>
-          {cell.thisYear.toLocaleString()} guests this year
-        </span>
-      </header>
-      {zips.length ? (
-        <ul className="-mx-3 divide-y divide-line/70 pt-1">
-          {zips.map((z) => (
-            <li key={z.zip}>
-              <button
-                type="button"
-                onClick={() => onOpen(z)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-cream-50 focus-visible:bg-cream-50"
-                aria-label={`${z.zip}${z.city ? `, ${z.city}` : ""}: move or take off the map`}
-              >
-                <span className="font-mono text-sm font-bold text-ink tabular">{z.zip}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-muted">{z.city ?? "—"}</span>
-                <span className="text-xs font-semibold text-muted tabular">{z.entries ? plural(z.entries, "entry", "entries") : "no entries"}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="py-8 text-center text-sm text-muted">{cell.zips.length ? "No ZIP here matches your search." : "No ZIPs yet. Use Add a ZIP."}</p>
-      )}
-    </Card>
+    <DataTable
+      title={`ZIPs on the map · ${all.length.toLocaleString()}`}
+      rows={rows}
+      columns={columns}
+      rowKey={(z) => z.zip}
+      itemLabel={["ZIP", "ZIPs"]}
+      searchPlaceholder="Find a ZIP or city"
+      exportName={`Cells and ZIPs${cell ? ` - ${cell}` : ""}`}
+      initialSort={{ id: "zip", dir: "asc" }}
+      toolbar={
+        <label className="block">
+          <span className="sr-only">Cell</span>
+          <select value={cell} onChange={(e) => setCell(e.target.value as CellName | "")} className={cn(inputClass(), "h-10 w-auto")}>
+            <option value="">Every cell</option>
+            {CELL_NAMES.map((c) => (
+              <option key={c} value={c}>
+                {c} cell
+              </option>
+            ))}
+          </select>
+        </label>
+      }
+      empty={
+        <EmptyState icon={<MapPin />} title="No ZIPs yet">
+          Use Add a ZIP.
+        </EmptyState>
+      }
+      rowActions={(z) => <RowAction label={`Move ${z.zip} or take it off the map`} icon={<Pencil />} onClick={() => onOpen(z, z.cell)} />}
+    />
   );
 }
 
-/** PRD W-11: ZIPs guests gave that no cell covers. */
-function Unmapped({ d, q, onAdd }: { d: CellMapResponse; q: string; onAdd: (z: ZipRow) => void }) {
-  const rows = d.unmapped.filter((z) => matches(z, q));
+/** PRD W-11: ZIPs guests gave that no cell covers. Busiest first. */
+function Unmapped({ d, onAdd }: { d: CellMapResponse; onAdd: (z: ZipRow) => void }) {
+  const columns: Column<ZipRow>[] = [
+    { id: "zip", header: "ZIP", value: (z) => z.zip, className: "font-mono font-bold text-ink tabular", cell: (z) => z.zip },
+    { id: "place", header: "Place", value: placeOf, className: "text-muted", cell: (z) => placeOf(z) || "—" },
+    { id: "year", header: "This year", align: "right", value: (z) => z.thisYear, searchable: false, className: "font-bold text-ink tabular", cell: (z) => z.thisYear.toLocaleString() },
+    { id: "entries", header: "All entries", align: "right", value: (z) => z.entries, searchable: false, hideBelow: "md", className: "text-muted tabular", cell: (z) => z.entries.toLocaleString() },
+    { id: "seen", header: "Last seen", value: (z) => z.lastSeen ?? "", searchable: false, hideBelow: "lg", className: "text-muted whitespace-nowrap", cell: (z) => (z.lastSeen ? serviceDateShort(z.lastSeen) : "—") },
+  ];
   return (
-    <Card>
-      <header className="mb-4 flex flex-wrap items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cream-200 text-muted" aria-hidden>
-          <MapPinOff className="size-5" />
+    <DataTable
+      printTitle="Greater Houston ZIPs no cell covers"
+      title={
+        <span className="flex items-center gap-2">
+          <MapPinOff className="size-5 text-muted" aria-hidden /> Greater Houston ZIPs no cell covers
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-xl font-semibold text-maroon-950">Greater Houston ZIPs no cell covers</h2>
-          <p className="text-sm text-muted">Guests from these ZIPs show as N/A. Busiest first, so you can see where a cell could grow.</p>
-        </div>
-      </header>
-      {rows.length ? (
-        <>
-          <table className="hidden w-full text-sm md:table">
-            <thead className="text-left text-xs font-extrabold tracking-wide whitespace-nowrap text-muted uppercase">
-              <tr className="border-b border-line">
-                <th className="py-2 pr-3">ZIP</th>
-                <th className="py-2 pr-3">Place</th>
-                <th className="py-2 pr-3 text-right">This year</th>
-                <th className="py-2 pr-3 text-right">All entries</th>
-                <th className="py-2 pr-3">Last seen</th>
-                <th className="py-2" aria-label="Action" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/70">
-              {rows.map((z) => (
-                <tr key={z.zip}>
-                  <td className="py-2.5 pr-3 font-mono font-bold text-ink tabular">{z.zip}</td>
-                  <td className="py-2.5 pr-3 text-muted">
-                    {z.city ?? "—"}
-                    {z.county ? ` · ${z.county} County` : ""}
-                  </td>
-                  <td className="py-2.5 pr-3 text-right font-bold text-ink tabular">{z.thisYear.toLocaleString()}</td>
-                  <td className="py-2.5 pr-3 text-right text-muted tabular">{z.entries.toLocaleString()}</td>
-                  <td className="py-2.5 pr-3 text-muted">{z.lastSeen ? serviceDateShort(z.lastSeen) : "—"}</td>
-                  <td className="py-1.5 text-right">
-                    <Button size="sm" variant="ghost" icon={<MapPin className="size-3.5" />} onClick={() => onAdd(z)}>
-                      Add to a cell
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul className="divide-y divide-line/70 md:hidden">
-            {rows.map((z) => (
-              <li key={z.zip} className="flex items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-mono text-sm font-bold text-ink tabular">{z.zip}</p>
-                  <p className="truncate text-xs text-muted">
-                    {z.city ?? "—"} · {plural(z.thisYear, "guest")} this year
-                  </p>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => onAdd(z)}>
-                  Add to a cell
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <EmptyState icon={<MapPin />} title={d.unmapped.length ? "No match" : "Every Greater Houston ZIP is on a cell"}>
-          {d.unmapped.length ? "No uncovered ZIP matches your search." : "Guests from Greater Houston all count toward a cell."}
+      }
+      rows={d.unmapped}
+      columns={columns}
+      rowKey={(z) => z.zip}
+      itemLabel={["ZIP", "ZIPs"]}
+      searchPlaceholder="Find a ZIP or city"
+      exportName="ZIPs no cell covers"
+      empty={
+        <EmptyState icon={<MapPin />} title="Every Greater Houston ZIP is on a cell">
+          Guests from Greater Houston all count toward a cell.
         </EmptyState>
-      )}
-      <p className="mt-4 text-xs text-muted">
-        Not listed: {plural(d.outOfArea, "entry", "entries")} from outside Greater Houston and {plural(d.noZip, "entry", "entries")} with no ZIP (mostly guests from
-        abroad). They stay N/A.
-      </p>
-    </Card>
+      }
+      note={`Not listed: ${plural(d.outOfArea, "entry", "entries")} from outside Greater Houston and ${plural(d.noZip, "entry", "entries")} with no ZIP.`}
+      rowActions={(z) => <RowAction label={`Add ${z.zip} to a cell`} icon={<MapPin />} onClick={() => onAdd(z)} />}
+    />
   );
 }
 

@@ -1,4 +1,4 @@
-import { Info, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { motion } from "motion/react";
 import { Chip } from "@/components/ui/Chip";
 import { PageHeader } from "@/components/ui/misc";
@@ -29,15 +29,7 @@ export function RolesPage() {
 
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Roles" tagline="What each role opens. A person can hold several roles and picks one to act as." />
-
-      <motion.p variants={fadeUp} className="flex items-start gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-muted">
-        <Info className="mt-0.5 size-4.5 shrink-0 text-gold-600" aria-hidden />
-        <span>
-          Roles are fixed templates, so every access rule lives in one place. Give people roles from <b className="text-ink">Users</b>. To change what a
-          role can open, ask the developers. The menu shows only what the active role may open, and direct links to anything else show “No access”.
-        </span>
-      </motion.p>
+      <PageHeader title="Roles" />
 
       <div className="grid gap-4 lg:grid-cols-2">
         {ROLES.map((r) => {

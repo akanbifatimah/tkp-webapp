@@ -71,7 +71,7 @@ export function SetupFrame({ title, back, stepper, children }: { title: string; 
           <ArrowLeft className="size-4" aria-hidden /> {back.label}
         </Link>
       </motion.div>
-      <PageHeader eyebrow="Events · Setup" title={title} tagline="Every step saves as a draft. Nothing is published until you publish it." />
+      <PageHeader title={title} />
       <motion.div variants={fadeUp} className="rounded-3xl border border-white bg-white p-4 shadow-card sm:p-5">
         {stepper}
       </motion.div>
@@ -325,7 +325,7 @@ function NewEventForm({ opts }: { opts: TemplatesResponse }) {
   ];
 
   return (
-    <SetupFrame title="New event" back={{ to: "/events", label: "All events" }} stepper={<SetupStepper id={null} type={type} at={1} reached={1} />}>
+    <SetupFrame title="New Event" back={{ to: "/events", label: "All events" }} stepper={<SetupStepper id={null} type={type} at={1} reached={1} />}>
       <div className="space-y-6">
         <Panel title="Start from" hint="A template fills in the slots, music positions, cover roles and settings. You can change any of it.">
           <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Start from">

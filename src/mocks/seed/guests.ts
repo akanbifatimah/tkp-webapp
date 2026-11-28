@@ -55,6 +55,8 @@ export const DEPARTMENTS = [
 const FIRST = ["Adaeze", "Michael", "Funmi", "Daniel", "Grace", "Samuel", "Ruth", "Kelechi", "Sarah", "Emeka", "Joy", "David", "Esther", "Tunde", "Priscilla", "James", "Blessing", "Victor", "Hannah", "Chidi", "Naomi", "Joshua", "Ifeoma", "Caleb", "Mercy", "Paul", "Deborah", "Femi", "Abigail", "Isaac", "Zainab", "Peter", "Lois", "Seyi", "Miriam", "Andrew", "Temitope", "Ken", "Lydia", "Oluwaseun"];
 const LAST = ["Adebayo", "Johnson", "Okonkwo", "Williams", "Mensah", "Brown", "Eze", "Davis", "Ogunleye", "Martin", "Nwachukwu", "Taylor", "Bello", "Thomas", "Owusu", "Harris", "Afolabi", "Clark", "Obi", "Lewis", "Ajayi", "Walker", "Danjuma", "Young", "Okafor", "King", "Balogun", "Green", "Uche", "Baker"];
 const AGES = ["16-20", "21-25", "26-30", "31-35", "36-40", "41-45", "46-50", "51-65", "Above 65"];
+/** "Way to Contact" on the welcome form; older entries (one in five here) never had it. */
+const CONTACT_WAYS = ["Phone Call", "Text Message", "WhatsApp", "Email", null];
 const HOW = ["Invited By Someone", "Invited By Someone", "Social Media", "Google Search", "Drove by", "YouTube", "Other"];
 const OTHER_ANSWERS = ["Saw the sign on the way to work", "Live stream", "Heard the choir at an event", "Church website"];
 const INVITERS = ["Bola Adeyemi", "Chris Martin", "Funke Ola", "Sam Grant", "Ify Nnaji", "Lola Ayo"];
@@ -234,6 +236,7 @@ export function seedConnect() {
         country: away ? away.country : "United States",
         phone,
         email: chance(0.8) ? `${first}.${last}`.toLowerCase() + "@example.com" : null,
+        preferredContact: CONTACT_WAYS[id % CONTACT_WAYS.length] ?? null,
         bestTimeToVisit: pick(["Weekday evenings", "Saturday afternoon", null]),
         howHeard: pick(HOW),
         howHeardOther: null,

@@ -13,7 +13,7 @@ import type { BreakdownDim, LcmOutcome, LcmResponse } from "./lcm-types";
 import { Map1, Map2, EmergingChip } from "./LcmMaps";
 import { Change, Columns, CompareCard, DataTable, GenderSplit, Gauge, HBars, Legend, Lines, Panel, PRIOR, RatingChange, ReportSection, S1, S2, S3, Spark, StatTile } from "./lcm-parts";
 import { useServiceOptions } from "@/features/admin/config-queries";
-import { CELLS, OTHER_TYPE_COLOR, SERVICE_TYPES, WELCOME_TAGLINE, pct, pctChange } from "./model";
+import { CELLS, OTHER_TYPE_COLOR, SERVICE_TYPES, pct, pctChange } from "./model";
 import { useLcm } from "./queries";
 
 /**
@@ -81,9 +81,7 @@ export function LcmPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-8">
       <PageHeader
-        eyebrow="Welcome · Leadership Council Meeting"
         title={d ? `LCM Metrics · ${ym(d.meta.month)}${d.meta.inProgress ? ` (to ${serviceDateShort(d.meta.asOf)})` : ""}` : "LCM Metrics"}
-        tagline={WELCOME_TAGLINE}
         actions={
           // Export enabled (decided Nov 19, replacing TKP Connect FI-40 for this report). Logged first, then printed.
           <button

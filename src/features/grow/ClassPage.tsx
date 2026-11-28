@@ -75,10 +75,8 @@ export function ClassPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <BackLink />
-      <PageHeader
-        eyebrow={c.step ? `Step ${c.step} · ${stepLabel(c.step)}` : "Grow"}
+      <PageHeader meta={`${c.step ? `Step ${c.step} · ${stepLabel(c.step)} · ` : ""}${c.scheduleLabel}${c.term ? ` · ${c.term}` : ""} · ${c.teachers.map((t) => t.name).join(", ")}`}
         title={c.title}
-        tagline={`${c.scheduleLabel}${c.term ? ` · ${c.term}` : ""} · ${c.teachers.map((t) => t.name).join(", ")}`}
         actions={<HeaderActions c={c} />}
       />
       <motion.div variants={fadeUp} className="-mt-3 flex flex-wrap gap-2">

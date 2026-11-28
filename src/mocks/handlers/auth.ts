@@ -72,7 +72,7 @@ export const authHandlers = [
     return HttpResponse.json({ member: toMember(auth.user) });
   }),
 
-  /** My signature, for certificates (docs/API.md §16). */
+  /** My Signature, for certificates (docs/API.md §16). */
   http.get(path("/me/signature"), async ({ request }) => {
     await latency();
     const auth = authenticate(request);

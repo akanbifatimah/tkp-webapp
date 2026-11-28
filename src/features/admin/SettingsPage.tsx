@@ -51,9 +51,7 @@ export function SettingsPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="Admin"
         title="Settings"
-        tagline="Choices that apply to everyone who uses TKP Hub."
         actions={s?.updatedAt ? <Chip>Last changed {formatStamp(s.updatedAt)}{s.updatedBy ? ` by ${s.updatedBy}` : ""}</Chip> : null}
       />
       {settings.isError ? <ErrorBanner>{settings.error.message}</ErrorBanner> : null}

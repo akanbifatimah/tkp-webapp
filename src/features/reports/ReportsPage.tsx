@@ -23,9 +23,7 @@ export function ReportsPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader
-        eyebrow="Reports"
-        title="Report library"
-        tagline="Open, export or share the reports leadership uses. Totals only: no guest names, and groups under five are never shown alone."
+        title="Report Library"
         actions={
           q.data?.can.share ? (
             <Button icon={<CalendarClock className="size-4" />} onClick={() => setScheduling({ kind: "new" })}>

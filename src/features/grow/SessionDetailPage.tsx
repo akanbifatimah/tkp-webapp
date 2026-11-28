@@ -41,10 +41,8 @@ export function SessionDetailPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       {back}
-      <PageHeader
-        eyebrow={c.title}
+      <PageHeader meta={<>{c.title}<span aria-hidden> · </span>{`Teacher: ${c.teachers.map((t) => t.name).join(", ")} · ${plural(c.enrolled, "person", "people")} enrolled`}</>}
         title={`Session ${String(s.number).padStart(2, "0")}: ${s.title}`}
-        tagline={`Teacher: ${c.teachers.map((t) => t.name).join(", ")} · ${plural(c.enrolled, "person", "people")} enrolled`}
       />
       <motion.div variants={fadeUp} className="-mt-3 flex flex-wrap gap-2">
         {s.state === "published" ? <Chip tone="gold">Published</Chip> : <Chip>Draft</Chip>}

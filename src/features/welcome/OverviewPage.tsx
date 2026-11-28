@@ -7,7 +7,7 @@ import { ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { serviceDateLong, serviceDateShort } from "@/lib/time";
-import { CELLS, CELL_COLOR, OTHER_TYPE_COLOR, SERVICE_TYPES, WELCOME_TAGLINE, pct, pctChange } from "./model";
+import { CELLS, CELL_COLOR, OTHER_TYPE_COLOR, SERVICE_TYPES, pct, pctChange } from "./model";
 import { useOverview } from "./queries";
 import type { CellCounts, OverviewResponse, Scope } from "./types";
 
@@ -35,7 +35,7 @@ export function OverviewPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Welcome" title="Overview" tagline={WELCOME_TAGLINE} />
+      <PageHeader title="Overview" />
 
       {/* Date control and Show (UI-W1) */}
       <motion.div variants={fadeUp} className="flex flex-wrap items-end gap-3">

@@ -1,10 +1,12 @@
-import { Download, FileSpreadsheet, FileUp, History, Undo2, Users, PhoneCall } from "lucide-react";
+import { ArrowRight, Download, Eye, FileSpreadsheet, FileUp, History, PhoneCall, Undo2, Users } from "lucide-react";
 import { motion } from "motion/react";
 import { useRef, useState, type DragEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { DataTable, DetailList, RowAction, type Column } from "@/components/ui/DataTable";
+import { Dialog } from "@/components/ui/Dialog";
 import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError, api } from "@/lib/api";
@@ -31,28 +33,15 @@ export function ImportsPage() {
   const q = useImports();
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
-      <PageHeader eyebrow="Welcome" title="Import" tagline="Bring in past guest entries and follow-up tracker records from Excel or CSV." />
+      <PageHeader title="Import" />
       <StartPanel followups={q.data?.can.followups ?? false} />
-      <section className="space-y-3">
-        <h2 className="font-display text-xl font-semibold text-maroon-900">Past imports</h2>
-        {q.isError ? (
-          <ErrorBanner action={<Button variant="ghost" size="sm" onClick={() => void q.refetch()}>Try again</Button>}>We couldn't load the imports.</ErrorBanner>
-        ) : q.data ? (
-          q.data.items.length ? (
-            <div className="space-y-3">
-              {q.data.items.map((i) => (
-                <HistoryRow key={i.id} item={i} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={<History className="size-6" />} title="No imports yet">
-              Imports show here with what they added. Each one can be undone for {IMPORT_LIMITS.undoDays} days.
-            </EmptyState>
-          )
-        ) : (
-          <Skeleton className="h-24" />
-        )}
-      </section>
+      {q.isError ? (
+        <ErrorBanner action={<Button variant="ghost" size="sm" onClick={() => void q.refetch()}>Try again</Button>}>We couldn't load the imports.</ErrorBanner>
+      ) : q.data ? (
+        <HistoryTable items={q.data.items} />
+      ) : (
+        <Skeleton className="h-24" />
+      )}
     </motion.div>
   );
 }
@@ -84,7 +73,6 @@ function StartPanel({ followups }: { followups: boolean }) {
   return (
     <Card>
       <h2 className="font-display text-xl font-semibold text-maroon-900">New import</h2>
-      <p className="mt-0.5 text-sm text-muted">Nothing is saved until the last step, and nothing is ever sent to guests.</p>
 
       <fieldset className="mt-4">
         <legend className="mb-2 text-sm font-bold text-ink">1. What's in the file?</legend>
@@ -173,12 +161,101 @@ const STATUS: Record<ImportSummary["status"], { label: string; tone: "ok" | "neu
   discarded: { label: "Discarded", tone: "neutral" },
 };
 
-function HistoryRow({ item }: { item: ImportSummary }) {
+const canUndoNow = (item: ImportSummary) => item.status === "committed" && !!item.undoUntil && item.undoUntil > new Date().toISOString();
+
+function resultLine(item: ImportSummary) {
+  const r = item.result;
+  return r
+    ? `${r.added} added${r.newGuests ? ` (${r.newGuests} new guests)` : ""} · ${r.updated} updated · ${r.unchanged} unchanged${r.failed ? ` · ${r.failed} not imported` : ""}`
+    : `${item.counts.total} rows · ${item.counts.error} to fix`;
+}
+
+function whenLine(item: ImportSummary) {
+  return item.committedAt ? `Imported by ${item.committedBy ?? "someone"} · ${formatWhen(item.committedAt)}` : `Uploaded ${formatWhen(item.createdAt)}`;
+}
+
+function HistoryTable({ items }: { items: ImportSummary[] }) {
+  const [viewing, setViewing] = useState<ImportSummary | null>(null);
+  const columns: Column<ImportSummary>[] = [
+    {
+      id: "file",
+      header: "File",
+      value: (i) => i.fileName,
+      cell: (i) => (
+        <button type="button" onClick={() => setViewing(i)} className="text-left">
+          <span className="block max-w-72 truncate font-bold text-ink hover:underline">{i.fileName}</span>
+          <span className="text-xs text-muted">{IMPORT_KIND_LABEL[i.kind]}</span>
+        </button>
+      ),
+    },
+    { id: "status", header: "Status", value: (i) => STATUS[i.status].label, cell: (i) => <Chip tone={STATUS[i.status].tone}>{STATUS[i.status].label}</Chip> },
+    {
+      id: "result",
+      header: "Result",
+      hideBelow: "lg",
+      value: resultLine,
+      className: "text-sm",
+      cell: (i) => <span className={cn(i.result?.failed && "text-crit")}>{resultLine(i)}</span>,
+    },
+    { id: "when", header: "When", hideBelow: "md", value: (i) => i.committedAt ?? i.createdAt, exportValue: whenLine, searchable: false, className: "text-xs whitespace-nowrap text-muted", cell: whenLine },
+  ];
+  return (
+    <>
+      <DataTable
+        title="Past imports"
+        rows={items}
+        columns={columns}
+        rowKey={(i) => i.id}
+        itemLabel={["import", "imports"]}
+        searchPlaceholder="Search file name"
+        empty={
+          <EmptyState icon={<History className="size-6" />} title="No imports yet">
+            Imports show here with what they added. Each one can be undone for {IMPORT_LIMITS.undoDays} days.
+          </EmptyState>
+        }
+        rowActions={(i) => <HistoryActions item={i} onView={() => setViewing(i)} />}
+      />
+      <Dialog
+        open={!!viewing}
+        onClose={() => setViewing(null)}
+        title={viewing?.fileName ?? ""}
+        meta={
+          viewing ? (
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              <Chip tone={STATUS[viewing.status].tone}>{STATUS[viewing.status].label}</Chip>
+              <Chip tone="neutral">{IMPORT_KIND_LABEL[viewing.kind]}</Chip>
+            </div>
+          ) : null
+        }
+        footer={viewing ? <HistoryActions item={viewing} labelled /> : null}
+      >
+        {viewing ? (
+          <div className="p-5 sm:p-6">
+            <DetailList
+              items={[
+                ["Result", resultLine(viewing)],
+                ["File size", fileSize(viewing.fileSize)],
+                ["Uploaded", formatWhen(viewing.createdAt)],
+                ["Imported", viewing.committedAt ? `${formatWhen(viewing.committedAt)} by ${viewing.committedBy ?? "someone"}` : null],
+                ["Kept until", viewing.status === "draft" ? formatWhen(viewing.expiresAt) : null],
+                ["Can be undone until", canUndoNow(viewing) ? formatWhen(viewing.undoUntil!) : null],
+                ["Undone", viewing.undoneAt ? `${formatWhen(viewing.undoneAt)} by ${viewing.undoneBy ?? "someone"}` : null],
+              ]}
+            />
+          </div>
+        ) : null}
+      </Dialog>
+    </>
+  );
+}
+
+/** Continue · Rows to fix · Undo: icons in the table, buttons in the View modal. */
+function HistoryActions({ item, onView, labelled }: { item: ImportSummary; onView?: () => void; labelled?: boolean }) {
   const undo = useUndoImport();
   const confirm = useConfirm();
   const toast = useToast();
   const [fetching, setFetching] = useState(false);
-  const canUndo = item.status === "committed" && !!item.undoUntil && item.undoUntil > new Date().toISOString();
+  const canUndo = canUndoNow(item);
   const r = item.result;
   const what = item.kind === "guests" ? "guest entries" : "follow-up notes";
 
@@ -236,34 +313,9 @@ function HistoryRow({ item }: { item: ImportSummary }) {
     }
   };
 
-  return (
-    <Card className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
-      <div className="min-w-0 flex-1 basis-72">
-        <p className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-bold text-ink">{item.fileName}</span>
-          <Chip tone={STATUS[item.status].tone}>{STATUS[item.status].label}</Chip>
-          <Chip tone="neutral">{IMPORT_KIND_LABEL[item.kind]}</Chip>
-        </p>
-        <p className="mt-1 text-sm text-ink">
-          {r ? (
-            <>
-              {r.added} added{r.newGuests ? ` (${r.newGuests} new guests)` : ""} · {r.updated} updated · {r.unchanged} unchanged
-              {r.failed ? <span className="font-semibold text-crit"> · {r.failed} not imported</span> : null}
-            </>
-          ) : (
-            <>
-              {item.counts.total} rows · {item.counts.error} to fix
-            </>
-          )}
-        </p>
-        <p className="mt-0.5 text-xs text-muted">
-          {fileSize(item.fileSize)} ·{" "}
-          {item.committedAt ? `Imported by ${item.committedBy ?? "someone"} · ${formatWhen(item.committedAt)}` : `Uploaded ${formatWhen(item.createdAt)} · kept until ${formatWhen(item.expiresAt)}`}
-          {item.undoneAt ? ` · undone by ${item.undoneBy ?? "someone"} · ${formatWhen(item.undoneAt)}` : ""}
-          {canUndo ? ` · can be undone until ${formatWhen(item.undoUntil!)}` : ""}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
+  if (labelled) {
+    return (
+      <div className="flex flex-wrap justify-end gap-2">
         {item.status === "draft" ? (
           <Link to={`/welcome/import/${item.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-maroon-700 px-3 text-[13px] font-bold text-cream-50 hover:bg-maroon-600">
             Continue
@@ -280,6 +332,14 @@ function HistoryRow({ item }: { item: ImportSummary }) {
           </Button>
         ) : null}
       </div>
-    </Card>
+    );
+  }
+  return (
+    <>
+      {onView ? <RowAction label="View details" icon={<Eye />} onClick={onView} /> : null}
+      {item.status === "draft" ? <RowAction label="Continue the import" icon={<ArrowRight />} to={`/welcome/import/${item.id}`} tone="primary" /> : null}
+      {r?.failed ? <RowAction label="Download the rows to fix" icon={<Download />} onClick={() => void errorFile()} disabled={fetching} disabledReason="Preparing…" /> : null}
+      {canUndo ? <RowAction label="Undo import" icon={<Undo2 />} onClick={() => void runUndo()} tone="danger" disabled={undo.isPending} disabledReason="Working…" /> : null}
+    </>
   );
 }

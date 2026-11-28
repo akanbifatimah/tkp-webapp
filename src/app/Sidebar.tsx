@@ -233,8 +233,8 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
             {avatar}
           </span>
         </RailTooltip>
-        <RailTooltip label="My signature" enabled>
-          <NavLink to="/account/signature" onClick={onNavigate} aria-label="My signature" className={iconButton}>
+        <RailTooltip label="My Signature" enabled>
+          <NavLink to="/account/signature" onClick={onNavigate} aria-label="My Signature" className={iconButton}>
             <Signature className="size-4.5" />
           </NavLink>
         </RailTooltip>
@@ -260,8 +260,8 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
           <span className="block truncate text-sm font-bold text-cream-50">{member.fullName}</span>
           <span className="block truncate text-xs text-cream-100/60">{ROLE_LABEL[activeRole]}</span>
         </span>
-        <Tooltip label="My signature">
-          <NavLink to="/account/signature" onClick={onNavigate} aria-label="My signature" className={iconButton}>
+        <Tooltip label="My Signature">
+          <NavLink to="/account/signature" onClick={onNavigate} aria-label="My Signature" className={iconButton}>
             <Signature className="size-4.5" />
           </NavLink>
         </Tooltip>
