@@ -237,6 +237,7 @@ export const AUDIT_CATEGORY: Record<AuditCategory, (action: string) => boolean> 
   grow: (a) => a.startsWith("learn.") && !a.endsWith(".export"),
   care: (a) => a.startsWith("prayer."),
   serve: (a) => a.startsWith("projects."),
+  events: (a) => a.startsWith("events."),
   users: (a) => a.startsWith("user."),
   settings: (a) => a.startsWith("settings."),
   exports: (a) => a.endsWith(".export") || a === "welcome.qr.print" || a === "reports.share" || a === "reports.schedule.run",
@@ -268,6 +269,14 @@ function targetLabel(r: AuditRow): string | null {
   }
   if (r.action.startsWith("learn.")) {
     const name = db.learnCourses.find((c) => c.id === r.target)?.title ?? (r.meta?.before?.title as string | undefined) ?? (r.meta?.after?.title as string | undefined);
+    return name ?? r.target;
+  }
+  if (r.action.startsWith("events.person.") || r.action === "events.contacts.reveal") {
+    const p = db.eventPeople.find((x) => x.id === r.target);
+    return p ? [p.title, p.name].filter(Boolean).join(" ") : ((r.meta?.after?.name as string | undefined) ?? r.target);
+  }
+  if (r.action.startsWith("events.")) {
+    const name = db.events.find((e) => e.id === r.target)?.name ?? (r.meta?.before?.name as string | undefined) ?? (r.meta?.after?.name as string | undefined);
     return name ?? r.target;
   }
   if (r.action.startsWith("welcome.qr.")) {

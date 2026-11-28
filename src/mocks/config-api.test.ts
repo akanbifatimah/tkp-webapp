@@ -109,7 +109,7 @@ describe("services: reading", () => {
     expect(names.at(-1)).toBe("Saturday Prayer Breakfast");
     const first = r.body.items[0]!;
     expect(first.entries).toBe(db.entries.filter((e) => e.serviceType === "Sunday 1st Service").length);
-    // Cross Over (Dec 31) and 168 HOP (January) are not on the form yet; Power Night has no window.
+    // Cross Over (Dec 31) and 168 HOP (from Dec 24) are not on the form yet; Power Night has no window.
     expect(r.body.formToday).toEqual(["Sunday 1st Service", "Sunday 2nd Service", "Tuesday Bible Study", "Power Night", "Other"]);
     const onNye = listServices(user(TECH), new Date("2026-12-31T18:00:00Z"));
     expect(onNye.ok && onNye.body.formToday).toContain("Cross Over");

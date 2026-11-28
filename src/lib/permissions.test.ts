@@ -221,4 +221,18 @@ describe("landing and navigation", () => {
     expect(landingPath("project_lead")).toBe("/serve");
     expect(visibleNav((p) => can("tkp_member", p)).find((g) => g.id === "serve")?.tabs).toEqual([]);
   });
+
+  it("M10 Events: admins manage every event; a Department Leader runs their own; the Lead Pastor sees totals", () => {
+    const ev = (r: Role) => (["events.view", "events.all", "event.create", "event.manage", "event.template", "event.view_summary"] as Permission[]).filter((p) => can(r, p));
+    for (const r of ["tech_admin", "church_admin"] as Role[]) expect(ev(r)).toEqual(["events.view", "events.all", "event.create", "event.manage", "event.template"]);
+    expect(ev("tech_team")).toEqual(["events.view", "events.all"]);
+    expect(ev("lead_pastor")).toEqual(["events.view", "event.view_summary"]);
+    expect(ev("department_leader")).toEqual(["events.view", "event.create"]);
+    expect(ev("event_team")).toEqual(["events.view"]);
+    for (const r of ["welcome_lead", "registrar", "prayer_moderator", "project_lead", "tkp_member"] as Role[]) expect(ev(r)).toEqual([]);
+    expect(landingPath("department_leader")).toBe("/events");
+    expect(landingPath("event_team")).toBe("/events");
+    expect(visibleNav((p) => can("event_team", p)).map((g) => g.id)).toEqual(["events"]);
+  });
 });
+

@@ -80,7 +80,7 @@ export function seedQr(now = Date.now()) {
       targetId: "svc-5",
       activeFrom: "2026-12-20T14:00:00.000Z",
       // Runs to the morning after the last night of the event.
-      expiresAt: "2027-01-10T12:00:00.000Z",
+      expiresAt: "2027-01-01T12:00:00.000Z",
       state: "live",
       caption: "Scan for the full programme",
       createdAt: ago(6, now),

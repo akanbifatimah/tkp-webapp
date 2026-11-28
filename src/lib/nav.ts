@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
+  CalendarRange,
   Compass,
   Crown,
   FileChartColumn,
@@ -101,6 +102,14 @@ export const NAV: NavGroup[] = [
       { label: "Library", to: "/reports", permission: "reports.view", end: true },
       { label: "Schedules", to: "/reports/schedules", permission: "reports.view" },
     ],
+  },
+  {
+    // M10: events and the programme builder (PRD 5.9). 168 Hours of Praise is the first template.
+    id: "events",
+    label: "Events",
+    icon: CalendarRange,
+    to: "/events",
+    permission: "events.view",
   },
   { id: "belong", step: 3, label: "Belong", icon: Users, to: "/belong", permission: "belong.view", planned: true },
   {

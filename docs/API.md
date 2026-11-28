@@ -2292,3 +2292,212 @@ Guests and External Students get `403 MEMBERS_ONLY`.
 - **The pastoral team.** Is it Lead Pastor, Church Admin and Tech Admin, or a named group?
 - **Messages to the member.** Should "Ask for changes" and "Decline" reach the member by email as well as in the app?
 - **Cover photos.** Size limits and image moderation. The mock keeps only the file name.
+
+
+---
+
+## 20. Events and the programme builder: 168 Hours of Praise (M10 step 1)
+
+Built from **PRD §5.9** (EV-1 to EV-4, EV-33, EV-36, EV-37). There are no Figma screens, so the screens are ours, in the TKP Hub look. Where PRD §8.4 leaves a question open, we use its suggested default until TKP decides. The mobile app reuses these shapes, so keep them stable.
+
+Screens:
+- `/events`: the list.
+- `/events/{id}`: one event.
+- `/events/new`: a new event.
+- `/events/{id}/setup/{1–6}`: the six-step wizard.
+
+The mock is `src/mocks/event-api.ts`, with its seed in `src/mocks/seed/events.ts` and its tests in `src/mocks/event-api.test.ts`.
+
+### Who (EV-33)
+
+| Key | Who | Lets them |
+|---|---|---|
+| `events.view` | Tech Admin, Tech Team, Lead Pastor, Church Admin, Department Leader, Event Team | Open Events |
+| `events.all` | Tech Admin, Tech Team, Church Admin | Every event. Without it, only the events they lead or are on the team for |
+| `event.create` | Tech Admin, Church Admin, Department Leader (own department only) | New events. The creator becomes the Event owner |
+| `event.manage` | Tech Admin, Church Admin | Change any event and its team; add owners; turn off publishing approval |
+| `event.template` | Tech Admin, Church Admin | Save an event as a template (EV-3) |
+| `event.view_summary` | Lead Pastor (`pastor_exec`) | Totals and readiness only. `grants`, `contact` and `history` come back empty; `teamCount` is still given |
+
+**Roles on one event** are grants scoped to that event (`grants[]`), optionally with an end time (A-3). Once a grant ends, the event disappears for that person.
+
+| Role | Can | Notes |
+|---|---|---|
+| `owner` | Change the setup, the team, the programme and the music | Only `event.manage` or the department's leader can add or remove owners |
+| `programme` | Slots, ministers, statuses, imports | From step 2 onwards |
+| `music` | Bands, positions, line-ups, backup singers | From step 3 onwards |
+| `duty` | The live view during their shift | **An end time is required** |
+| `viewer` | See the event | |
+
+A grant can also allow `contacts` (reveal phone numbers and emails, written to the log).
+
+Demo logins (`Welcome1!`):
+- Bisi Coker, Department Leader (Music), owner of 168HOP 2026: `bisi.coker@example.com`
+- Kunle Ojo, programme coordinator: `kunle.ojo@example.com`
+- Sola Adeniran, music coordinator: `sola.adeniran@example.com`
+- Funmi Lawal, duty manager until Jan 1: `funmi.lawal@example.com`
+
+### Records
+
+- **`type`**: `standard` (a start and an end) or `programmed` (slots).
+- **`visibility`**: `draft`, `internal` or `public`. Publishing comes in a later step; every event here is still a draft or was seeded.
+- **Series:** a series has one edition a year. The edition is the start year in the event's time zone. A second edition in the same year gives `422` on `seriesId` or `firstStart`.
+- **Time (EV-37):** everything is stored in UTC and shown in the event's `timeZone` (default `America/Chicago`). Days and weekdays come from the local date. Daylight saving is handled. An end at 00:00 is written "midnight", as in the team's workbook.
+- **Slots (EV-4, EV-5):** `{ id, startsAt, endsAt, title, type: ministration|choir|family|prayer, status: open|pencilled|invited|confirmed|declined|cancelled|completed, isPublic, version }`. Slots don't overlap; gaps are allowed and counted (`days[].gaps`).
+- **`days[]`:** per local day, `{ date, slots, firstStart, lastEnd, byStatus, gaps }`.
+- **`readiness[]`:** the checklist that publishing will wait for:
+  - basics (name, department, contact, and the venue and/or stream link to match the place);
+  - slots (or dates, for a standard event);
+  - an owner;
+  - the music positions;
+  - a linked service;
+  - the confirmation timing;
+  - setup finished.
+
+### Routes
+
+| Call | Body or effect | Audit |
+|---|---|---|
+| `GET /events?when=upcoming\|drafts\|past\|all&q=&type=` | `{ items, counts, stats: { upcomingSlots, next }, scope: all\|summary\|mine, can: { create, departments } }` | |
+| `GET /events/templates` | `{ items, series, departments }`. The built-in **168 Hours of Praise** template comes first | |
+| `POST /events` | Basics + `type` + `templateId`. Creates a `draft`; the creator is the owner | `events.create` |
+| `GET /events/{id}` | `EventDetail` | |
+| `PUT /events/{id}/basics` | `{ name 3–80, description ≤1500, place, venue, streamUrl (https), department, contact { name, email, phone }, timeZone, seriesId \| newSeries, cover }` + `rowVer` | `events.basics` |
+| `PUT /events/{id}/dates` | Standard events: `{ startsAt, endsAt }`. 31 days at most | `events.dates` |
+| `POST /events/{id}/slots/generate` | `{ firstStart, slotMinutes 15–480, count 1–1000 \| until, replace }`. `409 SLOTS_EXIST` until `replace: true` (the screen asks first) | `events.slots` |
+| `PUT /events/{id}/roles` | `{ positions[], coverRoles[] }`. Positions can be renamed, reordered and hidden, **never removed** (EV-8). Names are unique. 20 positions and 6 cover roles at most | `events.roles` |
+| `POST /events/{id}/grants` · `DELETE /events/{id}/grants/{grantId}` | `{ staffId, role, contacts, expiresAt }`. `409 ALREADY_ON_TEAM` if they already hold that role | `events.grant` / `events.revoke` |
+| `PUT /events/{id}/audience` | `{ sharing: { audience, approvalRequired, namesAfterConfirmed, showBand, showBackup }, serviceId }`. A service links to **one** event | `events.audience` |
+| `POST /events/{id}/service` | Creates a special service on the event's dates, with `shortForm` on (EV-36) | `events.service` |
+| `PUT /events/{id}/programme` | `{ rules: { consecutiveLimit 1–24, unconfirmedDays 1–60 }, confirmations: { askDays 1–90, reminderHours ⊂ [168,72,48,24,2], channels ⊂ email\|whatsapp\|text } }` | `events.programme` |
+| `POST /events/{id}/finish` | Marks the setup finished. It stays a draft | `events.finish` |
+| `POST /events/{id}/template` | `{ name 3–60, unique }`. Saves the slot pattern (types and titles), positions, cover roles and settings. **Never people, notes or statuses** | `events.template` |
+| `DELETE /events/{id}` | Only events that were never published (`409 PUBLISHED`) | `events.delete` |
+
+Every change needs the current `rowVer` (`409 STALE`). The audit log has an "Events" filter.
+
+**The service link (EV-36):** when the slots or dates move, the linked special service's `startsOn` and `endsOn` move with them, so the guest form and the QR expiry check (QR-8) stay right. In the mock, the 168 Hours of Praise service now runs Dec 24–31, 2026, matching the PRD.
+
+### Defaults we used (PRD §8.4, until TKP decides)
+
+| # | Question | Default used |
+|---|---|---|
+| 3 | Who approves publishing | Church Admin. Approval is on for public events, and only Church Admin can turn it off |
+| 4 | Band and backup names in public | Off. Ministers only, after they confirm. Youth choirs show a group name only |
+| 5 | The 8th band column (G-DRUMS) | The label "G-Drums", which can be renamed per event |
+| 7 | December 2026 or 2027 | The module is built for admins, with the 2026 edition in the mock; the 2027 edition can be created now |
+| 8 | Channels | Email (automatic) plus prepared WhatsApp and text messages (sent by a person) |
+
+### Still to come (M10)
+
+- **Step 2 (now built, §21):** the programme grid, the slot editor, ministers, the directory and the checks.
+- **Step 3:** bands, line-ups, backup singers and cover shifts (EV-8 to EV-10).
+- **Step 4:** the import wizard, the template, the workbook layout, undo, and copying from the 2025 edition (EV-23 to EV-30).
+- **Step 5:** publishing, confirmations, change control and exports (EV-14, EV-15, EV-19, EV-22, EV-31).
+- **Step 6:** the duty manager's live view, now and next, and the summary for leadership (EV-17, EV-21).
+
+
+---
+
+## 21. The programme: grid, slots, people and checks (M10 step 2)
+
+Built from **PRD §5.9**: EV-4 (split and merge), EV-5 to EV-7, EV-11 to EV-13, EV-34 and EV-35. Screens:
+- `/events/{id}/programme`: the grid and the timeline.
+- `/events/people`: the people directory.
+
+The mock is `src/mocks/programme-api.ts`, with the checks in `src/mocks/programme-checks.ts`, the directory seed in `src/mocks/seed/event-people.ts` and the tests in `src/mocks/programme-api.test.ts`.
+
+### Who
+
+| Can | Who |
+|---|---|
+| See the programme, with names | Anyone who sees the event **except** totals-only access (the Lead Pastor gets `403`; EV-33 `event.view_summary` means no names) |
+| Change slots and people (`can.edit`, `event.schedule.edit`) | The Event owner, the Programme coordinator, the department's leader, Church Admin and Tech Admin |
+| See the directory | Tech Admin, Tech Team, Church Admin, Department Leaders, and anyone on an event team except duty managers and viewers |
+| Add or change people in the directory | Church Admin, Tech Admin, Department Leaders, Event owners, Programme coordinators |
+| Reveal phone numbers and emails (`event.contacts.view`) | Church Admin, Tech Admin, and anyone whose event-team role has **"Can see phone numbers and emails"** ticked |
+
+To try it, use `kunle.ojo@example.com` (can change the programme and see contacts) and `sola.adeniran@example.com` (can only look). The password is `Welcome1!`.
+
+### The programme
+
+`GET /events/{id}/programme` returns `{ event, slots, days, checks, can: { edit, contacts, directory, editDirectory } }`. Each slot looks like this:
+
+```
+{ id, startsAt, endsAt, minutes, title, type, status, isPublic, publicNote, internalNote, invitedAt, version,
+  participants: [{ id, personId, name, title, role: minister|co_minister|host, label, hasContact, group }],
+  display, level: error|flag|info|null }
+```
+
+- **`display`** is the line shown in the programme. If the first person has a `label`, that label stands for the slot ("Min. Grace Eze / Min. Ruth Danjuma", the workbook's way of writing a shared hour). Otherwise it is "Title Name" for each person, joined with " / ".
+- **Contacts are never in the programme**; only `hasContact` is.
+
+### Changing slots (row-level autosave with a version check, EV-11)
+
+| Call | Body | Audit |
+|---|---|---|
+| `PATCH /events/{id}/slots/{slotId}` | Any of `{ title ≤80, type, status, isPublic, publicNote ≤300, internalNote ≤500 }` + `version` → `{ slot, checks, days }` | `events.slot.edit`, with old and new values (EV-34) |
+| `PUT /events/{id}/slots/{slotId}/people` | `{ participants: [{ personId, role, label }], version }`, in order, 6 at most | `events.slot.people` |
+| `POST /events/{id}/slots/bulk` | `{ items: [{ id, version }], patch: { status \| type \| isPublic } }` → `{ programme, changed, skipped[] }` | `events.slot.bulk` |
+| `POST /events/{id}/slots/{slotId}/split` | `{ version }`. Splits the slot in two; the second half starts Open with nobody in it. Not for slots under 30 minutes | `events.slot.split` |
+| `POST /events/{id}/slots/{slotId}/merge` | `{ version, nextVersion }`. Merges with the slot straight after; its people join. `409 NO_NEXT` if there is no such slot | `events.slot.merge` |
+
+Rules:
+- **Each row has its own `version`.** A save with an old version gets `409 STALE`, and the screen reloads the programme so you see the other person's change. Bulk changes skip stale rows and list them.
+- **Pencilled, Invited, Confirmed and Declined need someone in the slot** (`422`). Taking everyone out sets the slot back to Open.
+- **Setting Invited records `invitedAt`.** The "not confirmed after N days" check counts from then.
+- **Undo** reverses the last change, using the same call with the old values. On the screen it's the Undo button, or Ctrl+Z when you're not typing.
+- **The same person in overlapping slots, in any event, isn't saved** (`422`, which names the other slot). If one arrives another way (for example an import, later), it shows as an error check and blocks publishing.
+
+### Checks (EV-13)
+
+The checks are worked out on every read:
+
+| `kind` | Level | When |
+|---|---|---|
+| `clash` | error | The same person is in overlapping slots, in this event or any other. Blocks publishing: readiness item "No one booked in two places at once" |
+| `consecutive` | flag | Someone has more than `rules.consecutiveLimit` back-to-back slots (default 3) |
+| `no_contact` | flag | Someone in a slot has no phone number or email |
+| `unconfirmed` | flag | Invited more than `rules.unconfirmedDays` ago (default 7) and not confirmed |
+| `empty` | flag | Nobody is in a non-prayer slot |
+| `open_prayer` | info | An Open prayer slot with nobody named |
+| `gap` | info | A gap between slots |
+
+Every check comes with its slot ids. The screen shows its level in words and with an icon, never by colour alone (EV-38).
+
+### The directory (EV-7)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/people?q=&tag=&inactive=` | `{ items, total, can: { edit, reveal } }`. The search covers name, title and church, **never contact details**. Emails come back masked as `g•••@example.org` and phones as `•••-••28` | |
+| `POST /events/people` | `{ name, title, organisation, email, phone, country, notes, tags[], youth, consent: { email, whatsapp, text } }` → `{ person, assumedUs }` | `events.person.create` |
+| `PUT /events/people/{pid}` | The same + `rowVer`. A blank email or phone keeps the saved one | `events.person.edit` |
+| `POST /events/people/{pid}/reveal` | → `{ email, phone }` in full | `events.contacts.reveal` (written to the log every time) |
+
+- **Phone numbers are stored in international format.** A ten-digit number is taken as American, and the screen says so; a number starting with `+` keeps its country code. They are shown in national format.
+- **Duplicates** are found by email or phone, never by name alone (A-1): `409 DUPLICATE` names the existing entry. The review-and-merge screen (EV-40) comes later.
+- **Consent** is recorded per channel, with the date and who recorded it (F-4).
+- **Tags:** minister, musician, singer, choir director, duty manager, group.
+- **`youth: true`** marks a youth choir; the public programme shows its group name only (EV-35).
+- **On a real backend, contact fields are field-level encrypted.**
+
+### Mock data
+
+- **The directory:** 34 fictional people: 21 ministers, 6 groups (including the TKP Youth Choir), 3 musicians, 2 choir directors and 2 duty managers.
+- **168 Hours of Praise 2026:**
+  - most hours have a minister, and every ninth has a co-minister;
+  - the noon hours have a family and the 9 pm hours a choir;
+  - about one hour in five is still open.
+- **Seeded so the checks have something to show:**
+  - Minister Tola Ade has 4 night hours in a row;
+  - Seun Afolabi has no contact details;
+  - some ministers were invited on Nov 10 and haven't confirmed;
+  - Christmas night at 7 pm is shared, with a joined label.
+- **168 Hours of Praise 2025** is complete, with every hour Completed.
+
+### Still to come (M10)
+
+- **Step 3:** bands, line-ups, backup singers and cover shifts (EV-8 to EV-10).
+- **Step 4:** import, the template, the workbook layout, undo, copying from 2025, and directory duplicates (EV-23 to EV-30, EV-40).
+- **Step 5:** publishing, confirmations, change control and exports.
+- **Step 6:** the live view.

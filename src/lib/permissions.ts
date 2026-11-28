@@ -25,6 +25,9 @@ export const ROLES = [
   "grader",
   "project_lead",
   "prayer_moderator",
+  // M10 Events (PRD EV-33): "leader" leads a department; the event team's powers come from grants on each event
+  "department_leader",
+  "event_team",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -45,6 +48,8 @@ export const ROLE_LABEL: Record<Role, string> = {
   grader: "Grader",
   project_lead: "Project Lead",
   prayer_moderator: "Prayer Moderator",
+  department_leader: "Department Leader",
+  event_team: "Event Team",
 };
 
 /** Follow-up team membership, separate from role (doc 02). */
@@ -112,6 +117,13 @@ export const PERMISSIONS = [
   "projects.all",
   "projects.review",
   "projects.lead",
+  // M10 Events and the programme builder (PRD EV-33). Roles on one event are grants scoped to it.
+  "events.view",
+  "events.all",
+  "event.create",
+  "event.manage",
+  "event.template",
+  "event.view_summary",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -148,6 +160,13 @@ const LEARN_OWNER: Permission[] = ["learn.view", "learn.all", "learn.manage", "l
 const PRAYER_ADMIN: Permission[] = ["prayer.view", "prayer.moderate", "prayer.settings"];
 /** The pastoral team reviews member project posts (Figma PJ5 "Reviewed by the pastoral team within 3 days"). */
 const PROJECT_REVIEW: Permission[] = ["projects.view", "projects.all", "projects.review"];
+/**
+ * PRD EV-33: church_admin and system_admin manage every event and save templates;
+ * a Department Leader creates and runs their own department's events; the
+ * Lead Pastor (pastor_exec) sees totals and readiness only. Programme and music
+ * coordinators, duty managers and viewers get their powers from grants on one event.
+ */
+const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create", "event.manage", "event.template"];
 const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.view", "go.view", "transform.view"];
 
 /**
@@ -158,10 +177,10 @@ const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.v
 const EXPORT: Permission[] = ["welcome.export"];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  tech_admin: ["dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW],
-  tech_team: [...WELCOME_ALL, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.audit", "qr.view", "welcome.duplicates.view", "reports.view", "learn.view", "learn.all", "prayer.view", "projects.view", "projects.all"],
-  lead_pastor: [...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW],
-  church_admin: ["dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW],
+  tech_admin: ["dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
+  tech_team: [...WELCOME_ALL, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.audit", "qr.view", "welcome.duplicates.view", "reports.view", "learn.view", "learn.all", "prayer.view", "projects.view", "projects.all", "events.view", "events.all"],
+  lead_pastor: [...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW, "events.view", "event.view_summary"],
+  church_admin: ["dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   church_office_admin: [...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", "reports.view"],
   church_office: [...WELCOME_ALL, ...CONNECT_TABS, "belong.view"],
   // PRD IL-5 / IL-6: the integration lead keeps the cell and ZIP map.
@@ -176,6 +195,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   grader: ["grow.view", "learn.view"],
   project_lead: ["serve.view", "projects.view", "projects.lead"],
   prayer_moderator: ["care.view", "prayer.view", "prayer.moderate", "prayer.private"],
+  department_leader: ["events.view", "event.create"],
+  event_team: ["events.view"],
 };
 
 /* ------------------------------------------------------------- Connect policy */
@@ -240,6 +261,7 @@ export function landingPath(role: Role): string {
   if (can(role, "learn.view") || can(role, "grow.view")) return "/grow";
   if (can(role, "serve.view")) return "/serve";
   if (can(role, "care.view")) return "/care";
+  if (can(role, "events.view")) return "/events";
   return "/no-access";
 }
 
@@ -269,6 +291,8 @@ export const ROLE_SUMMARY: Record<Role, string> = {
   grader: "Marks the classes the Registrar assigns. Sees only those classes.",
   project_lead: "Coordinates their own projects: edits them, and marks positions filled or closed. Can't approve posts.",
   prayer_moderator: "Moderates the Prayer Wall and prays over the private requests sent to the prayer team.",
+  department_leader: "Creates and runs their own department's events, such as 168 Hours of Praise for Music, and chooses who is on each event's team.",
+  event_team: "Sees the events they're on the team for. What they can change comes from their role on each event: programme or music coordinator, duty manager or viewer.",
 };
 
 /** Where each permission key sits, for the read-only Roles page. */
@@ -320,4 +344,10 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "projects.all": { area: "Serve", label: "Every project, not only their own" },
   "projects.review": { area: "Serve", label: "Review member project posts; publish, feature and close projects" },
   "projects.lead": { area: "Serve", label: "Manage the projects they coordinate" },
+  "events.view": { area: "Events", label: "Events" },
+  "events.all": { area: "Events", label: "Every event, not only their own" },
+  "event.create": { area: "Events", label: "Create events (a Department Leader: for their department)" },
+  "event.manage": { area: "Events", label: "Manage every event and its team" },
+  "event.template": { area: "Events", label: "Save an event as a template" },
+  "event.view_summary": { area: "Events", label: "Event totals and readiness, without names or phone numbers" },
 };

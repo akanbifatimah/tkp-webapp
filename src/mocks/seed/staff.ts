@@ -25,6 +25,8 @@ export type StaffRecord = {
   rowVer: number;
   /** Their signature for certificates (PNG data URL in the mock; a file URL on a real backend). */
   signature: string | null;
+  /** The department a Department Leader leads, or an Event Team member belongs to (M10, EV-33). */
+  department?: string;
 };
 
 /** A demo signature for the Lead Pastor, so certificates show one out of the box. */
@@ -94,6 +96,11 @@ export const STAFF: StaffRecord[] = [
   s("u26", "Tiwa Bakare", ["prayer_moderator"], null),
   // Serve (M9): a Project Lead, the Figma's "Emmanuel K. · Project Lead"
   s("u27", "Emmanuel Kalu", ["project_lead"], null),
+  // Events (M10): the Music department's leader, who owns 168 Hours of Praise, and the 168HOP team
+  s("u28", "Bisi Coker", ["department_leader"], null, { department: "Music" }),
+  s("u29", "Kunle Ojo", ["event_team"], null, { department: "Music" }),
+  s("u30", "Sola Adeniran", ["event_team"], null, { department: "Music" }),
+  s("u31", "Funmi Lawal", ["event_team"], null, { department: "Ushering" }),
   // A team role without a follow-up team (AC-04 message)
   s("u15", "Isaac Ward", ["integration_team"], null),
   // Signed in with a temporary password: must choose their own first (API-A7)

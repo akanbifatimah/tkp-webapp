@@ -50,6 +50,30 @@ import type {
   Upload,
 } from "@/features/grow/grow-types";
 import type { ProjectDetail, ProjectInput, ProjectsResponse } from "@/features/serve/project-types";
+import type {
+  AudienceInput,
+  BasicsInput,
+  CreateEventInput,
+  DatesInput,
+  EventDetail,
+  EventsQuery,
+  EventsResponse,
+  GrantInput,
+  ProgrammeInput,
+  RolesInput,
+  SlotPlan,
+  Template,
+  TemplatesResponse,
+  BulkResult,
+  DirectoryResponse,
+  ParticipantInput,
+  PersonInput,
+  DirectoryPerson,
+  ProgrammeResponse,
+  Revealed,
+  SlotPatch,
+  SlotSaved,
+} from "@/features/events/event-types";
 import type { PosterIdentity, PrayerFilter, PrayerListResponse, PrayerPost, PrayerSettings, PrivateListResponse, PrivateRequest, PrivateStatus } from "@/features/care/prayer-types";
 import type { PrintLayout, QrCode, QrDatesInput, QrDetail, QrInput, QrListResponse, QrResolve } from "@/features/welcome/qr-types";
 import type { GuestRecord, GuestSearch, GuestSearchResponse, OverviewResponse, Scope } from "@/features/welcome/types";
@@ -286,6 +310,36 @@ export const api = {
     deleteSchedule: (id: string) => request<{ deleted: true }>(`/reports/schedules/${id}`, { method: "DELETE" }),
   },
   /** Serve: Projects (docs/API.md §19). */
+  /** Events and the programme builder (docs/API.md §20). */
+  events: {
+    list: (q: EventsQuery, signal?: AbortSignal) => request<EventsResponse>("/events", { query: q, signal }),
+    templates: (signal?: AbortSignal) => request<TemplatesResponse>("/events/templates", { signal }),
+    get: (id: string, signal?: AbortSignal) => request<EventDetail>(`/events/${id}`, { signal }),
+    create: (body: CreateEventInput) => request<EventDetail>("/events", { body }),
+    remove: (id: string, rowVer: number) => request<{ deleted: string }>(`/events/${id}`, { method: "DELETE", body: { rowVer } }),
+    basics: (id: string, body: BasicsInput & { rowVer: number }) => request<EventDetail>(`/events/${id}/basics`, { method: "PUT", body }),
+    dates: (id: string, body: DatesInput & { rowVer: number }) => request<EventDetail>(`/events/${id}/dates`, { method: "PUT", body }),
+    generate: (id: string, body: SlotPlan & { rowVer: number }) => request<EventDetail>(`/events/${id}/slots/generate`, { body }),
+    roles: (id: string, body: RolesInput & { rowVer: number }) => request<EventDetail>(`/events/${id}/roles`, { method: "PUT", body }),
+    addGrant: (id: string, body: GrantInput & { rowVer: number }) => request<EventDetail>(`/events/${id}/grants`, { body }),
+    removeGrant: (id: string, grantId: string, rowVer: number) => request<EventDetail>(`/events/${id}/grants/${grantId}`, { method: "DELETE", body: { rowVer } }),
+    audience: (id: string, body: AudienceInput & { rowVer: number }) => request<EventDetail>(`/events/${id}/audience`, { method: "PUT", body }),
+    createService: (id: string, rowVer: number) => request<EventDetail>(`/events/${id}/service`, { body: { rowVer } }),
+    programme: (id: string, body: ProgrammeInput & { rowVer: number }) => request<EventDetail>(`/events/${id}/programme`, { method: "PUT", body }),
+    finish: (id: string, rowVer: number) => request<EventDetail>(`/events/${id}/finish`, { body: { rowVer } }),
+    saveTemplate: (id: string, name: string) => request<{ template: Template }>(`/events/${id}/template`, { body: { name } }),
+    getProgramme: (id: string, signal?: AbortSignal) => request<ProgrammeResponse>(`/events/${id}/programme`, { signal }),
+    patchSlot: (id: string, slotId: string, body: SlotPatch & { version: number }) => request<SlotSaved>(`/events/${id}/slots/${slotId}`, { method: "PATCH", body }),
+    setPeople: (id: string, slotId: string, participants: ParticipantInput[], version: number) =>
+      request<SlotSaved>(`/events/${id}/slots/${slotId}/people`, { method: "PUT", body: { participants, version } }),
+    bulk: (id: string, items: { id: string; version: number }[], patch: Pick<SlotPatch, "status" | "type" | "isPublic">) => request<BulkResult>(`/events/${id}/slots/bulk`, { body: { items, patch } }),
+    split: (id: string, slotId: string, version: number) => request<ProgrammeResponse>(`/events/${id}/slots/${slotId}/split`, { body: { version } }),
+    merge: (id: string, slotId: string, version: number, nextVersion: number) => request<ProgrammeResponse>(`/events/${id}/slots/${slotId}/merge`, { body: { version, nextVersion } }),
+    people: (q: { q: string; tag: string; inactive: boolean }, signal?: AbortSignal) => request<DirectoryResponse>("/events/people", { query: { ...q, inactive: String(q.inactive) }, signal }),
+    addPerson: (body: PersonInput) => request<{ person: DirectoryPerson; assumedUs: boolean }>("/events/people", { body }),
+    editPerson: (pid: string, body: PersonInput & { rowVer: number }) => request<{ person: DirectoryPerson; assumedUs: boolean }>(`/events/people/${pid}`, { method: "PUT", body }),
+    reveal: (pid: string) => request<Revealed>(`/events/people/${pid}/reveal`, { body: {} }),
+  },
   projects: {
     list: (q: { status: string; q: string; ministry: string }, signal?: AbortSignal) => request<ProjectsResponse>("/serve/projects", { query: q, signal }),
     get: (id: string, signal?: AbortSignal) => request<ProjectDetail>(`/serve/projects/${id}`, { signal }),

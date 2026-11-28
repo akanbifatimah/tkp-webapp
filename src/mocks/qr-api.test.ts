@@ -142,9 +142,9 @@ describe("QR-8 as TKP decided: errors that block saving, no warnings", () => {
   it("an event code must run until the event ends", () => {
     const now = new Date("2026-11-23T18:00:00Z");
     expect(expiryProblem(rec("qr-3"), now)).toBeNull();
-    expect(expiryProblem({ ...rec("qr-3"), expiresAt: "2027-01-09T04:00:00.000Z" }, now)).toMatch(/^It would stop before 168 Hours of Praise ends/);
+    expect(expiryProblem({ ...rec("qr-3"), expiresAt: "2026-12-30T04:00:00.000Z" }, now)).toMatch(/^It would stop before 168 Hours of Praise ends/);
     const c = rec("qr-3");
-    const r = setQrDates(user(CHURCH_ADMIN), "qr-3", { activeFrom: c.activeFrom, expiresAt: "2027-01-09T04:00:00.000Z", rowVer: c.rowVer }, now);
+    const r = setQrDates(user(CHURCH_ADMIN), "qr-3", { activeFrom: c.activeFrom, expiresAt: "2026-12-30T04:00:00.000Z", rowVer: c.rowVer }, now);
     expect(code(r)).toBe("VALIDATION_FAILED");
     expect(!r.ok && r.fields?.expiresAt?.[0]).toMatch(/168 Hours of Praise/);
   });

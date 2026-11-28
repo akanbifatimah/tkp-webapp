@@ -61,6 +61,11 @@ const PrayerWallPage = lazy(() => import("@/features/care/PrayerWallPage").then(
 const PrivateRequestsPage = lazy(() => import("@/features/care/PrivateRequestsPage").then((m) => ({ default: m.PrivateRequestsPage })));
 const ProjectsPage = lazy(() => import("@/features/serve/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 const ProjectPage = lazy(() => import("@/features/serve/ProjectPage").then((m) => ({ default: m.ProjectPage })));
+const EventsPage = lazy(() => import("@/features/events/EventsPage").then((m) => ({ default: m.EventsPage })));
+const EventPage = lazy(() => import("@/features/events/EventPage").then((m) => ({ default: m.EventPage })));
+const ProgrammePage = lazy(() => import("@/features/events/ProgrammePage").then((m) => ({ default: m.ProgrammePage })));
+const DirectoryPage = lazy(() => import("@/features/events/DirectoryPage").then((m) => ({ default: m.DirectoryPage })));
+const EventSetupPage = lazy(() => import("@/features/events/EventSetupPage").then((m) => ({ default: m.EventSetupPage })));
 const ProjectFormPage = lazy(() => import("@/features/serve/ProjectFormPage").then((m) => ({ default: m.ProjectFormPage })));
 const UiKitPage = lazy(() => import("@/features/dev/UiKitPage").then((m) => ({ default: m.UiKitPage })));
 
@@ -201,6 +206,18 @@ export const router = createBrowserRouter([
           { path: "journey/:connectId?", element: page("connect.journey.view", <JourneyPage />, "connect") },
           { path: "board", element: page("connect.phaseBoard.view", <PhaseBoardPage />, "connect") },
           { path: "metrics", element: page("connect.metrics.view", <MetricsPage />, "connect") },
+        ],
+      },
+      {
+        // M10: events and the programme builder (PRD 5.9). Setup steps are /events/:id/setup/1…6.
+        path: "events",
+        children: [
+          { index: true, element: page("events.view", <EventsPage />) },
+          { path: "new", element: page("event.create", <EventSetupPage />) },
+          { path: "people", element: page("events.view", <DirectoryPage />) },
+          { path: ":id", element: page("events.view", <EventPage />) },
+          { path: ":id/setup/:step", element: page("events.view", <EventSetupPage />) },
+          { path: ":id/programme", element: page("events.view", <ProgrammePage />) },
         ],
       },
       {
