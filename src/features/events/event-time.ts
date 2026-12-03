@@ -76,3 +76,9 @@ export function spanLabel(fromIso: string, toIso: string): string {
   const d = Math.round(mins / 1440);
   return `${d} ${d === 1 ? "day" : "days"}`;
 }
+
+/** A shift or gap: "Thu, Dec 24, 7:00 pm – midnight", or "Thu, Dec 24, 7:00 pm – Fri, Dec 25, 7:00 am" across days. */
+export function zoneRange(from: string, to: string, tz: string): string {
+  const sameDay = zoneDate(from, tz) === zoneDate(new Date(Date.parse(to) - 1), tz);
+  return sameDay ? `${zoneDay(from, tz)}, ${zoneSlot(from, to, tz)}` : `${zoneDay(from, tz)}, ${zoneTime(from, tz)} – ${zoneDay(to, tz)}, ${zoneEnd(to, tz)}`;
+}

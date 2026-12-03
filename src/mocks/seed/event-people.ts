@@ -1,6 +1,6 @@
 import { toZoneLocal } from "@/features/events/event-time";
 import type { Channel, Consent, PersonTag, SlotStatus } from "@/features/events/event-types";
-import type { SlotRecord } from "./events";
+import type { BandRecord, LineupRecord, NameRecord, ShiftRecord, SlotRecord } from "./events";
 
 /**
  * The programme directory (PRD EV-7): ministers, choirs, musicians, choir
@@ -25,6 +25,8 @@ export type PersonRecord = {
   personId: string | null;
   consent: Record<Channel, Consent>;
   active: boolean;
+  /** Set when this entry was merged into another (EV-40); it stays, inactive, so the merge can be undone. */
+  mergedInto?: string | null;
   createdAt: string;
   createdById: string | null;
   rowVer: number;
@@ -93,7 +95,7 @@ export function seedPeople(): PersonRecord[] {
     p("", "The Martins family", "RCCG The King's Palace", ["group"]),
     p("", "Men of Valour fellowship", "RCCG The King's Palace", ["group"]),
     p("", "Women of Grace fellowship", "RCCG The King's Palace", ["group"]),
-    // Musicians, choir directors and duty managers (their slots come with step 3)
+    // Musicians, choir directors and duty managers (line-ups and cover shifts, M10 step 3)
     p("Bro", "Femi Johnson", "RCCG The King's Palace", ["musician"]),
     p("Sis", "Ada Nnaji", "RCCG The King's Palace", ["musician"]),
     p("Bro", "Kayode Bello", "RCCG The King's Palace", ["musician"]),
@@ -101,6 +103,9 @@ export function seedPeople(): PersonRecord[] {
     p("Bro", "Chuka Eze", "RCCG The King's Palace", ["choir_director"]),
     p("Deacon", "Wale Ajayi", "RCCG The King's Palace", ["duty_manager"], { consent: { email: yes("Entered by Bisi Coker"), whatsapp: yes("Entered by Bisi Coker"), text: no } }),
     p("Deaconess", "Kemi Olatunji", "RCCG The King's Palace", ["duty_manager"]),
+    // Entered from the 2025 workbook before duplicates were checked: the same people twice (EV-40 review).
+    p("Pst", "Michael Thompson", "Living Waters, Houston", ["minister"], { phone: "+12815551021", email: "pastor.mike@example.org", createdAt: "2025-11-20T15:00:00.000Z", notes: "From the 2025 workbook." }),
+    p("Sis", "Bukola Adewumi", "", ["singer"], { email: "bukola.adewumi@example.org", phone: "", createdAt: "2025-11-20T15:00:00.000Z", notes: "From the 2025 workbook." }),
   ];
 }
 
@@ -143,7 +148,11 @@ export function fillHop(prefix: string, slots: SlotRecord[], tz: string, done: b
     s.status = done ? "completed" : STATUS_CYCLE[i % STATUS_CYCLE.length]!;
     if (s.status === "invited") s.invitedAt = i % 2 ? "2026-11-10T15:00:00.000Z" : "2026-11-25T15:00:00.000Z";
   });
-  if (done) return;
+  if (done) {
+    // In 2025 the duplicate entry for Pastor Michael Thompson (pp-035) was used for his hours.
+    for (const s of slots) for (const x of s.participants) if (x.personId === "pp-003") x.personId = "pp-035";
+    return;
+  }
   // Minister Tola Ade (pp-005) covers midnight to 4 am on Dec 26: four in a row.
   const night = slots.filter((s) => toZoneLocal(s.startsAt, tz).startsWith("2026-12-26T0") && Number(toZoneLocal(s.startsAt, tz).slice(11, 13)) < 4);
   for (const s of night) {
@@ -170,4 +179,114 @@ export function fillHop(prefix: string, slots: SlotRecord[], tz: string, done: b
     shared.status = "confirmed";
     shared.invitedAt = null;
   }
+}
+
+/* ------------------------------------------------------------ music and cover (M10 step 3) */
+
+const dir = (personId: string): NameRecord => ({ personId, freeText: null });
+const typed = (freeText: string): NameRecord => ({ personId: null, freeText });
+const OPEN = "open" as const;
+const NA = "na" as const;
+type Seat = NameRecord | typeof OPEN | typeof NA;
+
+/**
+ * Four fictional bands. Each line-up lists the eight 168HOP positions in
+ * order: Piano 1, Piano 2, Bass guitar, Guitar, Drums, G-Drums, Talking
+ * drums, Omele. Most names are typed, the way the workbook has them, and
+ * are linked to the directory later.
+ */
+const BANDS: { name: string; code: string; colour: BandRecord["colour"]; icon: BandRecord["icon"]; label: string; seats: Seat[]; backup: string[] }[] = [
+  {
+    name: "Glory Band",
+    code: "GB",
+    colour: "maroon",
+    icon: "music",
+    label: "Main auditorium band",
+    seats: [dir("pp-028"), typed("Bro. Tunde Ola"), dir("pp-029"), typed("Bro. Kola Ige"), dir("pp-030"), typed("Bro. Dayo Ojo"), NA, NA],
+    backup: ["Sis. Bimpe Adu", "Sis. Ronke Ali", "Bro. Femi Oke"],
+  },
+  {
+    name: "Zion Band",
+    code: "ZB",
+    colour: "blue",
+    icon: "piano",
+    label: "Night watch",
+    seats: [typed("Sis. Lola Martins"), OPEN, typed("Bro. Ike Okoro"), typed("Bro. Sam Udo"), typed("Bro. Tobi Ade"), NA, typed("Bro. Jide Olu"), NA],
+    backup: ["Sis. Yinka Bello", "Sis. Chioma Eke"],
+  },
+  {
+    name: "Judah Band",
+    code: "JB",
+    colour: "green",
+    icon: "drum",
+    label: "Afternoons",
+    seats: [typed("Bro. Kunle Bamidele"), typed("Sis. Nkem Obi"), typed("Bro. Peter Lawal"), OPEN, typed("Bro. Bola Ade"), typed("Bro. Tayo Fash"), NA, typed("Bro. Gbenga Ola")],
+    backup: ["Sis. Funmi Ade", "Bro. Wale Ojo", "Sis. Esther Ayo"],
+  },
+  {
+    name: "Youth Band",
+    code: "YB",
+    colour: "gold",
+    icon: "guitar",
+    label: "Youth department",
+    seats: [typed("Tomi A."), NA, typed("Dami K."), typed("Ore B."), typed("Seyi M."), NA, NA, NA],
+    backup: ["Youth singers"],
+  },
+];
+
+/** Which band plays at an hour of the day (fictional). Open prayer has no band. */
+const bandAt = (hour: number, done: boolean, i: number) => {
+  if (hour === 6) return -1;
+  if (hour < 6 || hour >= 22) return 1;
+  if (hour >= 12 && hour < 18) return 2;
+  if (hour === 21) return i % 2 ? 0 : 3;
+  // 2026: a few morning hours on Dec 30 have no band yet.
+  if (!done && i >= 132 && i <= 134) return -1;
+  return 0;
+};
+
+/**
+ * Bands, line-ups, backup singers and cover shifts for a 168HOP edition
+ * (EV-8 to EV-10). The 2026 edition leaves Dec 29 without a choir director
+ * and one night without a duty manager, so the gap check has something to show.
+ */
+export function fillHopMusic(prefix: string, slots: SlotRecord[], tz: string, done: boolean): { bands: BandRecord[]; shifts: ShiftRecord[] } {
+  const bands: BandRecord[] = BANDS.map((b, i) => ({ id: `${prefix}-band-${i + 1}`, name: b.name, code: b.code, colour: b.colour, icon: b.icon, label: b.label, version: 1 }));
+  let bk = 0;
+  slots.forEach((s, i) => {
+    const hour = Number(toZoneLocal(s.startsAt, tz).slice(11, 13));
+    const b = bandAt(hour, done, i);
+    if (b < 0) return;
+    const band = BANDS[b]!;
+    s.bandId = bands[b]!.id;
+    s.lineup = band.seats.map((seat, k): LineupRecord => {
+      const positionId = `${prefix}-pos-${k + 1}`;
+      // Every fourth Glory hour still needs a second pianist.
+      if (seat === OPEN || (b === 0 && k === 1 && i % 4 === 0 && !done)) return { positionId, state: "open", personId: null, freeText: null };
+      if (seat === NA) return { positionId, state: "not_needed", personId: null, freeText: null };
+      return { positionId, state: "assigned", ...seat };
+    });
+    s.backup = band.backup.map((name) => ({ id: `${prefix}-bk${++bk}`, ...typed(name) }));
+  });
+
+  const shifts: ShiftRecord[] = [];
+  let sk = 0;
+  const shift = (roleId: string, who: NameRecord, from: SlotRecord, to: SlotRecord, phone = "") =>
+    shifts.push({ id: `${prefix}-sh${++sk}`, roleId, ...who, phone, startsAt: from.startsAt, endsAt: to.endsAt, version: 1 });
+
+  // A daily choir director, by calendar day; Toyin Ige and Chuka Eze take turns.
+  const days = [...new Set(slots.map((s) => toZoneLocal(s.startsAt, tz).slice(0, 10)))];
+  days.forEach((d, i) => {
+    if (!done && d === "2026-12-29") return;
+    const inDay = slots.filter((s) => toZoneLocal(s.startsAt, tz).startsWith(d));
+    shift(`${prefix}-cov-1`, dir(i % 2 ? "pp-032" : "pp-031"), inDay[0]!, inDay.at(-1)!);
+  });
+  // Duty managers in 12-hour shifts, 7 to 7. One typed name with a phone number for the shift.
+  const who = [dir("pp-033"), dir("pp-034"), typed("Bro. Segun Adeyemi")];
+  for (let k = 0; k * 12 < slots.length; k += 1) {
+    if (!done && k === 12) continue;
+    const part = slots.slice(k * 12, k * 12 + 12);
+    shift(`${prefix}-cov-2`, who[k % 3]!, part[0]!, part.at(-1)!, k % 3 === 2 ? "+12815550190" : "");
+  }
+  return { bands, shifts };
 }

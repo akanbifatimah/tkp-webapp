@@ -305,12 +305,15 @@ export function Columns({
   height = 230,
   stacked,
   onPick,
+  maxBarSize,
 }: {
   data: Record<string, string | number>[];
   series: Series[];
   height?: number;
   stacked?: boolean;
   onPick?: (key: string) => void;
+  /** Caps the column width in pixels (the dataviz spec: 24 or less). */
+  maxBarSize?: number;
 }) {
   return (
     <div style={{ height }}>
@@ -326,6 +329,7 @@ export function Columns({
               dataKey={s.key}
               name={s.label}
               fill={s.color}
+              maxBarSize={maxBarSize}
               stackId={stacked ? "a" : undefined}
               stroke="#fff"
               strokeWidth={stacked ? 1 : 0}

@@ -2,6 +2,10 @@ import type { LogRow } from "@/features/connect/types";
 import { seedGrow, type AssessmentRecord, type AttendanceRecord, type CertificateRecord, type CourseRecord, type EnrolmentRecord, type ExcusalRecord, type JoinLog, type ReminderRecord, type SubmissionRecord, type LearnPerson, type SessionRecord } from "./seed/grow";
 import { seedProjects, type ProjectRecord } from "./seed/projects";
 import { seedPeople, type PersonRecord } from "./seed/event-people";
+import type { DismissedPeopleRow, PersonMergeRow } from "./people-dupes";
+import { seedConfirmations, type ConfirmationRecord } from "./seed/confirmations";
+import type { OutboxRecord } from "./publish-api";
+import type { ImportRecord as ProgrammeImportRecord, MappingRecord } from "./programme-import";
 import { seedEvents, seedSeries, seedTemplates, type EventRecord, type SeriesRecord, type TemplateRecord } from "./seed/events";
 import { DEFAULT_PRAYER_SETTINGS, seedPrayer, type PrayerRecord, type PrivateRecord } from "./seed/prayer";
 import { seedForum, type PostRecord, type ThreadRecord } from "./seed/forum";
@@ -167,7 +171,17 @@ export const db = {
   eventTemplates: seedTemplates() as TemplateRecord[],
   /** The programme directory (EV-7): ministers, groups, musicians. Contacts are field-encrypted on a real backend. */
   eventPeople: seedPeople() as PersonRecord[],
+  /** Programme imports (M10 step 4, EV-23 to EV-29): drafts and committed batches with their undo snapshots, and saved column mappings per team. */
+  programmeImports: [] as ProgrammeImportRecord[],
+  importMappings: [] as MappingRecord[],
+  /** Directory duplicates (EV-40): merges (with what moved, for undo) and pairs marked "not the same person". */
+  personMerges: [] as PersonMergeRow[],
+  dismissedPeople: [] as DismissedPeopleRow[],
+  /** Confirmations (M10 step 5, EV-14) and the outbox of messages the programme sends (the notification engine's stand-in). */
+  confirmations: [] as ConfirmationRecord[],
+  eventOutbox: [] as OutboxRecord[],
 };
+db.confirmations = seedConfirmations(db.events, db.eventPeople);
 
 /** Every sign-in, search, guest view, assignment, save and admin change is audited (FI-09, PRD F-5). */
 export function audit(actorId: string | null, action: string, target: string | null = null, meta?: AuditRow["meta"]) {

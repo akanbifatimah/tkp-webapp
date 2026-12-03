@@ -147,6 +147,43 @@ export const ACTION_LABEL: Record<string, string> = {
   "events.person.create": "Added someone to the programme directory",
   "events.person.edit": "Changed someone in the programme directory",
   "events.contacts.reveal": "Revealed a phone number or email",
+  "events.band.create": "Added a band",
+  "events.band.edit": "Changed a band",
+  "events.band.delete": "Deleted a band",
+  "events.slot.music": "Changed a slot's line-up or backup singers",
+  "events.music.copy": "Copied a line-up to other slots",
+  "events.music.band": "Set the band on several slots",
+  "events.music.link": "Linked a typed name to the programme directory",
+  "events.cover.create": "Added a cover shift",
+  "events.cover.edit": "Changed a cover shift",
+  "events.cover.delete": "Deleted a cover shift",
+  "events.import.upload": "Uploaded a programme file",
+  "events.import.discard": "Discarded a programme import",
+  "events.import.commit": "Imported a programme",
+  "events.import.undo": "Undid a programme import",
+  "events.copy": "Copied a programme from an earlier edition",
+  "events.publish": "Published an event",
+  "events.publish.request": "Asked to publish an event",
+  "events.publish.approve": "Approved publishing an event",
+  "events.publish.decline": "Declined publishing an event",
+  "events.publish.schedule": "Scheduled an event to publish",
+  "events.publish.cancel": "Cancelled a scheduled publish or request",
+  "events.unpublish": "Unpublished an event",
+  "events.confirm.ask": "Asked ministers to confirm",
+  "events.confirm.remind": "Sent confirmation reminders",
+  "events.confirm.record": "Recorded a confirmation reply",
+  "events.confirm.yes": "A minister confirmed (by link)",
+  "events.confirm.no": "A minister said they can't make it (by link)",
+  "events.export": "Exported a programme",
+  "events.live.status": "Set a slot's live status",
+  "events.live.note": "Added a note in the live view",
+  "events.live.handover": "Left a handover note",
+  "events.live.cover": "Found cover for a slot",
+  "events.feed.create": "Made a private calendar feed",
+  "events.feed.revoke": "Revoked a calendar feed",
+  "events.people.merge": "Merged directory entries",
+  "events.people.unmerge": "Undid a directory merge",
+  "events.people.not_duplicate": "Marked two directory entries as different people",
   "connect.assign": "Assigned a guest",
   "connect.guest.view": "Opened a guest in Connect",
   "connect.log.save": "Saved a follow-up log",
@@ -165,7 +202,7 @@ export const actionLabel = (a: string) => ACTION_LABEL[a] ?? a;
 
 /** Tone for the action chip: red for failures and removals, gold for exports and admin changes. */
 export function actionTone(a: string): "crit" | "gold" | "maroon" | "neutral" {
-  if (["sign_in_failed", "mfa.failed", "user.deactivate", "user.sessions.revoke", "welcome.cellmap.remove", "welcome.service.delete", "welcome.service.retire", "welcome.qr.delete", "welcome.qr.pause", "welcome.duplicates.merge", "welcome.import.undo", "reports.schedule.delete", "reports.schedule.pause", "learn.course.archive", "learn.course.delete", "learn.session.delete", "learn.enrol.withdraw", "learn.resource.remove", "learn.assessment.delete", "learn.review.change", "learn.certificate.revoke", "learn.forum.hide", "prayer.remove", "prayer.auto_hide", "prayer.identity.view", "projects.decline", "projects.close", "events.revoke", "events.delete", "events.contacts.reveal"].includes(a)) return "crit";
+  if (["sign_in_failed", "mfa.failed", "user.deactivate", "user.sessions.revoke", "welcome.cellmap.remove", "welcome.service.delete", "welcome.service.retire", "welcome.qr.delete", "welcome.qr.pause", "welcome.duplicates.merge", "welcome.import.undo", "reports.schedule.delete", "reports.schedule.pause", "learn.course.archive", "learn.course.delete", "learn.session.delete", "learn.enrol.withdraw", "learn.resource.remove", "learn.assessment.delete", "learn.review.change", "learn.certificate.revoke", "learn.forum.hide", "prayer.remove", "prayer.auto_hide", "prayer.identity.view", "projects.decline", "projects.close", "events.revoke", "events.delete", "events.contacts.reveal", "events.band.delete", "events.cover.delete", "events.import.undo", "events.people.merge", "events.unpublish", "events.feed.revoke"].includes(a)) return "crit";
   if (a.endsWith(".export") || a.startsWith("user.") || a.startsWith("settings.") || a.startsWith("welcome.cellmap.") || a.startsWith("welcome.service.") || a.startsWith("welcome.qr.") || a.startsWith("welcome.duplicates.") || a.startsWith("welcome.import.") || (a.startsWith("reports.") && a !== "reports.view") || a.startsWith("learn.") || a.startsWith("prayer.") || a.startsWith("projects.") || a.startsWith("events.")) return "gold";
   if (a.startsWith("sign_") || a.startsWith("mfa.") || a.startsWith("password.")) return "neutral";
   return "maroon";

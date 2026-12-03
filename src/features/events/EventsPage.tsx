@@ -9,6 +9,7 @@ import { Tile } from "@/components/ui/Tile";
 import { selectClass } from "@/features/admin/parts";
 import { cn } from "@/lib/cn";
 import { stagger } from "@/lib/motion";
+import { LiveNowStrip } from "./LiveNowStrip";
 import { ReadyMeter, TypeChip, VisibilityChip, WhenRange } from "./event-parts";
 import { useEvents } from "./event-queries";
 import { zoneWhen } from "./event-time";
@@ -123,6 +124,11 @@ export function EventsPage() {
             />
           </div>
 
+          {d.items
+            .filter((e) => e.when === "live" && e.type === "programmed")
+            .map((e) => (
+              <LiveNowStrip key={e.id} eventId={e.id} name={e.name} timeZone={e.timeZone} canLive={false} showName />
+            ))}
           <DataTable
             rows={d.items}
             columns={columns}

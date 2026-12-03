@@ -22,6 +22,12 @@ import {
 import type { Result } from "./connect-api";
 import { audit, db } from "./db";
 import { accessTo, daysOf, directoryAccess } from "./event-api";
+import { slotCover, slotMusic } from "./music-core";
+import { changeGate, teamOf } from "./publish-api";
+import type { ChangeInput } from "@/features/events/publish-types";
+
+const SLOT_FIELDS = { title: 1, type: 1, status: 1, isPublic: 1, publicNote: 1, internalNote: 1 };
+const FIELD_WORD: Record<string, string> = { title: "title", type: "type", status: "status", isPublic: "public setting", publicNote: "public note", internalNote: "internal note" };
 import { checksFor, clashesFor, levelsBySlot, personName, personOf } from "./programme-checks";
 import type { PersonRecord } from "./seed/event-people";
 import type { EventRecord, SlotRecord } from "./seed/events";
@@ -54,7 +60,7 @@ export function displayOf(s: SlotRecord): string {
   return s.participants.map((x) => x.label ?? personName(personOf(x.personId))).join(" / ");
 }
 
-function toSlot(s: SlotRecord, levels: Map<string, ProgrammeSlot["level"]>): ProgrammeSlot {
+function toSlot(e: EventRecord, s: SlotRecord, levels: Map<string, ProgrammeSlot["level"]>): ProgrammeSlot {
   return {
     id: s.id,
     startsAt: s.startsAt,
@@ -74,6 +80,8 @@ function toSlot(s: SlotRecord, levels: Map<string, ProgrammeSlot["level"]>): Pro
     display: displayOf(s),
     level: levels.get(s.id) ?? null,
     minutes: Math.round((Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000),
+    music: slotMusic(e, s),
+    cover: slotCover(e, s),
   };
 }
 
@@ -83,11 +91,11 @@ function programme(u: StaffRecord, e: EventRecord, now: number): ProgrammeRespon
   const levels = levelsBySlot(checks);
   const dir = directoryAccess(u, now);
   return {
-    event: { id: e.id, name: e.name, timeZone: e.timeZone, slotMinutes: e.slotMinutes, visibility: e.visibility, consecutiveLimit: e.rules.consecutiveLimit, unconfirmedDays: e.rules.unconfirmedDays },
-    slots: [...e.slots].sort((x, y) => x.startsAt.localeCompare(y.startsAt)).map((s) => toSlot(s, levels)),
+    event: { id: e.id, name: e.name, timeZone: e.timeZone, slotMinutes: e.slotMinutes, visibility: e.visibility, consecutiveLimit: e.rules.consecutiveLimit, unconfirmedDays: e.rules.unconfirmedDays, teamCount: teamOf(e, now).length },
+    slots: [...e.slots].sort((x, y) => x.startsAt.localeCompare(y.startsAt)).map((s) => toSlot(e, s, levels)),
     days: daysOf(e).days,
     checks,
-    can: { edit: a.schedule, contacts: a.contacts, directory: dir.view, editDirectory: dir.edit },
+    can: { edit: a.schedule, contacts: a.contacts, directory: dir.view, editDirectory: dir.edit, music: a.music },
   };
 }
 
@@ -104,7 +112,7 @@ function load(u: StaffRecord, id: string, now: number, edit: boolean): { e: Even
 
 const saved = (e: EventRecord, s: SlotRecord, now: number): SlotSaved => {
   const checks = checksFor(e, now);
-  return { slot: toSlot(s, levelsBySlot(checks)), checks, days: daysOf(e).days };
+  return { slot: toSlot(e, s, levelsBySlot(checks)), checks, days: daysOf(e).days };
 };
 const slotName = (e: EventRecord, s: SlotRecord) => `${zoneDay(s.startsAt, e.timeZone)}, ${zoneSlot(s.startsAt, s.endsAt, e.timeZone)}`;
 const bump = (e: EventRecord, s: SlotRecord, now: number) => {
@@ -162,7 +170,7 @@ function apply(s: SlotRecord, p: SlotPatch, now: number) {
   return { before, after };
 }
 
-export function patchSlot(u: StaffRecord, id: string, slotId: string, b: SlotPatch & { version?: number }, now = Date.now()): Result<SlotSaved> {
+export function patchSlot(u: StaffRecord, id: string, slotId: string, b: SlotPatch & { version?: number; change?: Partial<ChangeInput> }, now = Date.now()): Result<SlotSaved> {
   const g = load(u, id, now, true);
   if ("error" in g) return g.error;
   const e = g.e;
@@ -171,7 +179,12 @@ export function patchSlot(u: StaffRecord, id: string, slotId: string, b: SlotPat
   const s = f0.s;
   const f = checkPatch(b, s);
   if (Object.keys(f).length) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", f);
+  // EV-22: on a published programme, a change people would notice says who to tell (and why, close to the time).
+  const touched = (Object.keys(b) as (keyof SlotPatch)[]).filter((k) => k in SLOT_FIELDS && b[k] !== undefined && b[k] !== s[k]);
+  const gate = changeGate(u, e, [s], touched, b.change, now);
+  if ("error" in gate) return gate.error;
   const { before, after } = apply(s, b, now);
+  if (Object.keys(after).length) gate.after(Object.keys(after).map((k) => `${FIELD_WORD[k] ?? k} changed`).join(", "));
   if (Object.keys(after).length) {
     bump(e, s, now);
     audit(u.id, "events.slot.edit", e.id, { before: { slot: slotName(e, s), ...before }, after: { slot: slotName(e, s), ...after } });
@@ -180,7 +193,7 @@ export function patchSlot(u: StaffRecord, id: string, slotId: string, b: SlotPat
 }
 
 /** EV-6: who is in the slot, in order, each with a role and an optional display label. */
-export function setParticipants(u: StaffRecord, id: string, slotId: string, b: { participants?: ParticipantInput[]; version?: number }, now = Date.now()): Result<SlotSaved> {
+export function setParticipants(u: StaffRecord, id: string, slotId: string, b: { participants?: ParticipantInput[]; version?: number; change?: Partial<ChangeInput> }, now = Date.now()): Result<SlotSaved> {
   const g = load(u, id, now, true);
   if ("error" in g) return g.error;
   const e = g.e;
@@ -204,6 +217,8 @@ export function setParticipants(u: StaffRecord, id: string, slotId: string, b: {
     }
   });
   if (Object.keys(f).length) return no(422, "VALIDATION_FAILED", "Check the highlighted people.", f);
+  const gate = changeGate(u, e, [s], ["people"], b.change, now);
+  if ("error" in gate) return gate.error;
   const before = displayOf(s) || "Nobody";
   const kept = new Map(s.participants.map((x) => [x.personId, x.id]));
   s.participants = list.map((x) => ({
@@ -218,12 +233,13 @@ export function setParticipants(u: StaffRecord, id: string, slotId: string, b: {
     s.invitedAt = null;
   }
   bump(e, s, now);
+  gate.after(`now ${displayOf(s) || "nobody"} (was ${before})`);
   audit(u.id, "events.slot.people", e.id, { before: { slot: slotName(e, s), people: before }, after: { slot: slotName(e, s), people: displayOf(s) || "Nobody" } });
   return ok(saved(e, s, now));
 }
 
 /** EV-11 bulk actions: status, type or public for many slots. Slots changed by someone else are skipped and listed. */
-export function bulkSlots(u: StaffRecord, id: string, b: { items?: { id: string; version: number }[]; patch?: Pick<SlotPatch, "status" | "type" | "isPublic"> }, now = Date.now()): Result<BulkResult> {
+export function bulkSlots(u: StaffRecord, id: string, b: { items?: { id: string; version: number }[]; patch?: Pick<SlotPatch, "status" | "type" | "isPublic">; change?: Partial<ChangeInput> }, now = Date.now()): Result<BulkResult> {
   const g = load(u, id, now, true);
   if ("error" in g) return g.error;
   const e = g.e;
@@ -231,6 +247,8 @@ export function bulkSlots(u: StaffRecord, id: string, b: { items?: { id: string;
   const patch = { status: b.patch?.status, type: b.patch?.type, isPublic: b.patch?.isPublic };
   if (!items.length) return no(422, "VALIDATION_FAILED", "Choose at least one slot.");
   if (patch.status === undefined && patch.type === undefined && patch.isPublic === undefined) return no(422, "VALIDATION_FAILED", "Choose what to change.");
+  const gate = changeGate(u, e, e.slots.filter((s) => items.some((it) => it.id === s.id)), Object.keys(patch).filter((k) => patch[k as keyof typeof patch] !== undefined), b.change, now);
+  if ("error" in gate) return gate.error;
   const skipped: BulkResult["skipped"] = [];
   let changed = 0;
   for (const it of items) {
@@ -254,7 +272,10 @@ export function bulkSlots(u: StaffRecord, id: string, b: { items?: { id: string;
     }
   }
   const what = [patch.status && `status ${SLOT_STATUS_LABEL[patch.status]}`, patch.type && `type ${SLOT_TYPE_LABEL[patch.type]}`, patch.isPublic !== undefined && (patch.isPublic ? "shown in public" : "hidden from public")].filter(Boolean).join(", ");
-  if (changed) audit(u.id, "events.slot.bulk", e.id, { after: { slots: changed, change: what } });
+  if (changed) {
+    gate.after(`${changed} slots: ${what}`);
+    audit(u.id, "events.slot.bulk", e.id, { after: { slots: changed, change: what } });
+  }
   return ok({ programme: programme(u, e, now), changed, skipped });
 }
 
@@ -270,7 +291,22 @@ export function splitSlot(u: StaffRecord, id: string, slotId: string, b: { versi
   if (mins < 30) return no(409, "TOO_SHORT", "A slot under 30 minutes can't be split.");
   const half = Math.round(mins / 2 / 5) * 5;
   const mid = new Date(Date.parse(s.startsAt) + half * 60000).toISOString();
-  const second: SlotRecord = { ...s, id: `${s.id}-b${crypto.randomUUID().slice(0, 4)}`, startsAt: mid, participants: [], status: "open", invitedAt: null, internalNote: "", publicNote: "", version: 1 };
+  // The band plays on into the second half, with the same line-up and backup.
+  const second: SlotRecord = {
+    ...s,
+    id: `${s.id}-b${crypto.randomUUID().slice(0, 4)}`,
+    startsAt: mid,
+    participants: [],
+    status: "open",
+    invitedAt: null,
+    internalNote: "",
+    publicNote: "",
+    version: 1,
+    lineup: s.lineup.map((x) => ({ ...x })),
+    backup: s.backup.map((x) => ({ ...x, id: `bk-${crypto.randomUUID().slice(0, 8)}` })),
+    live: null,
+    opsNotes: [],
+  };
   const label = slotName(e, s);
   s.endsAt = mid;
   bump(e, s, now);

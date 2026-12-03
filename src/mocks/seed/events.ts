@@ -1,12 +1,15 @@
 import { fromZoneLocal, toZoneLocal } from "@/features/events/event-time";
-import { fillHop } from "./event-people";
+import { fillHop, fillHopMusic } from "./event-people";
 import type {
+  BandColour,
+  BandIcon,
   ConfirmationSettings,
   Contact,
   CoverRole,
   CoverRoleKind,
   EventType,
   GrantRole,
+  LineupState,
   MusicPosition,
   ParticipantRole,
   Place,
@@ -27,7 +30,32 @@ import type {
  */
 
 export type ParticipantRecord = { id: string; personId: string; role: ParticipantRole; label: string | null };
-export type SlotRecord = SlotRow & { internalNote: string; publicNote: string; participants: ParticipantRecord[]; invitedAt: string | null };
+/** EV-8: a name is a directory person or free text (the workbook's way), linked later. */
+export type NameRecord = { personId: string | null; freeText: string | null };
+export type LineupRecord = NameRecord & { positionId: string; state: LineupState };
+export type BackupRecord = NameRecord & { id: string };
+export type SlotRecord = SlotRow & {
+  internalNote: string;
+  publicNote: string;
+  participants: ParticipantRecord[];
+  invitedAt: string | null;
+  /** M10 step 3 (EV-8, EV-9). A position with no record is Open. */
+  bandId: string | null;
+  lineup: LineupRecord[];
+  backup: BackupRecord[];
+  /** M10 step 6 (EV-17, EV-21): what the duty manager said about the slot, and their notes on it. */
+  live: LiveRecord | null;
+  opsNotes: OpsNote[];
+};
+export type LiveRecord = { state: "started" | "late" | "finished" | "absent"; lateMinutes: number | null; at: string; byId: string };
+export type OpsNote = { id: string; at: string; byId: string; text: string };
+/** EV-15: a publish request waiting for Church Admin, or decided. */
+export type ApprovalRecord = { state: "pending" | "approved" | "declined"; target: "internal" | "public"; publishAt: string | null; requestedById: string; requestedAt: string; decidedById: string | null; decidedAt: string | null; note: string | null };
+/** EV-19: a team member's private calendar feed. The token is revocable (stored hashed on a real backend). */
+export type FeedRecord = { id: string; staffId: string; token: string; createdAt: string };
+export type BandRecord = { id: string; name: string; code: string; colour: BandColour; icon: BandIcon; label: string; version: number };
+/** EV-10: phone is "" when it comes from the directory entry. */
+export type ShiftRecord = NameRecord & { id: string; roleId: string; phone: string; startsAt: string; endsAt: string; version: number };
 export type GrantRecord = { id: string; staffId: string; role: GrantRole; contacts: boolean; expiresAt: string | null; grantedById: string; grantedAt: string };
 export type SeriesRecord = { id: string; name: string };
 /** A slot in a template: its place in the list, its type and its title. */
@@ -53,6 +81,8 @@ export type EventRecord = {
   slots: SlotRecord[];
   positions: MusicPosition[];
   coverRoles: CoverRole[];
+  bands: BandRecord[];
+  coverShifts: ShiftRecord[];
   confirmations: ConfirmationSettings;
   rules: ProgrammeRules;
   sharing: SharingSettings;
@@ -61,6 +91,15 @@ export type EventRecord = {
   setupStep: SetupStep;
   setupDone: boolean;
   everPublished: boolean;
+  /** M10 step 5 (EV-15): a scheduled publish, who published and when, and a pending approval. */
+  publishAt: string | null;
+  publishTarget: "internal" | "public" | null;
+  publishedAt: string | null;
+  publishedById: string | null;
+  approval: ApprovalRecord | null;
+  feeds: FeedRecord[];
+  /** EV-21: notes from one duty manager to the next. */
+  handover: OpsNote[];
   templateId: string | null;
   /** From a saved template: slot types and titles in order. */
   pattern: PatternSlot[] | null;
@@ -144,6 +183,11 @@ export function buildSlots(
       publicNote: "",
       participants: [],
       invitedAt: null,
+      bandId: null,
+      lineup: [],
+      backup: [],
+      live: null,
+      opsNotes: [],
     };
   });
 }
@@ -177,7 +221,8 @@ export function seedEvents(): EventRecord[] {
     const start = local(wall);
     const slots = buildSlots(id, start, 60, 168, (_i, s) => ({ title: "", type: hopTypeAt(s, CENTRAL) }), status);
     fillHop(id, slots, CENTRAL, status === "completed");
-    return { start, slots, end: slots.at(-1)!.endsAt };
+    const music = fillHopMusic(id, slots, CENTRAL, status === "completed");
+    return { start, slots, end: slots.at(-1)!.endsAt, ...music };
   };
   const h26 = hop("hop26", "2026-12-24T19:00", "open");
   const h25 = hop("hop25", "2025-12-24T19:00", "completed");
@@ -188,19 +233,29 @@ export function seedEvents(): EventRecord[] {
     { title: "Prayer", type: "prayer" as SlotType },
   ][i]!);
 
-  const base = {
+  // A function, so every event gets its own arrays (no shared bands, shifts or feeds).
+  const base = () => ({
+    publishAt: null,
+    publishTarget: null,
+    publishedAt: null,
+    publishedById: null,
+    approval: null,
+    feeds: [] as FeedRecord[],
+    handover: [] as OpsNote[],
+    bands: [] as BandRecord[],
+    coverShifts: [] as ShiftRecord[],
     cover: null,
     streamUrl: "",
     confirmations: { ...DEFAULT_CONFIRMATIONS, reminderHours: [...DEFAULT_CONFIRMATIONS.reminderHours], channels: [...DEFAULT_CONFIRMATIONS.channels] },
     rules: { ...DEFAULT_RULES },
     pattern: null,
     rowVer: 1,
-  };
+  });
   const hopContact: Contact = { name: "Bisi Coker", email: "music@tkp.example", phone: "(281) 555-0128" };
 
   return [
     {
-      ...base,
+      ...base(),
       id: "evt-hop26",
       type: "programmed",
       name: "168 Hours of Praise 2026",
@@ -219,6 +274,8 @@ export function seedEvents(): EventRecord[] {
       slots: h26.slots,
       positions: positionsFrom(HOP_POSITIONS, "hop26"),
       coverRoles: coverFrom(HOP_COVER, "hop26"),
+      bands: h26.bands,
+      coverShifts: h26.shifts,
       sharing: { ...DEFAULT_SHARING },
       serviceId: "svc-5",
       grants: [
@@ -243,7 +300,7 @@ export function seedEvents(): EventRecord[] {
       ],
     },
     {
-      ...base,
+      ...base(),
       id: "evt-hop25",
       type: "programmed",
       name: "168 Hours of Praise 2025",
@@ -262,6 +319,8 @@ export function seedEvents(): EventRecord[] {
       slots: h25.slots,
       positions: positionsFrom(HOP_POSITIONS, "hop25"),
       coverRoles: coverFrom(HOP_COVER, "hop25"),
+      bands: h25.bands,
+      coverShifts: h25.shifts,
       sharing: { ...DEFAULT_SHARING },
       serviceId: null,
       grants: [
@@ -281,7 +340,7 @@ export function seedEvents(): EventRecord[] {
       ],
     },
     {
-      ...base,
+      ...base(),
       id: "evt-xover26",
       type: "standard",
       name: "Cross Over Service 2026",
@@ -316,7 +375,7 @@ export function seedEvents(): EventRecord[] {
       ],
     },
     {
-      ...base,
+      ...base(),
       id: "evt-power12",
       type: "programmed",
       name: "Power Night: December",
@@ -350,7 +409,7 @@ export function seedEvents(): EventRecord[] {
       ],
     },
     {
-      ...base,
+      ...base(),
       id: "evt-youth27",
       type: "standard",
       name: "Youth Conference 2027",
@@ -381,7 +440,7 @@ export function seedEvents(): EventRecord[] {
       history: [{ at: "2026-11-25T15:00:00.000Z", byId: "u04", action: "Created", note: null }],
     },
     {
-      ...base,
+      ...base(),
       id: "evt-thanks26",
       type: "standard",
       name: "Thanksgiving Service",

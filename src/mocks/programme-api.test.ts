@@ -39,12 +39,12 @@ describe("the programme and its checks (EV-11, EV-13)", () => {
   it("shows every slot with who's in it; the seeded checks have flags and notes but no clashes", () => {
     const p = body(getProgramme(user(CHURCH_ADMIN), "evt-hop26", NOW));
     expect(p.slots).toHaveLength(168);
-    expect(p.can).toEqual({ edit: true, contacts: true, directory: true, editDirectory: true });
+    expect(p.can).toEqual({ edit: true, contacts: true, directory: true, editDirectory: true, music: true });
     const shared = p.slots.find((s) => toZoneLocal(s.startsAt, TZ) === "2026-12-25T19:00")!;
     expect(shared.display).toBe("Min. Grace Eze / Min. Ruth Danjuma");
     expect(shared.participants.map((x) => x.role)).toEqual(["minister", "co_minister"]);
     const kinds = new Set(p.checks.map((c) => c.kind));
-    expect([...kinds].sort()).toEqual(["consecutive", "empty", "no_contact", "open_prayer", "unconfirmed"]);
+    expect([...kinds].sort()).toEqual(["consecutive", "cover_gap", "empty", "no_contact", "open_prayer", "unconfirmed"]);
     expect(p.checks.some((c) => c.level === "error")).toBe(false);
     const run = p.checks.find((c) => c.kind === "consecutive")!;
     expect(run.text).toMatch(/^Minister Tola Ade has 4 slots in a row/);

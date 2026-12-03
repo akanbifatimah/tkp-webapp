@@ -64,6 +64,17 @@ const ProjectPage = lazy(() => import("@/features/serve/ProjectPage").then((m) =
 const EventsPage = lazy(() => import("@/features/events/EventsPage").then((m) => ({ default: m.EventsPage })));
 const EventPage = lazy(() => import("@/features/events/EventPage").then((m) => ({ default: m.EventPage })));
 const ProgrammePage = lazy(() => import("@/features/events/ProgrammePage").then((m) => ({ default: m.ProgrammePage })));
+const MusicPage = lazy(() => import("@/features/events/MusicPage").then((m) => ({ default: m.MusicPage })));
+const CoverPage = lazy(() => import("@/features/events/CoverPage").then((m) => ({ default: m.CoverPage })));
+const ProgrammeImportsPage = lazy(() => import("@/features/events/ImportPages").then((m) => ({ default: m.ImportsPage })));
+const ProgrammeImportWizardPage = lazy(() => import("@/features/events/ImportPages").then((m) => ({ default: m.ImportWizardPage })));
+const PeopleDuplicatesPage = lazy(() => import("@/features/events/PeopleDuplicatesPage").then((m) => ({ default: m.PeopleDuplicatesPage })));
+const ConfirmationsPage = lazy(() => import("@/features/events/ConfirmationsPage").then((m) => ({ default: m.ConfirmationsPage })));
+const ExportsPage = lazy(() => import("@/features/events/ExportsPage").then((m) => ({ default: m.ExportsPage })));
+const PublicPreviewPage = lazy(() => import("@/features/events/PublicPreviewPage").then((m) => ({ default: m.PublicPreviewPage })));
+const ConfirmLinkPage = lazy(() => import("@/features/events/ConfirmLinkPage").then((m) => ({ default: m.ConfirmLinkPage })));
+const LivePage = lazy(() => import("@/features/events/LivePage").then((m) => ({ default: m.LivePage })));
+const SummaryPage = lazy(() => import("@/features/events/SummaryPage").then((m) => ({ default: m.SummaryPage })));
 const DirectoryPage = lazy(() => import("@/features/events/DirectoryPage").then((m) => ({ default: m.DirectoryPage })));
 const EventSetupPage = lazy(() => import("@/features/events/EventSetupPage").then((m) => ({ default: m.EventSetupPage })));
 const ProjectFormPage = lazy(() => import("@/features/serve/ProjectFormPage").then((m) => ({ default: m.ProjectFormPage })));
@@ -138,6 +149,15 @@ const laterRoutes: RouteObject[] = (
 
 export const router = createBrowserRouter([
   { path: "/sign-in", element: <SignInPage /> },
+  // The confirmation link (EV-14): no sign-in, the single-use token is the key.
+  {
+    path: "/confirm/:token",
+    element: (
+      <Suspense fallback={null}>
+        <ConfirmLinkPage />
+      </Suspense>
+    ),
+  },
   {
     // Standalone (no sidebar): also the forced first-sign-in step (API-A7).
     path: CHANGE_PASSWORD_PATH,
@@ -215,9 +235,19 @@ export const router = createBrowserRouter([
           { index: true, element: page("events.view", <EventsPage />) },
           { path: "new", element: page("event.create", <EventSetupPage />) },
           { path: "people", element: page("events.view", <DirectoryPage />) },
+          { path: "people/duplicates", element: page("events.view", <PeopleDuplicatesPage />) },
           { path: ":id", element: page("events.view", <EventPage />) },
           { path: ":id/setup/:step", element: page("events.view", <EventSetupPage />) },
           { path: ":id/programme", element: page("events.view", <ProgrammePage />) },
+          { path: ":id/music", element: page("events.view", <MusicPage />) },
+          { path: ":id/cover", element: page("events.view", <CoverPage />) },
+          { path: ":id/import", element: page("events.view", <ProgrammeImportsPage />) },
+          { path: ":id/confirmations", element: page("events.view", <ConfirmationsPage />) },
+          { path: ":id/exports", element: page("events.view", <ExportsPage />) },
+          { path: ":id/public", element: page("events.view", <PublicPreviewPage />) },
+          { path: ":id/live", element: page("events.view", <LivePage />) },
+          { path: ":id/summary", element: page("events.view", <SummaryPage />) },
+          { path: ":id/import/:jid", element: page("events.view", <ProgrammeImportWizardPage />) },
         ],
       },
       {

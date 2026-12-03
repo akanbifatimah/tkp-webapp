@@ -124,6 +124,8 @@ export const PERMISSIONS = [
   "event.manage",
   "event.template",
   "event.view_summary",
+  "event.publish",
+  "event.contacts.export",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -166,7 +168,7 @@ const PROJECT_REVIEW: Permission[] = ["projects.view", "projects.all", "projects
  * Lead Pastor (pastor_exec) sees totals and readiness only. Programme and music
  * coordinators, duty managers and viewers get their powers from grants on one event.
  */
-const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create", "event.manage", "event.template"];
+const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create", "event.manage", "event.template", "event.publish", "event.contacts.export"];
 const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.view", "go.view", "transform.view"];
 
 /**
@@ -350,4 +352,6 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "event.manage": { area: "Events", label: "Manage every event and its team" },
   "event.template": { area: "Events", label: "Save an event as a template" },
   "event.view_summary": { area: "Events", label: "Event totals and readiness, without names or phone numbers" },
+  "event.publish": { area: "Events", label: "Publish and unpublish any event, and approve publish requests" },
+  "event.contacts.export": { area: "Events", label: "Export programmes with phone numbers and emails (confirmed and logged)" },
 };

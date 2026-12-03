@@ -77,3 +77,36 @@ export const programmeKey = (id: string) => ["events", "programme", id] as const
 export const useProgramme = (id: string | undefined) => useQuery({ queryKey: programmeKey(id ?? ""), queryFn: ({ signal }) => api.events.getProgramme(id!, signal), enabled: !!id });
 export const usePeople = (q: { q: string; tag: string; inactive: boolean }, enabled = true) =>
   useQuery({ queryKey: ["events", "people", q], queryFn: ({ signal }) => api.events.people(q, signal), placeholderData: (prev) => prev, enabled });
+
+/* ------------------------------------------------------------ music and cover (M10 step 3) */
+
+export const musicKey = (id: string) => ["events", "music", id] as const;
+export const coverKey = (id: string) => ["events", "cover", id] as const;
+export const useMusic = (id: string | undefined) => useQuery({ queryKey: musicKey(id ?? ""), queryFn: ({ signal }) => api.events.music(id!, signal), enabled: !!id });
+export const useCover = (id: string | undefined) => useQuery({ queryKey: coverKey(id ?? ""), queryFn: ({ signal }) => api.events.cover(id!, signal), enabled: !!id });
+
+/* ------------------------------------------------------------ imports, editions and duplicates (M10 step 4) */
+
+export const importsKey = (id: string) => ["events", "imports", id] as const;
+export const importJobKey = (jid: string) => ["events", "import-job", jid] as const;
+export const useImports = (id: string | undefined) => useQuery({ queryKey: importsKey(id ?? ""), queryFn: ({ signal }) => api.events.imports(id!, signal), enabled: !!id });
+export const useImportJob = (jid: string | undefined) => useQuery({ queryKey: importJobKey(jid ?? ""), queryFn: ({ signal }) => api.events.getImport(jid!, signal), enabled: !!jid, retry: false });
+export const useEditions = (id: string, enabled: boolean) => useQuery({ queryKey: ["events", "editions", id], queryFn: ({ signal }) => api.events.editions(id, signal), enabled });
+export const useDuplicates = () => useQuery({ queryKey: ["events", "people", "duplicates"], queryFn: ({ signal }) => api.events.duplicates(signal) });
+
+/* ------------------------------------------------------------ publishing, confirmations and exports (M10 step 5) */
+
+export const confirmationsKey = (id: string) => ["events", "confirmations", id] as const;
+export const exportsKey = (id: string) => ["events", "exports", id] as const;
+export const useConfirmations = (id: string | undefined) => useQuery({ queryKey: confirmationsKey(id ?? ""), queryFn: ({ signal }) => api.events.confirmations(id!, signal), enabled: !!id });
+export const useExports = (id: string | undefined) => useQuery({ queryKey: exportsKey(id ?? ""), queryFn: ({ signal }) => api.events.exports(id!, signal), enabled: !!id });
+export const usePublicPreview = (id: string | undefined) => useQuery({ queryKey: ["events", "public-preview", id ?? ""], queryFn: ({ signal }) => api.events.publicPreview(id!, signal), enabled: !!id });
+
+/* ------------------------------------------------------------ live view, now and next, summary (M10 step 6) */
+
+export const liveKey = (id: string, at: string) => ["events", "live", id, at] as const;
+/** Refreshed every 30 seconds (EV-17). */
+export const useLive = (id: string | undefined, at: string) =>
+  useQuery({ queryKey: liveKey(id ?? "", at), queryFn: ({ signal }) => api.events.live(id!, at || undefined, signal), enabled: !!id, refetchInterval: 30_000, retry: 1 });
+export const useNow = (id: string | undefined, enabled = true) => useQuery({ queryKey: ["events", "now", id ?? ""], queryFn: ({ signal }) => api.events.now(id!, undefined, signal), enabled: !!id && enabled, refetchInterval: 60_000 });
+export const useSummary = (id: string | undefined, at: string) => useQuery({ queryKey: ["events", "summary", id ?? "", at], queryFn: ({ signal }) => api.events.summary(id!, at || undefined, signal), enabled: !!id, refetchInterval: 60_000 });

@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, Rows3, Check, Circle, Clock, LayoutTemplate, ListChecks, Pencil, Trash2, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, Rows3, Check, Circle, Clock, LayoutTemplate, ListChecks, Music, Pencil, ShieldCheck, Trash2, Upload, Users, MailCheck, FileDown, Radio, ChartColumn } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -14,6 +14,8 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { formatWhen } from "@/lib/time";
+import { LiveNowStrip } from "./LiveNowStrip";
+import { PublishPanel } from "./PublishPanel";
 import { DayTable, errText, Panel, TypeChip, VisibilityChip, WhenRange } from "./event-parts";
 import { useDeleteEvent, useEvent, useSaveTemplate } from "./event-queries";
 import { spanLabel, zoneWhen } from "./event-time";
@@ -85,6 +87,7 @@ function View({ e }: { e: EventDetail }) {
           </>
         }
       />
+      {e.type === "programmed" ? <LiveNowStrip eventId={e.id} timeZone={e.timeZone} canLive={e.can.live} /> : null}
       <motion.div variants={fadeUp} className="flex flex-wrap gap-2">
         <VisibilityChip v={e.visibility} />
         <TypeChip t={e.type} />
@@ -120,8 +123,37 @@ function View({ e }: { e: EventDetail }) {
                 hint={`${e.slots} slots in ${zoneLabel(e.timeZone).toLowerCase()}.`}
                 actions={
                   e.slots && !e.summaryOnly ? (
-                    <Button size="sm" icon={<Rows3 className="size-4" />} onClick={() => void navigate(`/events/${e.id}/programme`)}>
-                      Open the programme
+                    <>
+                      <Button size="sm" icon={<Rows3 className="size-4" />} onClick={() => void navigate(`/events/${e.id}/programme`)}>
+                        Open the programme
+                      </Button>
+                      <Button size="sm" variant="ghost" icon={<Music className="size-4" />} onClick={() => void navigate(`/events/${e.id}/music`)}>
+                        Band Formation
+                      </Button>
+                      <Button size="sm" variant="ghost" icon={<ShieldCheck className="size-4" />} onClick={() => void navigate(`/events/${e.id}/cover`)}>
+                        Cover Shifts
+                      </Button>
+                      <Button size="sm" variant="ghost" icon={<Upload className="size-4" />} onClick={() => void navigate(`/events/${e.id}/import`)}>
+                        Import
+                      </Button>
+                      <Button size="sm" variant="ghost" icon={<MailCheck className="size-4" />} onClick={() => void navigate(`/events/${e.id}/confirmations`)}>
+                        Confirmations
+                      </Button>
+                      <Button size="sm" variant="ghost" icon={<FileDown className="size-4" />} onClick={() => void navigate(`/events/${e.id}/exports`)}>
+                        Exports
+                      </Button>
+                      {e.can.live ? (
+                        <Button size="sm" variant="ghost" icon={<Radio className="size-4" />} onClick={() => void navigate(`/events/${e.id}/live`)}>
+                          Live view
+                        </Button>
+                      ) : null}
+                      <Button size="sm" variant="ghost" icon={<ChartColumn className="size-4" />} onClick={() => void navigate(`/events/${e.id}/summary`)}>
+                        Summary
+                      </Button>
+                    </>
+                  ) : e.slots ? (
+                    <Button size="sm" icon={<ChartColumn className="size-4" />} onClick={() => void navigate(`/events/${e.id}/summary`)}>
+                      Leadership summary
                     </Button>
                   ) : null
                 }
@@ -177,6 +209,11 @@ function View({ e }: { e: EventDetail }) {
         </div>
 
         <div className="space-y-6">
+          {!e.summaryOnly ? (
+            <motion.div variants={fadeUp}>
+              <PublishPanel e={e} />
+            </motion.div>
+          ) : null}
           <motion.div variants={fadeUp}>
             <Panel title="Ready to publish" hint="Publishing waits until every item is done.">
               <ul className="space-y-2.5">

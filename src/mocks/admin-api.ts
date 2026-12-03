@@ -271,7 +271,7 @@ function targetLabel(r: AuditRow): string | null {
     const name = db.learnCourses.find((c) => c.id === r.target)?.title ?? (r.meta?.before?.title as string | undefined) ?? (r.meta?.after?.title as string | undefined);
     return name ?? r.target;
   }
-  if (r.action.startsWith("events.person.") || r.action === "events.contacts.reveal") {
+  if (r.action.startsWith("events.person.") || r.action.startsWith("events.people.") || r.action === "events.contacts.reveal") {
     const p = db.eventPeople.find((x) => x.id === r.target);
     return p ? [p.title, p.name].filter(Boolean).join(" ") : ((r.meta?.after?.name as string | undefined) ?? r.target);
   }

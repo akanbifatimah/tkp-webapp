@@ -2396,8 +2396,8 @@ Every change needs the current `rowVer` (`409 STALE`). The audit log has an "Eve
 ### Still to come (M10)
 
 - **Step 2 (now built, §21):** the programme grid, the slot editor, ministers, the directory and the checks.
-- **Step 3:** bands, line-ups, backup singers and cover shifts (EV-8 to EV-10).
-- **Step 4:** the import wizard, the template, the workbook layout, undo, and copying from the 2025 edition (EV-23 to EV-30).
+- **Step 3 (now built, §22):** bands, line-ups, backup singers and cover shifts (EV-8 to EV-10).
+- **Step 4 (now built, §23):** the import wizard, the template, the workbook layout, undo, and copying from the 2025 edition (EV-23 to EV-30).
 - **Step 5:** publishing, confirmations, change control and exports (EV-14, EV-15, EV-19, EV-22, EV-31).
 - **Step 6:** the duty manager's live view, now and next, and the summary for leadership (EV-17, EV-21).
 
@@ -2488,7 +2488,7 @@ Every check comes with its slot ids. The screen shows its level in words and wit
 
 ### Mock data
 
-- **The directory:** 34 fictional people: 21 ministers, 6 groups (including the TKP Youth Choir), 3 musicians, 2 choir directors and 2 duty managers.
+- **The directory:** 34 fictional people: 21 ministers, 6 groups (including the TKP Youth Choir), 3 musicians, 2 choir directors and 2 duty managers, plus 2 duplicate entries from the 2025 workbook (§23).
 - **168 Hours of Praise 2026:**
   - most hours have a minister, and every ninth has a co-minister;
   - the noon hours have a family and the 9 pm hours a choir;
@@ -2502,7 +2502,519 @@ Every check comes with its slot ids. The screen shows its level in words and wit
 
 ### Still to come (M10)
 
-- **Step 3:** bands, line-ups, backup singers and cover shifts (EV-8 to EV-10).
-- **Step 4:** import, the template, the workbook layout, undo, copying from 2025, and directory duplicates (EV-23 to EV-30, EV-40).
-- **Step 5:** publishing, confirmations, change control and exports.
-- **Step 6:** the live view.
+- **Step 3 (now built, §22):** bands, line-ups, backup singers and cover shifts (EV-8 to EV-10).
+- **Step 4 (now built, §23):** import, the template, the workbook layout, undo, copying from 2025, and directory duplicates (EV-23 to EV-30, EV-40).
+- **Step 5 (now built, §24):** publishing, confirmations, change control and exports.
+- **Step 6 (now built, §25):** the live view.
+
+
+---
+
+## 22. Bands, line-ups, backup singers and cover shifts (M10 step 3)
+
+Built from **PRD §5.9**: EV-8 (bands, positions and line-ups), EV-9 (backup team) and EV-10 (cover shifts). Screens:
+- `/events/{id}/music`: Band Formation. The line-up board by day, the bands, and typed names to link.
+- `/events/{id}/cover`: Cover Shifts. One section per cover role, with an hour-by-hour coverage grid, the gaps and the shifts.
+- The programme's slot panel shows the band, line-up, backup and cover for the slot, read-only, with links to these two pages.
+
+The mock is `src/mocks/music-api.ts`; the shared pieces (names, a slot's music and cover, cover gaps) are in `src/mocks/music-core.ts`; the tests are in `src/mocks/music-api.test.ts`.
+
+### Who
+
+| Can | Who |
+|---|---|
+| See both pages | Anyone who sees the programme (the Lead Pastor's totals-only access gets `403`) |
+| Change bands, line-ups and backup (`event.music.edit`, `can.edit` on the board) | The Event owner, the Music coordinator, the department's leader, Church Admin and Tech Admin |
+| Change cover shifts (`event.schedule.edit`) | The Event owner, the Programme coordinator, the department's leader, Church Admin and Tech Admin |
+| Link a typed name to the directory | Anyone who can change either the music or the schedule |
+| Reveal a shift's phone number | `event.contacts.view` (as for the directory). Logged as `events.contacts.reveal` |
+
+`GET /events/{id}/programme` now also returns `can.music`.
+
+### Names: a directory person or typed text (EV-8)
+
+Every name on a line-up, a backup team or a cover shift is `{ personId, freeText }`: a directory person, **or** a name typed the way the workbook has it, with no account. Typed names show in italics on the board and are listed under "Names to link".
+
+### Bands and the board
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/music` | → `{ event: { showBand, showBackup, … }, positions, bands, slots, days, unlinked, can: { edit, directory, editDirectory } }` | |
+| `POST /events/{id}/bands` | `{ name 2–40, code 1–4 letters or numbers, colour, icon, label ≤60 }`. Names and codes are unique in the event. 12 bands at most | `events.band.create` |
+| `PUT /events/{id}/bands/{bandId}` | The same + `version` | `events.band.edit` |
+| `DELETE /events/{id}/bands/{bandId}` | `{ version }`. `409 IN_USE` while any slot uses the band (the screen disables Delete and says why) | `events.band.delete` |
+| `PUT /events/{id}/slots/{slotId}/music` | `{ bandId, lineup: [{ positionId, state, personId, freeText }], backup: [{ personId, freeText }], version }` → `{ slot, bands, unlinked }` | `events.slot.music` |
+| `POST /events/{id}/music/copy` | `{ fromSlotId, items: [{ id, version }], backup }`. Copies the band and line-up (and the backup if asked) | `events.music.copy` |
+| `POST /events/{id}/music/band` | `{ items: [{ id, version }], bandId \| null }`. Sets the band only; line-ups stay | `events.music.band` |
+| `POST /events/{id}/music/link` | `{ freeText, personId }` → `{ linked, unlinked }` | `events.music.link` |
+
+- **Colours:** maroon, gold, blue, green, orange, navy, red, grey. **Icons:** note, microphone, piano, guitar, drum, star. A band's colour always shows with its code and name (EV-38).
+- **Each position on a slot is `assigned` (a name), `open` (FREE in the workbook) or `not_needed` (NA).** A position with no record is Open.
+- **Hidden positions** don't show on the board; the board doesn't send them, so their names are kept.
+- **Version check:** the line-up shares the slot's `version` with the programme grid, so a change on either page makes the other reload (`409 STALE`). Copy and bulk band skip stale slots and list them.
+- **One person, one seat per slot:** the same directory person, or the same typed name, can't be in two positions or on both the line-up and the backup of one slot (`422`, naming the first place). Inactive directory people can't be added.
+- **Backup:** 12 singers at most, in order.
+- **Linking** replaces the typed name with the directory person in every line-up, backup team and cover shift of the event. Names are compared without case or extra spaces. Where that person is already in the same slot, the typed name stays there.
+- **Copy** on the screen copies to the next 1 to N slots of the same day ("the rest of the day"). If it would replace existing line-ups, it asks first.
+
+### Cover shifts (EV-10)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/cover` | → `{ event, roles, shifts, slots, days, gaps: [{ roleId, startsAt, endsAt, slotIds }], can: { edit, contacts, directory, editDirectory } }` | |
+| `POST /events/{id}/cover-shifts` | `{ roleId, personId \| freeText, phone, startsAt, endsAt }` → `{ cover, assumedUs }` | `events.cover.create` |
+| `PATCH /events/{id}/cover-shifts/{shiftId}` | The same + `version` + `keepPhone` | `events.cover.edit` |
+| `DELETE /events/{id}/cover-shifts/{shiftId}` | `{ version }`. The screen asks first | `events.cover.delete` |
+| `POST /events/{id}/cover-shifts/{shiftId}/reveal` | → `{ phone }` in full | `events.contacts.reveal` |
+
+- **A shift spans whole slots:** it starts when a slot starts and ends when one ends (`422` otherwise).
+- **Shifts in one role can't overlap** (`422`, which names the other shift).
+- **Gaps** are the runs of slots no shift covers in a role. Each is a flag on the Cover Shifts page and a `cover_gap` flag in the programme checks (EV-13).
+- **Phones:** a shift for a directory person uses their directory number unless one is typed for the shift. Phones come back masked (`•••-••90`); a ten-digit number is taken as American. On edit, a blank phone with the same person keeps the saved one (`keepPhone`).
+- **Editing a shift updates every slot in its range:** slots read their cover from the shifts, so nothing is copied onto slots.
+- **"Extend to the end of the day"** (the PRD's "apply to the rest of the day") runs a shift to the last slot of its day, or up to the next shift in the role.
+- **Replacing the slots** in setup step 2 removes the cover shifts, and the confirmation says so.
+
+### Mock data
+
+- **168 Hours of Praise 2026:**
+  - **Four bands:** Glory Band (GB, mornings and evenings), Zion Band (ZB, nights), Judah Band (JB, afternoons) and Youth Band (YB, some 9 pm hours).
+  - **Line-ups:** a mix of directory musicians and typed names. Some positions are Open (Zion's Piano 2, Judah's Guitar, every fourth Glory hour's Piano 2), and some are Not needed.
+  - **Not covered yet:** open prayer has no band, and Dec 30, 7 to 10 am, has no band yet.
+  - **Choir directors:** Toyin Ige and Chuka Eze take turns by day; nobody covers Dec 29.
+  - **Duty managers:** 12-hour shifts, 7 to 7, between Wale Ajayi, Kemi Olatunji and a typed name with a shift phone. Nobody covers Dec 30, 7 pm to Dec 31, 7 am.
+- **168 Hours of Praise 2025** is complete, with no gaps.
+- **Every name is fictional.**
+
+### Still to come (M10)
+
+- **Step 4:**
+  - import, including the workbook's band formation sheet and the comma-joined band column;
+  - the template, with bands and the cover pattern;
+  - copying from 2025;
+  - directory duplicates (EV-23 to EV-30, EV-40).
+- **Step 5:**
+  - publishing, which uses `showBand` and `showBackup`;
+  - confirmations and change control;
+  - exports, including the band sheet and the cover and duty sheet as PDF and Excel. The tables' Print and CSV work now.
+- **Step 6:** the live view, with the line-up, backup and cover now and next, and Find cover.
+
+
+---
+
+## 23. Imports, the template, copying an edition and directory duplicates (M10 step 4)
+
+Built from **PRD §5.9**: EV-23 to EV-30 and EV-40, with the import rules table for the 168HOP workbook.
+
+**Screens:**
+- `/events/{id}/import`: upload, the template, a sample file and the import history. Reached from the **Import** button on the programme and the event page.
+- `/events/{id}/import/{importId}`: the wizard.
+- Setup step 2: **Copy from an edition**.
+- `/events/people/duplicates`: from **Duplicates** on the People Directory.
+
+**Code:**
+- The mock is `src/mocks/programme-import.ts`.
+- The parser rules are in `src/mocks/hop-parse.ts`, one test each in `src/mocks/hop-parse.test.ts`.
+- The duplicates are in `src/mocks/people-dupes.ts`.
+- The copy is `copyEdition` in `src/mocks/event-api.ts`.
+- The template and the sample workbook are built in `src/features/events/import-samples.ts`, with `src/lib/xlsx-write.ts`.
+- The end-to-end tests are in `src/mocks/programme-import.test.ts`.
+
+### Who
+
+| Can | Who |
+|---|---|
+| Import, fix, commit and undo | `event.schedule.edit`: the Event owner, Programme coordinator, the department's leader, Church Admin, Tech Admin |
+| See imports and their previews | Anyone who sees the programme. Contacts in the preview are masked without `event.contacts.view` |
+| Copy from an edition | Whoever manages the event (owner, the department's leader, Church Admin, Tech Admin) |
+| Review and merge duplicates | Directory editors. Anyone who sees the directory can look (contacts masked) |
+
+### The import (EV-23 to EV-29)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/imports` | → `{ event, items, can: { import } }` | |
+| `POST /events/{id}/imports` | multipart `file`. `.xlsx` or `.csv` only (`422 MACROS` for `.xlsm`, `FILE_TYPE`, `FILE_TOO_LARGE` over 10 MB, `TOO_MANY_ROWS` over 5,000, `UNREADABLE`) → the draft `ProgrammeImport` | `events.import.upload` |
+| `GET /programme-imports/{importId}` | → `ProgrammeImport`: sheets, layout and confidence, columns, settings, rows with outcomes and checks, removed slots, cover shifts, directory rows, notes, counts | |
+| `PATCH /programme-imports/{importId}` | `{ sheets: { name: role }, columns: [{ index, field }], settings, fixes: { rowId: { date, time, minister } \| null } }` | |
+| `DELETE /programme-imports/{importId}` | Discards a draft | `events.import.discard` |
+| `POST /programme-imports/{importId}/commit` | `{ mode: add\|update\|replace, confirmName, idempotencyKey }` | `events.import.commit` |
+| `POST /programme-imports/{importId}/undo` | `{ force }`. `409 CHANGED_SINCE` with `fields.changed` listing what was edited since | `events.import.undo` |
+
+**The wizard:**
+1. **Sheets.** Each sheet's meaning is suggested from its name and header row, with a confidence:
+   - Schedule, Band formation, Cover shifts, Directory, Honorarium, Lookups, Read me, Skip.
+   - A sheet we're unsure of, like **Comprehensive List**, starts as Skip until someone confirms it (PRD 8.4).
+2. **Columns and settings.**
+   - **Columns:** each Schedule column gets a field and a confidence. **Remember these columns** saves the mapping for the event's department, keyed by the header row (EV-29). Unrecognised columns go into the internal note, or are ignored.
+   - **Status for a named slot:** Pencilled by default, or Confirmed.
+   - **What a trailing `*` means:** Highlight by default, Pencilled, or a note. PRD 8.4: the team should confirm this.
+   - **The Open and Not needed words:** `FREE` and `NA, N/A` by default.
+   - **Moving the file's year:** "Move the file's 2025 dates to 2026", which keeps the calendar dates.
+3. **Preview and fix.**
+   - **Outcomes:** each row is **Added**, **Changed** (with what changes), **Unchanged**, **Skipped** (add mode) or **Error**, with its checks.
+   - **Fix in place:** a row's date, time or minister can be fixed. The fix is kept with the import; the file isn't changed.
+   - **Error file:** a CSV of the rows left out.
+   - Cover shifts and Directory rows are shown in their own tables.
+4. **Confirm.**
+   - Choose the mode and see what will happen.
+   - **Replace the whole schedule** needs the event's name typed, lists the slots to be removed and asks again.
+
+**Commit rules (EV-27):**
+- **Matching:** a slot's key is the event plus its start time in UTC. Importing the same file again updates by key; two rows with the same key are an error.
+- **Modes:**
+  - **Add new only** leaves existing slots alone.
+  - **Update matching** changes matching slots and adds new times.
+  - **Replace** removes slots not in the file.
+- **Bad rows:** a new time that overlaps an existing slot is an error. Rows with errors are left out and the rest go in.
+- **People:**
+  - Ministers are matched to the directory by email or phone (never by name); otherwise they're added as new directory entries, once per file.
+  - Musicians and backup singers stay typed names, to link later (§22).
+- **Bands and positions:**
+  - Bands named in the file are matched by name or code, or created.
+  - Positions not in the event are added.
+- **Cover shifts:** a shift from the file replaces any shift it overlaps in the same role (in add mode, the existing one stays).
+- **Never publishes or notifies:** an import never changes the event's visibility and never messages anyone.
+- **Idempotent:** the same `idempotencyKey` returns the same result.
+
+**Undo (EV-28):**
+- Each commit keeps a snapshot of every slot it touched or removed, plus the positions, bands, cover roles and shifts.
+- Undo for 30 days:
+  - added slots are removed;
+  - touched and removed slots are restored;
+  - people the import added are removed unless something else uses them now.
+- If a touched slot or the shifts were edited since, undo answers `409 CHANGED_SINCE` with the list. The screen shows it and asks before forcing.
+
+**File handling (EV-26):**
+- No formula is ever run: cached values only.
+- Hidden rows are read like the rest. Flagging them needs the backend's parser; the browser library doesn't report them.
+- External links and virus scanning belong to the backend. The mock shows "scanned, no threats".
+- The file is kept privately for 30 days (`fileDeleteAt`).
+
+### Workbook rules (EV-25, PRD import table)
+
+All in `hop-parse.ts`, one test each:
+
+| In the file | How it's read |
+|---|---|
+| Title and blank rows | Ignored. A year in a title row (`168 HOURS OF PRAISE 2025 SCHEDULE`) is a hint |
+| Month banner (`DEC`) | Ignored |
+| Day header (`WEDNESDAY 24TH DECEMBER`) | Sets the date for the rows below. A weekday that doesn't match the date is an error showing both. No year: the title's, then the event's. Another year: moved if the setting says so. With no day headers, dates follow row order from the event's first day |
+| Time | `7pm-8pm`, `7pm - 8pm`, `7 PM to 8 PM`, `11pm-12midnight`, `12am-1am`, `12noon - 1pm`, `19:00-20:00`, `7-8pm`. An end not after the start is the next day. `12am` and `12pm` are flagged to check; a length other than the slot length is a warning |
+| Minister | Split on `/`, `&`, "and" and a comma before a name. The original text is the display label. Titles, including misspellings (`Pst`, `Minster`, `Revd`), go to the title. `(text)` is the slot title. `Family hour - …` and `Choir - …` set the type and match the group. A trailing `*` is the marker. `FREE` is Open. `Open prayer` is an Open prayer slot. **TBC/TBA:** Pencilled needs someone named, so the slot stays Open with "TBC in the file." in its note |
+| Email | Lower-cased; several allowed, the first is primary. A bad one is a warning |
+| Phone | Ten digits are US, with a note. A country code (`+234…`, `234…`) is kept. An unreadable number is a warning |
+| BAND / CONTACT | Used only without a band formation sheet: band, then positions in order. Low confidence (a note) |
+| Band formation sheet | The header row gives the positions; repeated headers are numbered (Piano 1, Piano 2). Rows join the schedule by row order when the counts match, otherwise by the minister's name (titles and punctuation removed, a likeness score) in the order names appear. A match under 85% is a warning; under 60% is left out with a note |
+| Position cells | Blank or `FREE` is Open; `NA`/`N/A` is Not needed (the words can be changed). `A OR B` keeps both, with a warning. A single letter is a warning |
+| Backup team | Split on commas, initials kept. A choir's name is the group |
+| Choir director, duty managers | Filled down over blanks and ditto marks (`"`, `do`) until the next value or the day's end. A time beside the name (`(7pm - 12midnight)`, `6am-12noon`) is the shift window. A phone in the cell is split off. Shifts must line up with slots and not overlap |
+| Honorarium | Always skipped, with a note: it needs `event.honorarium.edit`, which no role has by default |
+
+### The template (EV-24)
+
+**Download the template (.xlsx)** builds it for the event in the browser:
+- **Read me:** formats and rules.
+- **Schedule:** Date, Start, End, Title, Type, Status, Minister, Email, Phone, Public, Backup team, Notes.
+- **Band formation:** Date, Start, Band, then this event's positions.
+- **Cover shifts:** Role, Name, Phone, Start date and time, End date and time.
+- **Directory:** Title, Name, Church, Email, Phone, Tags.
+- **Lookups.**
+
+It has drop-downs for Type, Status, Public, Band and Role, a frozen header and made-up example rows. Rows join by Date and Start, so no guessing is needed.
+
+**Download a sample in the workbook layout** gives a made-up file in the shape of the team's 2025 workbook, to try the importer. `fflate`, which builds the file, moved from `devDependencies` to `dependencies`.
+
+### Copy from an edition (EV-30)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/editions` | → `{ items: [{ id, name, startsAt, endsAt, slots, people, bands, shifts }] }`, the same series first | |
+| `POST /events/{id}/copy` | `{ sourceId, firstStart, people, replace, rowVer }` → `EventDetail`. `409 SLOTS_EXIST` until `replace`; `409 PUBLISHED` for a published event | `events.copy` |
+
+- **What's copied:**
+  - the slots (times, types, titles, public), every one moved by the same offset;
+  - the music positions, bands and cover roles.
+- **Where it starts:** the screen offers the same date, the same weekday (e.g. Wed, Dec 23) or any time.
+- **People** (optional) come as **Pencilled**, with line-ups, backup and cover shifts.
+- **Without people:**
+  - every slot is Open;
+  - a seat someone had is Open again (Not needed stays);
+  - no cover shifts are copied.
+- **Never copied:** statuses (confirmations), notes, honorarium and history.
+- **Linked service:** its dates move with the slots.
+
+### Directory duplicates (EV-40)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/people/duplicates` | → `{ groups, merged, dismissed, can: { merge } }` | |
+| `POST /events/people/merge` | `{ keepId, ids, fields: { field: sourceId }, rowVers }` | `events.people.merge` |
+| `POST /events/people/merges/{mergeId}/undo` | `{ force }`. `409 CHANGED_SINCE` if moved slots were edited since | `events.people.unmerge` |
+| `POST /events/people/not-duplicates` · `DELETE …/{key}` | `{ ids: [a, b] }` | `events.people.not_duplicate` |
+
+- **Groups** are entries that share an email or a phone, **never a name alone** (A-1). A group whose names differ is marked "check first".
+- **Merging:**
+  - The kept entry takes the chosen title, name, church, email and phone.
+  - Tags and consent are combined.
+  - Every participant, line-up seat, backup singer and cover shift moves to the kept entry. A person in the same slot twice becomes one.
+  - The others become inactive, with `mergedInto` set.
+- **Undo** restores the entries and every moved use.
+- **Mock data:** two entries from the 2025 workbook duplicate existing people:
+  - Pst Michael Thompson shares a phone, and his 2025 hours use the duplicate;
+  - Sis Bukola Adewumi shares an email.
+- **Directory size:** the directory now has 36 entries.
+
+### Still to come (M10)
+
+- **Step 5 (now built, §24):** publishing, confirmations, change control and exports. The Excel export is in the template's shape, so a file round-trips.
+- **Step 6 (now built, §25):** the live view.
+
+
+---
+
+## 24. Publishing, confirmations, change control and exports (M10 step 5)
+
+Built from **PRD §5.9**: EV-14 (confirmations), EV-15 (publishing), EV-16 (the public programme), EV-19 (calendar files), EV-22 (change control) and EV-31 (exports).
+
+**Screens:**
+- The event page's **Publishing** panel.
+- `/events/{id}/public`: the public preview.
+- `/events/{id}/confirmations`.
+- `/events/{id}/exports`.
+- `/confirm/{token}`: the page behind a confirmation link, **no sign-in**.
+- The change dialog on the programme.
+
+**Code:**
+- `src/mocks/publish-api.ts`: publishing, the public projection, the outbox and change control.
+- `src/mocks/confirm-api.ts`: confirmations.
+- `src/mocks/export-api.ts`: exports, `.ics` files and feeds.
+- `src/mocks/seed/confirmations.ts`: the seeded requests.
+- `src/mocks/publish.test.ts`: the tests.
+
+**New permission keys:** `event.publish` and `event.contacts.export`. Church Admin and Tech Admin have both; no other role does by default.
+
+### Who
+
+| Can | Who |
+|---|---|
+| Publish, schedule, unpublish (`can.publish`, `can.unpublish`) | Church Admin and Tech Admin (`event.publish`) always. The Event owner and the department's leader only when approval isn't needed (internal, or public with approval turned off, which only Church Admin can do) |
+| Ask to publish (`can.requestPublish`) | The Event owner and the department's leader when approval is on |
+| Approve or decline (`can.approve`) | `event.publish` |
+| Ask for confirmations, record replies, send reminders | `event.schedule.edit` (owner, programme coordinator, the department's leader, admins) |
+| Export | Anyone who sees the programme. The Lead Pastor (totals only) can take the public programme and the whole-event calendar file only |
+| Export contacts | `event.contacts.export`, with a confirmation. Logged |
+| A private calendar feed | Anyone on the event team, for themselves |
+
+### Publishing (EV-15)
+
+| Call | Body | Audit |
+|---|---|---|
+| `POST /events/{id}/publish` | `{ publishAt: null \| ISO, rowVer }`. `409 NOT_READY` (with `fields.readiness`) until every readiness item is done. Without direct rights it becomes a request: `approval.state = pending`, and Church Admin gets an in-app message | `events.publish`, `events.publish.schedule`, `events.publish.request` |
+| `POST /events/{id}/approval` | `{ approve, note, rowVer }`. Declining needs a note. Approving publishes now, or at the time the request asked for | `events.publish.approve` / `.decline` |
+| `DELETE /events/{id}/schedule` | `{ rowVer }`. Cancels a scheduled publish, or withdraws a request | `events.publish.cancel` |
+| `POST /events/{id}/unpublish` | `{ reason, rowVer }`. Back to a draft; it stays "ever published" (so it can't be deleted) | `events.unpublish` |
+| `GET /events/{id}/public-preview` | The public programme, for the team, before or after publishing | |
+
+- **Where it publishes:** the target comes from setup step 4 (internal or public).
+- **Scheduling:** a scheduled time is chosen in the church time zone and stored in UTC. The real backend runs a job; the mock publishes on the next read after the time.
+- **`EventDetail` additions:**
+  - `publish: { target, publishAt, publishedAt, publishedBy, approval, slug }`;
+  - `can.publish`, `can.requestPublish`, `can.approve`, `can.unpublish` and `can.programme`.
+
+### The public programme (EV-16) · for the website and the mobile app
+
+| Call | Notes |
+|---|---|
+| `GET /public/events/{slug}/programme?q=&day=` | No sign-in. Only a **Public** event (`404` otherwise). `Cache-Control: max-age` is 30 seconds while live, 300 otherwise. → `{ event: { slug, name, description, place, venue, streamUrl, timeZone, startsAt, endsAt, live }, days: [{ date, slots }], maxAge }` |
+| `GET /public/events/{slug}/calendar.ics?scope=event\|day\|slot&day=&slotId=` | No sign-in |
+
+- **Each slot is an allow-list:** `{ id, startsAt, endsAt, title, type, who, note, band, backup, open }`.
+  - `who` shows only when the slot is public and, with "names after confirmed" on (the default), only once it's Confirmed or Completed. Declined slots show no name.
+  - Youth choirs show the group's name only.
+  - `band` and `backup` are `null` unless the sharing settings turn them on.
+- **Never returned:** contacts, internal notes or honorarium.
+- **Hidden slots:** cancelled slots and slots not marked public are left out.
+- **Times:** in UTC; clients show the event's time zone and may switch to the viewer's own (EV-37).
+- **The slug** is made from the name: `168-hours-of-praise-2026`.
+
+### Confirmations (EV-14)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/confirmations` | → `{ event, rows, counts, outbox, can: { ask, contacts } }`. One row per person per slot, with their consent channels, the latest request and the next reminder | |
+| `POST /events/{id}/confirmations` | `{ keys: ["slotId\|personId"] }` or `{ due: true }`, plus `origin` → `{ asked, prepared, skipped, confirmations }` | `events.confirm.ask` |
+| `POST /events/{id}/confirmations/reminders` | Sends the reminders that are due | `events.confirm.remind` |
+| `POST /events/{id}/confirmations/record` | `{ key, answer: confirm\|decline, via: phone\|whatsapp\|text\|email\|in_person, reason }` | `events.confirm.record` |
+| `GET /public/confirm/{token}` | No sign-in → `{ event, slot, timeZone, startsAt, endsAt, name, role, status, repliedAt, open }` | |
+| `POST /public/confirm/{token}` | No sign-in. `{ answer, reason }`. **Single use:** `409 USED`, `410 EXPIRED` (the slot has started), `410 WITHDRAWN` (no longer in the slot) | `events.confirm.yes` / `.no` |
+
+**Sending:**
+- **Email** goes out with the single-use link `/confirm/{token}`. The token is stored hashed on a real backend.
+- **WhatsApp and text** become **prepared messages**, with a `wa.me` or `sms:` link to open on a phone, or text to copy on a computer. A person sends them. The links and phone numbers show only with contact access.
+- **Consent:** only channels the person agreed to (F-4, C-15) **and** the event uses. Someone with none is skipped, with the reason recorded.
+- **Asking** sets an Open or Pencilled slot to **Invited**.
+- **Timing:** by default, ask 21 days before; remind 7 days, 48 hours and 2 hours before. The real backend sends on a schedule. The screen's "Ask everyone due" and "Send reminders due" send what's due now.
+
+**Replies:**
+- A slot is **Confirmed** when everyone in it has confirmed.
+- One "can't make it" sets it to **Declined** at once and alerts the owner and programme coordinators (in-app), with the reason.
+- Every reply keeps its time and how it came (the link, a call, WhatsApp…).
+
+**The outbox:** `db.eventOutbox` stands in for the notification engine. Every request, reminder, alert, change notice and publish message is listed, with a status:
+- Sent;
+- Ready to send (prepared);
+- Not sent, and why.
+
+**Seed:** 168 Hours of Praise 2026's Invited slots have waiting requests; its Confirmed slots were confirmed by link.
+
+### Change control (EV-22)
+
+On a published event, a change people would notice needs a `change: { reason, notify: ["people" | "team"], quiet }` object:
+- **Which changes:** title, type, status, public, public note, or who's in the slot.
+- **Which calls:** `PATCH …/slots/{slotId}`, `PUT …/slots/{slotId}/people` and `POST …/slots/bulk`.
+
+Rules:
+- **Without it:** `428 CHANGE_CONTROL`. The screen then asks who to tell.
+- **Within 24 hours:** a slot that starts within 24 hours, or has passed, needs a reason (`422 REASON_NEEDED`).
+- **Who's told:**
+  - **"people":** each person in the slot, by the channel they agreed to. Email is sent; WhatsApp and text are prepared.
+  - **"team":** the owner and programme coordinators, in TKP Hub.
+  - **A quiet edit** (a typo) tells nobody.
+- **History:** every change goes in the event's history, with its reason.
+- **Not covered:** internal notes, line-ups and cover shifts. Band and backup names aren't public by default.
+
+### Exports and calendar files (EV-19, EV-31)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/exports` | → `{ event, people, feeds, log, can: { contacts, feeds } }` | |
+| `POST /events/{id}/exports` | `{ kind, contacts, confirmed, personId, day, format }` → `{ fileName, title, subtitle, tables: [{ title, columns, rows }], contacts }`. Contacts need `event.contacts.export` (`403`) and `confirmed: true` (`428 CONFIRM_CONTACTS`) | `events.export` |
+| `GET /events/{id}/calendar?scope=event\|day\|slot\|person&day=&slotId=&personId=` | → `{ fileName, text }` (an `.ics`). Names only, never contacts | `events.export` |
+| `POST /events/{id}/feeds` · `DELETE /events/{id}/feeds/{feedId}` | A private feed for the signed-in team member, and revoking it | `events.feed.create` / `.revoke` |
+| `GET /public/feeds/{token}.ics` | No sign-in; the token is the key. `404` once revoked; `410` once the person's access to the event ends | |
+
+**Kinds:**
+- **`run`:** every slot with its people, status, band, cover and internal note, plus contacts if included.
+- **`public`:** exactly the public programme.
+- **`band`:** band sheet with positions (FREE / NA) and backup.
+- **`cover`:** a table per cover role, with phones if contacts are included.
+- **`person`:** one person's slots, seats and shifts.
+- **`workbook`:** the import template's Schedule, Band formation and Cover shifts sheets.
+
+**Rules:**
+- **The workbook round-trips.** Importing an exported workbook changes nothing (tested).
+- **Files are written in the browser:** PDF with jsPDF (`src/lib/pdf-table.ts`), Excel with `src/lib/xlsx-write.ts` (always text cells), CSV with `toCsv` (cells starting `= + - @` get a leading `'`). So no formula ever runs.
+- **Contacts:** the subtitle of a file with contacts says so.
+- **Honorarium** is never exported.
+- **Logging:** every export and calendar file is in the audit log and on the Exports page.
+
+### Fixed along the way
+
+The seeded events shared one array for their bands, cover shifts, feeds and settings, so adding to one changed them all. Each now gets its own.
+
+### Still to come (M10)
+
+- **Step 6 (now built, §25):** the live view and the leadership summary (EV-17, EV-21), with now and next, statuses, Find cover, and the duty manager's call, text and WhatsApp buttons.
+
+
+---
+
+## 25. The live view, now and next, and the leadership summary (M10 step 6)
+
+Built from **PRD §5.9**:
+- **EV-17:** now and next, and live statuses;
+- **EV-21:** the live view for duty managers;
+- **PRD 7.2:** "Leadership views: totals and trends only; no names or phone numbers".
+- **PRD 8.4 answer 6 (default):** a duty manager sees only the contacts for their shift and the next slot.
+
+**Screens:**
+- `/events/{id}/live`: the live view.
+- `/events/{id}/summary`: the leadership summary.
+- The **Live now** strip on the event page and the events list, shown only while an event is live.
+
+**Code:** the mock is `src/mocks/live-api.ts`; the tests are in `src/mocks/live-api.test.ts`.
+
+### Who
+
+| Can | Who |
+|---|---|
+| The live view, statuses, notes, handover, Find cover (`event.ops`, `can.live`) | Duty managers (the `duty` grant expires after the event plus a buffer, A-3: their access stops by itself), the Programme coordinator, the Event owner, the department's leader, Church Admin, Tech Admin |
+| Call, Text, WhatsApp a person | Anyone with contact access, for anyone. A duty manager without it: only the people on now, the next slot and on cover now (`403` otherwise). Every lookup is logged as `events.contacts.reveal` |
+| The summary | Anyone who sees the event, including the Lead Pastor (totals only) |
+| The staff Live now strip | Anyone who sees the event; totals-only viewers get no names |
+
+### Now and next (EV-17)
+
+| Call | Notes |
+|---|---|
+| `GET /public/events/{slug}/now` | No sign-in; a **Public** event only. → `{ live, phase: before\|live\|after, now: { startsAt, endsAt, title, who, state, lateMinutes }, next: { startsAt, endsAt, title, who }, position: { index, total }, maxAge }`. `Cache-Control: max-age=30` while live. `who` follows the public allow-list (§24). **"Minister absent" is never shown publicly** |
+| `GET /events/{id}/now` | The same for staff (the strip); `who` is null for totals-only viewers |
+
+- "Now" is worked out on the server, in UTC. Clients refresh every 30 to 60 seconds; the live view every 30.
+- **Mock only:** every live, now and summary call takes `at` (ISO), so the team can practise before December. The screen calls it "Practise at another time". The real backend uses its own clock and ignores `at`.
+
+### The live view (EV-21)
+
+| Call | Body | Audit |
+|---|---|---|
+| `GET /events/{id}/live?at=` | → `{ event, serverNow, phase, now, next, later (4), handover, access: { role, until }, can: { ops, contactsAll } }`. Each slot: people (role, has a phone, consent), band and line-up, backup, who's on cover, its live state and notes, `version` | |
+| `POST /events/{id}/live/{slotId}/status` | `{ state: started\|late\|finished\|absent, lateMinutes (late: 1–120), version, at }`. Only for the slot on now or next (`409 NOT_LIVE`); `409 STALE` on an old version | `events.live.status` |
+| `POST /events/{id}/live/{slotId}/notes` | `{ text ≤300 }` | `events.live.note` |
+| `POST /events/{id}/live/handover` | `{ text ≤1000 }`. The event team gets it in TKP Hub | `events.live.handover` |
+| `POST /events/{id}/live/contact` | `{ personId, at }` → `{ name, phone, tel, sms, whatsapp, email, channels }` | `events.contacts.reveal` |
+| `GET /events/{id}/live/cover?slotId=` | Find cover → `{ slot, people, openLater }` | |
+| `POST /events/{id}/live/{slotId}/cover` | `{ personId, version, at }`. Puts them in the slot as Confirmed; clears "absent"; the team is told | `events.live.cover` |
+
+**Statuses:**
+- **Running late** says by how much (5, 10, 15 or 30 minutes on screen).
+- **Finished** makes the slot Completed.
+- **Minister absent** and **Running late** alert the event team in TKP Hub straight away.
+- Every status is in the event's history.
+
+**Find cover:**
+- It lists directory ministers, singers and groups who **aren't on anywhere at that time** (the clash check from §21).
+- People already on the programme that day come first, then those with a phone number.
+- It also shows the slots still open later that day.
+
+**One-tap contacts (C-4):**
+- **On a phone,** Call, Text and WhatsApp open `tel:`, `sms:` and `wa.me` links.
+- **On a computer,** the number shows with Copy, plus the links.
+
+**On the screen:**
+- Large type: "On now" with time left counting down, and "Up next" with time to start.
+- Time left is counted against the server's clock, not the device's.
+
+**Offline:**
+- The last live view is kept on the device (`localStorage`) and shown with an "Offline" banner when the connection drops.
+- Statuses and notes made offline wait on the device ("Waiting to send"). They are sent in order when the device is back online, with the version check.
+- A change someone else overtook is dropped and named in a message.
+
+### The leadership summary
+
+`GET /events/{id}/summary?at=` returns **totals only, never names or phone numbers**:
+
+| Field | What it holds |
+|---|---|
+| `totals` | Confirmed or done, waiting (pencilled or invited), open, can't make it, and slots with someone (counting open prayer) |
+| `byDay` | The same four counts per day |
+| `confirmations` | Asked, replied, confirmed, declined, waiting, and the median hours to reply |
+| `cover` | Hours covered and gaps, per role |
+| `music` | Slots with a band, and open band positions |
+| `live` | Hour N of 168, and started, late, finished and absent counts |
+| `readiness` | Items done of the total |
+| `previous` | The last edition in the series: slots, with someone, confirmed |
+
+**The chart:**
+- A stacked column of the four groups by day.
+- The colours were checked with the dataviz palette validator (all checks pass): green, gold, blue, red.
+- The chart always has a legend.
+- **Show as a table** gives the same numbers as a table (sortable, printable, CSV).
+
+### Done for M10
+
+Steps 1 to 6 of 168 Hours of Praise are built (§20 to §25).
+
+**From the PRD, not built in this admin app:**
+- **The member-facing parts:** viewer reminders and follows (EV-18) and the serving schedule in Serve (EV-20). They belong to the mobile app and the member portal.
+- **Not built:** honorarium (EV-32, "could", granted by name only), self-service claims and swaps (EV-41, "could"), and the event bus (EV-39), which belongs to the backend.

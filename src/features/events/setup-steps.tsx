@@ -9,6 +9,7 @@ import { Field, IconAction, inputClass, selectClass } from "@/features/admin/par
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { serviceDateShort } from "@/lib/time";
+import { CopyEditionPanel } from "./CopyEdition";
 import { TemplateDialog } from "./EventPage";
 import { CheckRow, ChoiceCards, DayTable, errText, Panel, useAutosave, WhenRange } from "./event-parts";
 import {
@@ -112,7 +113,7 @@ export function SlotsStep({ e, prev, next }: StepProps) {
     if (e.slots) {
       const ok = await confirm({
         title: `Replace the ${e.slots} slots?`,
-        body: `The programme is rebuilt as ${n} new ${n === 1 ? "slot" : "slots"}. Titles, types, statuses and notes on the current slots are lost.`,
+        body: `The programme is rebuilt as ${n} new ${n === 1 ? "slot" : "slots"}. Titles, types, statuses, notes, people, line-ups and cover shifts on the current slots are lost.`,
         confirmLabel: "Replace slots",
       });
       if (!ok) return;
@@ -176,6 +177,7 @@ export function SlotsStep({ e, prev, next }: StepProps) {
           </Button>
         </div>
       </Panel>
+      {!e.everPublished ? <CopyEditionPanel e={e} /> : null}
       <Panel title="The programme" hint={e.slots ? <WhenRange from={e.startsAt} to={e.endsAt} tz={e.timeZone} /> : "Generate the slots to see the days."}>
         <DayTable days={e.days} tz={e.timeZone} compact />
         <div className="mt-6">

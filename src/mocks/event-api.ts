@@ -46,7 +46,9 @@ import {
   type TemplateRecord,
 } from "./seed/events";
 import type { StaffRecord } from "./seed/staff";
+import type { CopyEditionInput, EditionsResponse } from "@/features/events/import-types";
 import { checksFor } from "./programme-checks";
+import { publishStateOf, tickPublishing } from "./publish-api";
 
 /**
  * The mock Events server (M10 step 1, PRD 5.9 EV-1 to EV-4, EV-33, EV-36,
@@ -89,6 +91,11 @@ export function accessTo(u: StaffRecord, e: EventRecord, now: number) {
     schedule: m || g.some((x) => x.role === "programme"),
     /** event.contacts.view: reveal phone numbers and emails (logged). */
     contacts: allowed(u, "event.manage") || g.some((x) => x.contacts),
+    /** event.music.edit: bands, positions, line-ups and backup singers (M10 step 3). */
+    music: m || g.some((x) => x.role === "music"),
+    /** event.ops: the live view and status changes (duty managers, with an expiring grant; A-3). */
+    ops: m || g.some((x) => x.role === "duty" || x.role === "programme"),
+    duty: g.some((x) => x.role === "duty"),
   };
 }
 
@@ -238,8 +245,12 @@ function detail(u: StaffRecord, e: EventRecord, now: number): EventDetail {
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
     everPublished: e.everPublished,
+    publish: publishStateOf(u, e, now).state,
     summaryOnly: brief,
     can: {
+      ...publishStateOf(u, e, now).can,
+      programme: !brief && e.type === "programmed",
+      live: accessTo(u, e, now).ops && !brief && e.type === "programmed",
       edit: mine,
       grants: mine,
       grantOwner: grantsOwner(u, e),
@@ -265,6 +276,7 @@ function detail(u: StaffRecord, e: EventRecord, now: number): EventDetail {
 
 export function listEvents(u: StaffRecord, q: Partial<EventsQuery> = {}, now = Date.now()): Result<EventsResponse> {
   if (!allowed(u, "events.view")) return no(403, "FORBIDDEN", FORBIDDEN);
+  tickPublishing(now);
   const visible = db.events.filter((e) => sees(u, e, now));
   const isPast = (e: EventRecord) => whenOf(e, now) === "past";
   const isDraft = (e: EventRecord) => e.visibility === "draft" && !isPast(e);
@@ -293,6 +305,7 @@ export function listEvents(u: StaffRecord, q: Partial<EventsQuery> = {}, now = D
 }
 
 export function getEvent(u: StaffRecord, id: string, now = Date.now()): Result<EventDetail> {
+  tickPublishing(now);
   const e = find(id);
   if (!e) return no(404, "NOT_FOUND", GONE);
   if (!sees(u, e, now)) return no(403, "FORBIDDEN", FORBIDDEN);
@@ -438,6 +451,15 @@ export function createEvent(u: StaffRecord, b: Partial<CreateEventInput>, now = 
     slots: [],
     positions: tpl ? positionsFrom(tpl.positions, id) : type === "programmed" ? [] : [],
     coverRoles: tpl ? coverFrom(tpl.coverRoles, id) : [],
+    bands: [],
+    coverShifts: [],
+    publishAt: null,
+    publishTarget: null,
+    publishedAt: null,
+    publishedById: null,
+    approval: null,
+    feeds: [],
+    handover: [],
     confirmations: structuredClone(tpl?.confirmations ?? DEFAULT_CONFIRMATIONS),
     rules: { ...(tpl?.rules ?? DEFAULT_RULES) },
     sharing: { ...(tpl?.sharing ?? DEFAULT_SHARING) },
@@ -551,6 +573,8 @@ export function generateSlots(u: StaffRecord, id: string, b: Partial<SlotPlan> &
   const prefix = `${e.id}-${e.rowVer + 1}`;
   const replaced = e.slots.length;
   e.slots = buildSlots(prefix, start!, mins, n, pick);
+  // Cover shifts are tied to slot times, so new slots start without them (EV-10).
+  e.coverShifts = [];
   e.slotMinutes = mins;
   e.startsAt = e.slots[0]!.startsAt;
   e.endsAt = e.slots.at(-1)!.endsAt;
@@ -780,4 +804,90 @@ export function deleteEvent(u: StaffRecord, id: string, b: { rowVer?: number }, 
   db.events = db.events.filter((x) => x.id !== id);
   audit(u.id, "events.delete", id, { before: { name: e.name, slots: e.slots.length } });
   return ok({ deleted: e.name });
+}
+
+/* ======================================================= copy from a previous edition (M10 step 4, EV-30) */
+
+/** Earlier programmed events to copy from: the same series first, then any other the user can see. */
+export function listEditions(u: StaffRecord, id: string, now = Date.now()): Result<EditionsResponse> {
+  const e = find(id);
+  if (!e) return no(404, "NOT_FOUND", GONE);
+  if (!sees(u, e, now) || !manages(u, e, now)) return no(403, "FORBIDDEN", FORBIDDEN);
+  const items = db.events
+    .filter((x) => x.id !== e.id && x.type === "programmed" && x.slots.length && sees(u, x, now) && !summaryOnly(u, x, now))
+    .sort((a, b) => Number(b.seriesId === e.seriesId && !!e.seriesId) - Number(a.seriesId === e.seriesId && !!e.seriesId) || (b.startsAt ?? "").localeCompare(a.startsAt ?? ""))
+    .map((x) => ({
+      id: x.id,
+      name: x.name,
+      startsAt: x.slots[0]!.startsAt,
+      endsAt: x.slots.at(-1)!.endsAt,
+      slots: x.slots.length,
+      people: x.slots.filter((s) => s.participants.length).length,
+      bands: x.bands.length,
+      shifts: x.coverShifts.length,
+    }));
+  return ok({ items });
+}
+
+/**
+ * EV-30: copy the slot structure, music positions, bands and cover roles
+ * from an earlier edition, every time moved by one offset so the order of
+ * days is kept. With `people`, ministers come over as Pencilled and the
+ * line-ups, backup and cover shifts come too. Statuses (confirmations),
+ * notes, honorarium and history are never copied.
+ */
+export function copyEdition(u: StaffRecord, id: string, b: Partial<CopyEditionInput> & { replace?: boolean }, now = Date.now()): Result<EventDetail> {
+  const g = guard(u, id, b.rowVer, now);
+  if ("error" in g) return g.error;
+  const e = g.e;
+  if (e.type !== "programmed") return no(409, "STANDARD", "Only a programmed event can copy a programme.");
+  if (e.everPublished) return no(409, "PUBLISHED", "This event has been published. Copy into a new draft instead.");
+  const src = db.events.find((x) => x.id === b.sourceId && x.id !== e.id && x.type === "programmed");
+  if (!src || !src.slots.length || !sees(u, src, now) || summaryOnly(u, src, now)) return no(422, "VALIDATION_FAILED", "Choose the edition to copy.", { sourceId: ["Choose the edition to copy."] });
+  const start = b.firstStart && !Number.isNaN(Date.parse(b.firstStart)) ? new Date(b.firstStart).toISOString() : null;
+  if (!start) return no(422, "VALIDATION_FAILED", "Choose when the first slot starts.", { firstStart: ["Choose when the first slot starts."] });
+  const sorted = [...src.slots].sort((x, y) => x.startsAt.localeCompare(y.startsAt));
+  const offset = Date.parse(start) - Date.parse(sorted[0]!.startsAt);
+  const move = (iso: string) => new Date(Date.parse(iso) + offset).toISOString();
+  const clash = editionClash(e, start);
+  if (clash) return no(422, "VALIDATION_FAILED", clash, { firstStart: [clash] });
+  if (e.slots.length && !b.replace) return no(409, "SLOTS_EXIST", `This programme already has ${e.slots.length} slots. Confirm to replace them.`);
+  const people = !!b.people;
+  const tag = `${e.id}-c${e.rowVer + 1}`;
+  const pos = new Map(src.positions.map((p, i) => [p.id, `${tag}-pos-${i + 1}`]));
+  const band = new Map(src.bands.map((x, i) => [x.id, `${tag}-band-${i + 1}`]));
+  const role = new Map(src.coverRoles.map((r, i) => [r.id, `${tag}-cov-${i + 1}`]));
+  const replaced = e.slots.length;
+  e.positions = src.positions.map((p) => ({ ...p, id: pos.get(p.id)! }));
+  e.bands = src.bands.map((x) => ({ ...x, id: band.get(x.id)!, version: 1 }));
+  e.coverRoles = src.coverRoles.map((r) => ({ ...r, id: role.get(r.id)! }));
+  let k = 0;
+  e.slots = sorted.map((s) => ({
+    id: `${tag}-s${String(++k).padStart(3, "0")}`,
+    startsAt: move(s.startsAt),
+    endsAt: move(s.endsAt),
+    title: s.title,
+    type: s.type,
+    status: people && s.participants.length ? "pencilled" : "open",
+    isPublic: s.isPublic,
+    version: 1,
+    internalNote: "",
+    publicNote: "",
+    participants: people ? s.participants.map((x) => ({ ...x, id: `pa-${crypto.randomUUID().slice(0, 8)}` })) : [],
+    invitedAt: null,
+    bandId: s.bandId ? (band.get(s.bandId) ?? null) : null,
+    // Without people, a seat someone had is Open again; Not needed stays.
+    lineup: s.lineup.map((c) => (people || c.state !== "assigned" ? { ...c, positionId: pos.get(c.positionId) ?? c.positionId } : { positionId: pos.get(c.positionId) ?? c.positionId, state: "open" as const, personId: null, freeText: null })),
+    backup: people ? s.backup.map((x) => ({ ...x, id: `bk-${crypto.randomUUID().slice(0, 8)}` })) : [],
+    live: null,
+    opsNotes: [],
+  }));
+  e.coverShifts = people ? src.coverShifts.map((sh) => ({ ...sh, id: `sh-${crypto.randomUUID().slice(0, 8)}`, roleId: role.get(sh.roleId) ?? sh.roleId, startsAt: move(sh.startsAt), endsAt: move(sh.endsAt), version: 1 })) : [];
+  e.slotMinutes = src.slotMinutes;
+  e.startsAt = e.slots[0]!.startsAt;
+  e.endsAt = e.slots.at(-1)!.endsAt;
+  syncService(e);
+  touch(u, e, 2, now, `Copied ${e.slots.length} slots from ${src.name}${people ? ", with people as Pencilled" : ""}`, replaced ? `Replaced ${replaced} slots` : null);
+  audit(u.id, "events.copy", id, { before: { slots: replaced }, after: { from: src.name, slots: e.slots.length, people: people ? "Copied as Pencilled" : "Not copied", startsAt: e.startsAt } });
+  return ok(detail(u, e, now));
 }

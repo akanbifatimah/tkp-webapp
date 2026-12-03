@@ -1,4 +1,7 @@
 import { env } from "./env";
+import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, SummaryResponse } from "@/features/events/live-types";
+import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
+import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
 import { session } from "./session";
 import type {
   AssignResponse,
@@ -55,8 +58,17 @@ import type {
   BasicsInput,
   CreateEventInput,
   DatesInput,
+  Band,
+  BandInput,
+  CoverResponse,
   EventDetail,
   EventsQuery,
+  LineupInput,
+  MusicResponse,
+  MusicSaved,
+  NameRef,
+  ShiftInput,
+  UnlinkedName,
   EventsResponse,
   GrantInput,
   ProgrammeInput,
@@ -329,16 +341,81 @@ export const api = {
     finish: (id: string, rowVer: number) => request<EventDetail>(`/events/${id}/finish`, { body: { rowVer } }),
     saveTemplate: (id: string, name: string) => request<{ template: Template }>(`/events/${id}/template`, { body: { name } }),
     getProgramme: (id: string, signal?: AbortSignal) => request<ProgrammeResponse>(`/events/${id}/programme`, { signal }),
-    patchSlot: (id: string, slotId: string, body: SlotPatch & { version: number }) => request<SlotSaved>(`/events/${id}/slots/${slotId}`, { method: "PATCH", body }),
-    setPeople: (id: string, slotId: string, participants: ParticipantInput[], version: number) =>
-      request<SlotSaved>(`/events/${id}/slots/${slotId}/people`, { method: "PUT", body: { participants, version } }),
-    bulk: (id: string, items: { id: string; version: number }[], patch: Pick<SlotPatch, "status" | "type" | "isPublic">) => request<BulkResult>(`/events/${id}/slots/bulk`, { body: { items, patch } }),
+    patchSlot: (id: string, slotId: string, body: SlotPatch & { version: number; change?: ChangeInput }) => request<SlotSaved>(`/events/${id}/slots/${slotId}`, { method: "PATCH", body }),
+    setPeople: (id: string, slotId: string, participants: ParticipantInput[], version: number, change?: ChangeInput) =>
+      request<SlotSaved>(`/events/${id}/slots/${slotId}/people`, { method: "PUT", body: { participants, version, change } }),
+    bulk: (id: string, items: { id: string; version: number }[], patch: Pick<SlotPatch, "status" | "type" | "isPublic">, change?: ChangeInput) =>
+      request<BulkResult>(`/events/${id}/slots/bulk`, { body: { items, patch, change } }),
     split: (id: string, slotId: string, version: number) => request<ProgrammeResponse>(`/events/${id}/slots/${slotId}/split`, { body: { version } }),
     merge: (id: string, slotId: string, version: number, nextVersion: number) => request<ProgrammeResponse>(`/events/${id}/slots/${slotId}/merge`, { body: { version, nextVersion } }),
     people: (q: { q: string; tag: string; inactive: boolean }, signal?: AbortSignal) => request<DirectoryResponse>("/events/people", { query: { ...q, inactive: String(q.inactive) }, signal }),
     addPerson: (body: PersonInput) => request<{ person: DirectoryPerson; assumedUs: boolean }>("/events/people", { body }),
     editPerson: (pid: string, body: PersonInput & { rowVer: number }) => request<{ person: DirectoryPerson; assumedUs: boolean }>(`/events/people/${pid}`, { method: "PUT", body }),
     reveal: (pid: string) => request<Revealed>(`/events/people/${pid}/reveal`, { body: {} }),
+    /* Bands, line-ups, backup singers and cover shifts (M10 step 3, docs/API.md §22). */
+    music: (id: string, signal?: AbortSignal) => request<MusicResponse>(`/events/${id}/music`, { signal }),
+    addBand: (id: string, body: BandInput) => request<{ bands: Band[] }>(`/events/${id}/bands`, { body }),
+    editBand: (id: string, bandId: string, body: BandInput & { version: number }) => request<{ bands: Band[] }>(`/events/${id}/bands/${bandId}`, { method: "PUT", body }),
+    removeBand: (id: string, bandId: string, version: number) => request<{ bands: Band[] }>(`/events/${id}/bands/${bandId}`, { method: "DELETE", body: { version } }),
+    setLineup: (id: string, slotId: string, body: { bandId: string | null; lineup: LineupInput[]; backup: NameRef[]; version: number }) =>
+      request<MusicSaved>(`/events/${id}/slots/${slotId}/music`, { method: "PUT", body }),
+    copyLineup: (id: string, body: { fromSlotId: string; items: { id: string; version: number }[]; backup: boolean }) =>
+      request<{ music: MusicResponse; changed: number; skipped: { id: string; reason: string }[] }>(`/events/${id}/music/copy`, { body }),
+    bandBulk: (id: string, body: { items: { id: string; version: number }[]; bandId: string | null }) =>
+      request<{ music: MusicResponse; changed: number; skipped: { id: string; reason: string }[] }>(`/events/${id}/music/band`, { body }),
+    linkName: (id: string, freeText: string, personId: string) => request<{ linked: number; unlinked: UnlinkedName[] }>(`/events/${id}/music/link`, { body: { freeText, personId } }),
+    cover: (id: string, signal?: AbortSignal) => request<CoverResponse>(`/events/${id}/cover`, { signal }),
+    addShift: (id: string, body: ShiftInput) => request<{ cover: CoverResponse; assumedUs: boolean }>(`/events/${id}/cover-shifts`, { body }),
+    editShift: (id: string, shiftId: string, body: ShiftInput & { version: number; keepPhone: boolean }) =>
+      request<{ cover: CoverResponse; assumedUs: boolean }>(`/events/${id}/cover-shifts/${shiftId}`, { method: "PATCH", body }),
+    removeShift: (id: string, shiftId: string, version: number) => request<{ cover: CoverResponse }>(`/events/${id}/cover-shifts/${shiftId}`, { method: "DELETE", body: { version } }),
+    revealShift: (id: string, shiftId: string) => request<Revealed>(`/events/${id}/cover-shifts/${shiftId}/reveal`, { body: {} }),
+    /* Imports, copying an edition and directory duplicates (M10 step 4, docs/API.md §23). */
+    imports: (id: string, signal?: AbortSignal) => request<ProgImportList>(`/events/${id}/imports`, { signal }),
+    uploadImport: (id: string, file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return request<ProgrammeImport>(`/events/${id}/imports`, { body });
+    },
+    getImport: (jid: string, signal?: AbortSignal) => request<ProgrammeImport>(`/programme-imports/${jid}`, { signal }),
+    patchImport: (jid: string, body: ProgImportPatch) => request<ProgrammeImport>(`/programme-imports/${jid}`, { method: "PATCH", body }),
+    discardImport: (jid: string) => request<{ discarded: true }>(`/programme-imports/${jid}`, { method: "DELETE" }),
+    commitImport: (jid: string, body: { mode: ImportMode; confirmName?: string; idempotencyKey: string }) => request<ProgrammeImport>(`/programme-imports/${jid}/commit`, { body }),
+    undoImport: (jid: string, force: boolean) => request<ProgrammeImport>(`/programme-imports/${jid}/undo`, { body: { force } }),
+    editions: (id: string, signal?: AbortSignal) => request<EditionsResponse>(`/events/${id}/editions`, { signal }),
+    copyEdition: (id: string, body: CopyEditionInput & { replace: boolean }) => request<EventDetail>(`/events/${id}/copy`, { body }),
+    duplicates: (signal?: AbortSignal) => request<DupResponse>("/events/people/duplicates", { signal }),
+    mergePeople: (body: { keepId: string; ids: string[]; fields: Partial<Record<PersonMergeField, string>>; rowVers: Record<string, number> }) => request<DupResponse>("/events/people/merge", { body }),
+    unmergePeople: (mid: string, force: boolean) => request<DupResponse>(`/events/people/merges/${mid}/undo`, { body: { force } }),
+    notDuplicates: (ids: string[]) => request<DupResponse>("/events/people/not-duplicates", { body: { ids } }),
+    /* Publishing, confirmations, change control and exports (M10 step 5, docs/API.md §24). */
+    publish: (id: string, body: PublishInput) => request<EventDetail>(`/events/${id}/publish`, { body }),
+    decide: (id: string, body: { approve: boolean; note: string; rowVer: number }) => request<EventDetail>(`/events/${id}/approval`, { body }),
+    unpublish: (id: string, body: { reason: string; rowVer: number }) => request<EventDetail>(`/events/${id}/unpublish`, { body }),
+    cancelSchedule: (id: string, rowVer: number) => request<EventDetail>(`/events/${id}/schedule`, { method: "DELETE", body: { rowVer } }),
+    publicPreview: (id: string, signal?: AbortSignal) => request<PublicProgramme>(`/events/${id}/public-preview`, { signal }),
+    confirmations: (id: string, signal?: AbortSignal) => request<ConfirmationsResponse>(`/events/${id}/confirmations`, { signal }),
+    ask: (id: string, body: { keys?: string[]; due?: boolean; origin: string }) => request<AskResult>(`/events/${id}/confirmations`, { body }),
+    remind: (id: string, origin: string) => request<ConfirmationsResponse>(`/events/${id}/confirmations/reminders`, { body: { origin } }),
+    recordReply: (id: string, body: { key: string; answer: "confirm" | "decline"; via: ReplyVia; reason: string }) => request<ConfirmationsResponse>(`/events/${id}/confirmations/record`, { body }),
+    exports: (id: string, signal?: AbortSignal) => request<ExportsResponse>(`/events/${id}/exports`, { signal }),
+    runExport: (id: string, body: ExportInput & { format: string; confirmed?: boolean }) => request<ExportResult>(`/events/${id}/exports`, { body }),
+    calendar: (id: string, q: { scope: IcsScope; day?: string; slotId?: string; personId?: string }) => request<{ fileName: string; text: string }>(`/events/${id}/calendar`, { query: q }),
+    createFeed: (id: string) => request<ExportsResponse>(`/events/${id}/feeds`, { body: {} }),
+    revokeFeed: (id: string, fid: string) => request<ExportsResponse>(`/events/${id}/feeds/${fid}`, { method: "DELETE" }),
+    readConfirmLink: (token: string, signal?: AbortSignal) => request<ConfirmLink>(`/public/confirm/${token}`, { signal }),
+    answerConfirmLink: (token: string, body: { answer: "confirm" | "decline"; reason: string }) => request<ConfirmLink>(`/public/confirm/${token}`, { body }),
+    /* The live view, now and next, and the leadership summary (M10 step 6, docs/API.md §25). */
+    live: (id: string, at?: string, signal?: AbortSignal) => request<LiveResponse>(`/events/${id}/live`, { query: at ? { at } : {}, signal }),
+    liveStatus: (id: string, slotId: string, body: { state: LiveState; lateMinutes?: number; version: number; at?: string }) => request<LiveResponse>(`/events/${id}/live/${slotId}/status`, { body }),
+    liveNote: (id: string, slotId: string, body: { text: string; at?: string }) => request<LiveResponse>(`/events/${id}/live/${slotId}/notes`, { body }),
+    handover: (id: string, body: { text: string; at?: string }) => request<LiveResponse>(`/events/${id}/live/handover`, { body }),
+    liveContact: (id: string, body: { personId: string; at?: string }) => request<LiveContact>(`/events/${id}/live/contact`, { body }),
+    coverOptions: (id: string, slotId: string) => request<CoverOptions>(`/events/${id}/live/cover`, { query: { slotId } }),
+    coverSlot: (id: string, slotId: string, body: { personId: string; version: number; at?: string }) => request<LiveResponse>(`/events/${id}/live/${slotId}/cover`, { body }),
+    now: (id: string, at?: string, signal?: AbortSignal) => request<NowNext>(`/events/${id}/now`, { query: at ? { at } : {}, signal }),
+    summary: (id: string, at?: string, signal?: AbortSignal) => request<SummaryResponse>(`/events/${id}/summary`, { query: at ? { at } : {}, signal }),
+    restorePair: (key: string) => request<DupResponse>(`/events/people/not-duplicates/${encodeURIComponent(key)}`, { method: "DELETE" }),
   },
   projects: {
     list: (q: { status: string; q: string; ministry: string }, signal?: AbortSignal) => request<ProjectsResponse>("/serve/projects", { query: q, signal }),

@@ -1,6 +1,7 @@
 import { zoneDay, zoneSlot } from "@/features/events/event-time";
 import type { Check, CheckLevel } from "@/features/events/event-types";
 import { db } from "./db";
+import { coverChecks } from "./music-core";
 import type { PersonRecord } from "./seed/event-people";
 import type { EventRecord, SlotRecord } from "./seed/events";
 
@@ -11,7 +12,8 @@ import type { EventRecord, SlotRecord } from "./seed/events";
  * - a participant with no phone number or email: a flag;
  * - invited and not confirmed after N days: a flag;
  * - a slot with nobody in it: a flag, or a note for Open prayer;
- * - a gap between slots: a note.
+ * - a gap between slots: a note;
+ * - a cover role with nobody on shift (EV-10): a flag.
  */
 
 const CLOSED = new Set(["cancelled", "declined"]);
@@ -92,6 +94,7 @@ export function checksFor(e: EventRecord, now = Date.now()): Check[] {
     if (prev && prev.endsAt < s.startsAt)
       out.push({ id: `gap-${s.id}`, level: "info", kind: "gap", slotIds: [prev.id, s.id], personId: null, text: `A gap from ${zoneSlot(prev.endsAt, s.startsAt, tz)} on ${zoneDay(prev.endsAt, tz)}.` });
   });
+  out.push(...coverChecks(e));
   return out;
 }
 

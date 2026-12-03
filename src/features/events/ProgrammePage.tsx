@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, Check, ChevronDown, CircleAlert, LayoutGrid, Loader2, PanelRightOpen, Rows3, Search, Undo2, Users, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, CircleAlert, LayoutGrid, Loader2, Music, PanelRightOpen, Rows3, Search, ShieldCheck, Undo2, Upload, Users, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -27,6 +27,7 @@ import {
   type SlotType,
 } from "./event-types";
 import { useSlotSaver } from "./programme-hooks";
+import { useChangeAsker } from "./ChangeDialog";
 import { SlotDrawer } from "./SlotDrawer";
 
 /**
@@ -48,7 +49,8 @@ type Filters = { day: string; q: string; status: "" | SlotStatus; type: "" | Slo
 function View({ p }: { p: ProgrammeResponse }) {
   const navigate = useNavigate();
   const tz = p.event.timeZone;
-  const saver = useSlotSaver(p.event.id);
+  const changer = useChangeAsker();
+  const saver = useSlotSaver(p.event.id, changer.ask);
   const [view, setView] = useState<"grid" | "timeline">("grid");
   const [f, setF] = useState<Filters>({ day: p.days[0]?.date ?? "", q: "", status: "", type: "", attention: false });
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -112,6 +114,17 @@ function View({ p }: { p: ProgrammeResponse }) {
                 </button>
               ))}
             </div>
+            {p.can.edit ? (
+              <Button variant="ghost" icon={<Upload className="size-4" />} onClick={() => void navigate(`/events/${p.event.id}/import`)}>
+                Import
+              </Button>
+            ) : null}
+            <Button variant="ghost" icon={<Music className="size-4" />} onClick={() => void navigate(`/events/${p.event.id}/music`)}>
+              Band Formation
+            </Button>
+            <Button variant="ghost" icon={<ShieldCheck className="size-4" />} onClick={() => void navigate(`/events/${p.event.id}/cover`)}>
+              Cover Shifts
+            </Button>
             {p.can.directory ? (
               <Button variant="ghost" icon={<Users className="size-4" />} onClick={() => void navigate("/events/people")}>
                 People Directory
@@ -145,13 +158,14 @@ function View({ p }: { p: ProgrammeResponse }) {
         </motion.div>
       )}
       <SlotDrawer p={p} slot={openSlot} onClose={() => setOpen(null)} saver={saver} />
+      {changer.dialog}
     </motion.div>
   );
 }
 
 /* ============================================================ checks (EV-13) */
 
-const KIND_ORDER: CheckKind[] = ["clash", "consecutive", "no_contact", "unconfirmed", "empty", "open_prayer", "gap"];
+const KIND_ORDER: CheckKind[] = ["clash", "consecutive", "no_contact", "unconfirmed", "empty", "cover_gap", "open_prayer", "gap"];
 
 function ChecksPanel({ checks, counts, onOpen }: { checks: ProgrammeCheck[]; counts: Record<CheckLevel, number>; onOpen: (id: string) => void }) {
   const [show, setShow] = useState(false);
@@ -272,8 +286,14 @@ function BulkBar({ p, selected, clear, saver }: { p: ProgrammeResponse; selected
   const run = async (patch: { status?: SlotStatus; type?: SlotType; isPublic?: boolean }) => {
     setBusy(true);
     try {
-      const items = p.slots.filter((s) => selected.has(s.id)).map((s) => ({ id: s.id, version: s.version }));
-      const r = await api.events.bulk(p.event.id, items, patch);
+      const chosen = p.slots.filter((s) => selected.has(s.id));
+      const items = chosen.map((s) => ({ id: s.id, version: s.version }));
+      const change = await saver.askFor(chosen, Object.keys(patch), `${chosen.length} ${chosen.length === 1 ? "slot" : "slots"} changed`);
+      if (change === null) {
+        setBusy(false);
+        return;
+      }
+      const r = await api.events.bulk(p.event.id, items, patch, change);
       saver.replace(r.programme);
       setSkipped(r.skipped.map((x) => x.reason));
       toast.show(`${r.changed} ${r.changed === 1 ? "slot" : "slots"} changed${r.skipped.length ? `, ${r.skipped.length} skipped` : ""}`);

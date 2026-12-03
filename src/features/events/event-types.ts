@@ -1,3 +1,4 @@
+import type { PublishState } from "./publish-types";
 /**
  * Events and the programme builder (M10, PRD 5.9, docs/API.md §20).
  * 168 Hours of Praise is the first template: 168 one-hour slots, eight music
@@ -225,8 +226,10 @@ export type EventDetail = EventSummary & {
   createdAt: string;
   updatedAt: string;
   everPublished: boolean;
+  /** M10 step 5 (EV-15). */
+  publish: PublishState;
   summaryOnly: boolean;
-  can: EventCan;
+  can: EventCan & { publish: boolean; requestPublish: boolean; approve: boolean; unpublish: boolean; programme: boolean; live: boolean };
   options: {
     staff: { id: string; name: string; roles: string }[];
     services: { id: string; name: string; startsOn: string | null; endsOn: string | null; linkedTo: string | null }[];
@@ -270,7 +273,7 @@ export type ParticipantInput = { personId: string; role: ParticipantRole; label:
 
 /** EV-13 checks: errors block publishing; flags and notes are shown on the programme. */
 export type CheckLevel = "error" | "flag" | "info";
-export type CheckKind = "clash" | "consecutive" | "no_contact" | "unconfirmed" | "empty" | "open_prayer" | "gap";
+export type CheckKind = "clash" | "consecutive" | "no_contact" | "unconfirmed" | "empty" | "open_prayer" | "gap" | "cover_gap";
 export const CHECK_LABEL: Record<CheckKind, string> = {
   clash: "Same person in overlapping slots",
   consecutive: "Too many slots in a row",
@@ -279,6 +282,7 @@ export const CHECK_LABEL: Record<CheckKind, string> = {
   empty: "Nobody in the slot",
   open_prayer: "Open prayer with nobody named",
   gap: "Gap between slots",
+  cover_gap: "Nobody on a cover shift",
 };
 export type Check = { id: string; level: CheckLevel; kind: CheckKind; slotIds: string[]; personId: string | null; text: string };
 
@@ -292,14 +296,17 @@ export type ProgrammeSlot = SlotRow & {
   /** The worst check on this slot. */
   level: CheckLevel | null;
   minutes: number;
+  /** M10 step 3: the band, line-up and backup, and who's on cover. */
+  music: SlotMusic;
+  cover: SlotCover[];
 };
 
 export type ProgrammeResponse = {
-  event: { id: string; name: string; timeZone: string; slotMinutes: number; visibility: Visibility; consecutiveLimit: number; unconfirmedDays: number };
+  event: { id: string; name: string; timeZone: string; slotMinutes: number; visibility: Visibility; consecutiveLimit: number; unconfirmedDays: number; teamCount: number };
   slots: ProgrammeSlot[];
   days: DaySummary[];
   checks: Check[];
-  can: { edit: boolean; contacts: boolean; directory: boolean; editDirectory: boolean };
+  can: { edit: boolean; contacts: boolean; directory: boolean; editDirectory: boolean; music: boolean };
 };
 
 export type SlotPatch = Partial<Pick<ProgrammeSlot, "title" | "type" | "status" | "isPublic" | "internalNote" | "publicNote">>;
@@ -382,3 +389,89 @@ export type RolesInput = { positions: MusicPosition[]; coverRoles: CoverRole[] }
 export type GrantInput = { staffId: string; role: GrantRole; contacts: boolean; expiresAt: string | null };
 export type AudienceInput = { sharing: SharingSettings; serviceId: string | null };
 export type ProgrammeInput = { rules: ProgrammeRules; confirmations: ConfirmationSettings };
+
+/* ------------------------------------------------------------ music and cover (M10 step 3) */
+
+/** EV-8: a band's colour always comes with its name and code, never alone (EV-38). */
+export type BandColour = "maroon" | "gold" | "blue" | "green" | "orange" | "navy" | "red" | "grey";
+export const BAND_COLOURS: { id: BandColour; label: string; hex: string }[] = [
+  { id: "maroon", label: "Maroon", hex: "#6e0d12" },
+  { id: "gold", label: "Gold", hex: "#b08d22" },
+  { id: "blue", label: "Blue", hex: "#2a6f9e" },
+  { id: "green", label: "Green", hex: "#2e7d4f" },
+  { id: "orange", label: "Orange", hex: "#b2611a" },
+  { id: "navy", label: "Navy", hex: "#022448" },
+  { id: "red", label: "Red", hex: "#b3382e" },
+  { id: "grey", label: "Grey", hex: "#6b5f57" },
+];
+export type BandIcon = "music" | "mic" | "piano" | "guitar" | "drum" | "star";
+export const BAND_ICON_LABEL: Record<BandIcon, string> = { music: "Note", mic: "Microphone", piano: "Piano", guitar: "Guitar", drum: "Drum", star: "Star" };
+export type BandRef = { id: string; name: string; code: string; colour: BandColour; icon: BandIcon };
+export type Band = BandRef & { label: string; slots: number; version: number };
+export type BandInput = { name: string; code: string; colour: BandColour; icon: BandIcon; label: string };
+
+/** EV-8: each position on a slot's line-up is a person, Open (FREE in the workbook) or Not needed (NA). */
+export type LineupState = "assigned" | "open" | "not_needed";
+export const LINEUP_STATE_LABEL: Record<LineupState, string> = { assigned: "Someone", open: "Open", not_needed: "Not needed" };
+/** A name typed in, without a directory entry, until someone links it (EV-8). */
+export type NameRef = { personId: string | null; freeText: string | null };
+export type LineupCell = NameRef & { positionId: string; state: LineupState; name: string | null };
+export type BackupSinger = NameRef & { id: string; name: string };
+export type LineupInput = { positionId: string; state: LineupState } & NameRef;
+
+/** A slot on the band formation board. */
+export type MusicSlot = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  type: SlotType;
+  status: SlotStatus;
+  display: string;
+  version: number;
+  bandId: string | null;
+  /** One cell per position, hidden ones included. */
+  lineup: LineupCell[];
+  backup: BackupSinger[];
+};
+export type UnlinkedName = { name: string; uses: number };
+export type MusicResponse = {
+  event: { id: string; name: string; timeZone: string; showBand: boolean; showBackup: boolean };
+  positions: MusicPosition[];
+  bands: Band[];
+  slots: MusicSlot[];
+  days: DaySummary[];
+  unlinked: UnlinkedName[];
+  can: { edit: boolean; directory: boolean; editDirectory: boolean };
+};
+export type MusicSaved = { slot: MusicSlot; bands: Band[]; unlinked: UnlinkedName[] };
+
+/** What the programme's slot panel shows about the music and cover (read-only there). */
+export type SlotMusic = { band: BandRef | null; lineup: { position: string; text: string }[]; backup: string[] };
+export type SlotCover = { role: string; name: string };
+
+/** EV-10: a cover shift spans one or more whole slots. Shifts in one role can't overlap. */
+export type CoverShift = NameRef & {
+  id: string;
+  roleId: string;
+  name: string;
+  /** Masked unless revealed (logged). */
+  phone: string | null;
+  hasPhone: boolean;
+  /** The phone comes from the directory unless one was typed for the shift. */
+  phoneFromDirectory: boolean;
+  startsAt: string;
+  endsAt: string;
+  slots: number;
+  version: number;
+};
+export type CoverGap = { roleId: string; startsAt: string; endsAt: string; slotIds: string[] };
+export type CoverResponse = {
+  event: { id: string; name: string; timeZone: string };
+  roles: CoverRole[];
+  shifts: CoverShift[];
+  slots: { id: string; startsAt: string; endsAt: string }[];
+  days: DaySummary[];
+  gaps: CoverGap[];
+  can: { edit: boolean; contacts: boolean; directory: boolean; editDirectory: boolean };
+};
+export type ShiftInput = NameRef & { roleId: string; phone: string; startsAt: string; endsAt: string };

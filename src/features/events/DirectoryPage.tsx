@@ -1,7 +1,7 @@
-import { ArrowLeft, Check, Eye, Pencil, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, GitMerge, Pencil, UserPlus, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { CheckRow, errText } from "./event-parts";
-import { usePeople } from "./event-queries";
+import { useDuplicates, usePeople } from "./event-queries";
 import { CHANNEL_LABEL, PERSON_TAG_LABEL, type Channel, type DirectoryPerson, type PersonTag, type Revealed } from "./event-types";
 import { PersonDialog } from "./PersonDialog";
 
@@ -26,6 +26,8 @@ export function DirectoryPage() {
   const [edit, setEdit] = useState<DirectoryPerson | "new" | null>(null);
   const [shown, setShown] = useState<Record<string, Revealed>>({});
   const toast = useToast();
+  const navigate = useNavigate();
+  const dups = useDuplicates();
   // The table searches name, title and church itself.
   const r = usePeople({ q: "", tag, inactive });
   const d = r.data;
@@ -117,11 +119,16 @@ export function DirectoryPage() {
       <PageHeader
         title="People Directory"
         actions={
-          d?.can.edit ? (
-            <Button icon={<UserPlus className="size-4" />} onClick={() => setEdit("new")}>
-              Add person
+          <>
+            <Button variant="ghost" icon={<GitMerge className="size-4" />} onClick={() => void navigate("/events/people/duplicates")}>
+              Duplicates{dups.data?.groups.length ? ` (${dups.data.groups.length})` : ""}
             </Button>
-          ) : null
+            {d?.can.edit ? (
+              <Button icon={<UserPlus className="size-4" />} onClick={() => setEdit("new")}>
+                Add person
+              </Button>
+            ) : null}
+          </>
         }
       />
       {r.isError ? <ErrorBanner>{r.error.message}</ErrorBanner> : null}

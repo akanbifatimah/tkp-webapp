@@ -1,8 +1,10 @@
 import { ArrowDown, ArrowUp, Combine, Plus, Search, Split, Trash2, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { DetailList } from "@/components/ui/DataTable";
 import { Drawer } from "@/components/ui/Drawer";
 import { useToast } from "@/components/ui/Toast";
 import { Field, IconAction, inputClass, selectClass } from "@/features/admin/parts";
@@ -24,6 +26,7 @@ import {
   type SlotStatus,
   type SlotType,
 } from "./event-types";
+import { BandChip } from "./music-parts";
 import { PersonDialog } from "./PersonDialog";
 import type { useSlotSaver } from "./programme-hooks";
 
@@ -71,11 +74,13 @@ function Body({ p, slot, label, saver, onClose }: { p: ProgrammeResponse; slot: 
     setBusy("people");
     setPeopleErr({});
     try {
-      await saver.setPeople(
-        slot.id,
-        people.map(({ name: _n, ...x }) => x),
-      );
-      toast.show("People saved");
+      if (
+        await saver.setPeople(
+          slot.id,
+          people.map(({ name: _n, ...x }) => x),
+        )
+      )
+        toast.show("People saved");
     } catch (e) {
       const f = (e as { fields?: Record<string, string[]> }).fields;
       if (f) setPeopleErr(f);
@@ -216,6 +221,8 @@ function Body({ p, slot, label, saver, onClose }: { p: ProgrammeResponse; slot: 
         ) : null}
       </section>
 
+      <MusicAndCover p={p} slot={slot} />
+
       {edit ? (
         <section className="space-y-3 border-t border-line pt-5">
           <h3 className="font-display text-lg font-semibold text-maroon-800">Change the slot's length</h3>
@@ -275,6 +282,32 @@ function Body({ p, slot, label, saver, onClose }: { p: ProgrammeResponse; slot: 
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** M10 step 3: the band, line-up, backup singers and who's on cover. Changed on their own pages. */
+function MusicAndCover({ p, slot }: { p: ProgrammeResponse; slot: ProgrammeSlot }) {
+  const m = slot.music;
+  return (
+    <section className="space-y-3 border-t border-line pt-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="flex-1 font-display text-lg font-semibold text-maroon-800">Music and cover</h3>
+        <Link to={`/events/${p.event.id}/music`} className="text-sm font-bold text-maroon-700 hover:underline">
+          {p.can.music ? "Change the line-up" : "Band Formation"}
+        </Link>
+        <Link to={`/events/${p.event.id}/cover`} className="text-sm font-bold text-maroon-700 hover:underline">
+          Cover Shifts
+        </Link>
+      </div>
+      <DetailList
+        items={[
+          ["Band", m.band ? <BandChip band={m.band} /> : "No band"],
+          ["Backup singers", m.backup.join(", ")],
+          ...m.lineup.map((x): [string, string] => [x.position, x.text]),
+          ...slot.cover.map((c): [string, ReactNode] => [c.role, c.name || <Chip tone="gold">Nobody on shift</Chip>]),
+        ]}
+      />
+    </section>
   );
 }
 
