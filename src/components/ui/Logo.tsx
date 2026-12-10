@@ -6,7 +6,7 @@ export function Logo({ compact, large, className }: { compact?: boolean; large?:
   if (compact) {
     return (
       <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl bg-cream-50 shadow-[0_6px_18px_-6px_rgb(0_0_0/0.5)]", className)}>
-        <img src={LOGO_SRC} alt="RCCG The King's Palace" width={30} height={33} className="h-8 w-auto" />
+        <img src={LOGO_SRC} alt="RCCG The King's Palace" width={32} height={32} className="h-8 w-auto" />
       </span>
     );
   }
