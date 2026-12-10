@@ -5,15 +5,14 @@ import { Card, PageHeader } from "@/components/ui/misc";
 import { stagger } from "@/lib/motion";
 
 /**
- * Stand-in for a page that is not built yet. Says what is coming and where the
- * spec comes from, so testers know what they are looking at.
+ * Stand-in for a page that is not built yet. Shows "Coming soon" and what the
+ * page will do.
  */
 export type ComingSpec = {
   eyebrow: string;
   title: string;
   tagline?: string;
   milestone: string;
-  source: string;
   features: string[];
 };
 
@@ -26,7 +25,6 @@ export function ModuleComing({ spec }: { spec: ComingSpec }) {
       />
       <Card className="max-w-3xl">
         <h2 className="font-display text-lg font-semibold text-maroon-900">What this page will do</h2>
-        <p className="mt-1 text-sm text-muted">Source: {spec.source}</p>
         <motion.ul variants={stagger(0.04, 0.1)} className="mt-4 grid gap-2.5">
           {spec.features.map((f) => (
             <motion.li
@@ -50,8 +48,7 @@ export function ModuleComing({ spec }: { spec: ComingSpec }) {
 const later = (title: string, features: string[]): ComingSpec => ({
   eyebrow: title,
   title,
-  milestone: "Part 2 · from the PRD",
-  source: "TKP Hub PRD",
+  milestone: "Coming soon",
   features,
 });
 

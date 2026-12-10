@@ -8,7 +8,6 @@ import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import type { Team } from "@/lib/permissions";
 import { churchDate, serviceDateShort } from "@/lib/time";
-import { DraftNotice } from "./DraftNotice";
 import { PHASES, type Phase } from "./model";
 import { CellDot, ProgressDots, TeamSwitch } from "./parts";
 import { useQueue } from "./queries";
@@ -41,9 +40,6 @@ export function PhaseBoardPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader title="Phase Board" actions={<ConfidentialChip />} />
-      <DraftNotice questions="Q12, Q13">
-        Columns follow today’s phases (no Guest Track or Paused columns from the older mockup). Who sees the board, including the Church Office, is still to be confirmed.
-      </DraftNotice>
 
       {q.isError && !d ? (
         <ErrorBanner>{q.error.message}</ErrorBanner>

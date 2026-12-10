@@ -326,7 +326,7 @@ export function QrDialog({ mode, list, onClose }: { mode: QrDialogMode | null; l
               label={v.destination === "event" ? "Event" : "Course"}
               htmlFor="qr-target"
               error={errors.targetId?.message}
-              hint={v.destination === "event" ? "Special events from Admin › Services." : "Placeholder list until Grow arrives (M8)."}
+              hint={v.destination === "event" ? "Special events from Admin › Services." : "Courses from Grow."}
             >
               <select id="qr-target" className={selectClass(!!v.targetId)} {...register("targetId")}>
                 <option value="">Choose…</option>

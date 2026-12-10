@@ -463,7 +463,7 @@ function ColumnsStep({ j, back, next }: { j: ProgrammeImport; back: () => void; 
               <option value="confirmed">Confirmed</option>
             </select>
           </Field>
-          <Field label="A trailing * on a minister means" htmlFor="is-marker" hint="To confirm with the team (PRD 8.4).">
+          <Field label="A trailing * on a minister means" htmlFor="is-marker">
             <select id="is-marker" value={s.marker} disabled={!j.can.edit} onChange={(e) => set({ marker: e.target.value as ImportSettings["marker"] })} className={selectClass()}>
               {(Object.keys(MARKER_LABEL) as ImportSettings["marker"][]).map((k) => (
                 <option key={k} value={k}>

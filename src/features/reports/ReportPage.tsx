@@ -135,7 +135,7 @@ export function ReportPage() {
       {r ? <Body r={r} /> : q.isPending ? <Skeleton className="h-96" /> : null}
 
       <p className="text-xs text-muted">
-        Totals only. Groups with fewer than 5 guests are never shown on their own (PRD PL-1). Source: {def.source}.
+        Totals only. Groups with fewer than 5 guests are never shown on their own. Source: {def.source}.
       </p>
 
       <ShareDialog report={sharing ? def : null} initial={{ period: p, serviceType: type || null }} onClose={() => setSharing(false)} />

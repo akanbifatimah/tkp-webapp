@@ -9,7 +9,6 @@ import { ConfidentialChip, EmptyState, ErrorBanner, PageHeader, Skeleton } from 
 import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { serviceDateLong, serviceDateShort, serviceWeekday } from "@/lib/time";
-import { DraftNotice } from "./DraftNotice";
 import { GUEST_TRACK_SCRIPTS, STAGES } from "./guest-track-scripts";
 import { ScriptBody, ScriptButtons } from "./parts";
 import { useGuestTrack } from "./queries";
@@ -30,9 +29,6 @@ export function GuestTrackPage() {
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
       <PageHeader title="Guest Track" actions={<ConfidentialChip />} />
-      <DraftNotice questions="Q13">
-        The stages follow the “when” notes on the three Guest Track scripts in the SOP library. Who sends each text, and whether “sent” should be recorded, are still to be agreed.
-      </DraftNotice>
 
       {q.isError ? (
         <ErrorBanner>{q.error.message}</ErrorBanner>

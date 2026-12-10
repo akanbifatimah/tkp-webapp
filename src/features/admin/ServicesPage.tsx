@@ -229,7 +229,7 @@ function FormPreview({ names, items }: { names: string[]; items: Service[] }) {
         </ul>
       </div>
       <p className="mt-3 text-xs text-muted">
-        <Zap className="inline size-3 text-gold-600" aria-hidden /> Short form: fewer questions, for busy special services (PRD W-2). “Other” is always last.
+        <Zap className="inline size-3 text-gold-600" aria-hidden /> Short form: fewer questions, for busy special services. “Other” is always last.
       </p>
       {coming.length ? (
         <p className="mt-2 text-xs text-muted">

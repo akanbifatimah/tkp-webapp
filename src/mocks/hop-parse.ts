@@ -26,7 +26,7 @@ export function detectSheet(name: string, headers: string[]): { role: SheetRole;
   if (/honorarium/.test(n) || (has(/honorarium/) && h.length <= 3)) return { role: "honorarium", confidence: 0.9, note: null };
   if (/band|formation/.test(n) || (has(/piano|drums|bass/) && !has(/^time$/))) return { role: "band", confidence: /band|formation/.test(n) && has(/piano|drums|bass|band/) ? 0.95 : 0.7, note: null };
   if (/cover|shift|duty/.test(n) && has(/role|name/)) return { role: "cover", confidence: 0.9, note: null };
-  if (/comprehensive/.test(n)) return { role: "directory", confidence: 0.5, note: "A sheet named like Comprehensive List: confirm with the team what it holds (PRD 8.4)." };
+  if (/comprehensive/.test(n)) return { role: "directory", confidence: 0.5, note: "A sheet named like Comprehensive List: choose what it holds." };
   if (/contact|directory|people/.test(n) || (has(/^name$/) && has(/email|phone|cell/) && !has(/time|start/))) return { role: "directory", confidence: 0.8, note: null };
   if (has(/^time$/) && has(/minister/)) return { role: "schedule", confidence: /schedule|programme|program|168|hop/.test(n) ? 0.98 : 0.85, note: null };
   if (has(/^date$/) && has(/^start/)) return { role: "schedule", confidence: 0.95, note: null };
