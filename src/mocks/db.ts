@@ -18,6 +18,7 @@ import type { CellName } from "@/features/admin/config-types";
 import { CELL_ZIPS, seedConnect, type ConnectRecord, type WelcomeEntry } from "./seed/guests";
 import { seedQr, type QrRecord, type QrScanRow } from "./seed/qr";
 import { seedServices, type ServiceRecord } from "./seed/services";
+import { seedHop, type HopEventRecord } from "./seed/hop";
 import { STAFF, type StaffRecord } from "./seed/staff";
 
 /**
@@ -90,6 +91,8 @@ const staff = STAFF.map((s) => ({ ...s, roles: [...s.roles] })) as StaffRecord[]
 
 export const db = {
   staff,
+  /** 168HOP (docs/API.md §26). Seeding also adds the 168HOP-only accounts to `staff`. */
+  hopEvents: seedHop(staff) as HopEventRecord[],
   audit: seedAudit(staff, seeded.records) as AuditRow[],
   settings: {
     resetContact: "Grace Adeyemi",

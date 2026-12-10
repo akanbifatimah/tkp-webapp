@@ -3018,3 +3018,231 @@ Steps 1 to 6 of 168 Hours of Praise are built (§20 to §25).
 **From the PRD, not built in this admin app:**
 - **The member-facing parts:** viewer reminders and follows (EV-18) and the serving schedule in Serve (EV-20). They belong to the mobile app and the member portal.
 - **Not built:** honorarium (EV-32, "could", granted by name only), self-service claims and swaps (EV-41, "could"), and the event bus (EV-39), which belongs to the backend.
+
+---
+
+## 26. The 168 Hours of Praise module (168HOP), standalone
+
+Built from the **168 Hours of Praise Module Implementation Brief** (December 2026) and TKP's answers of 2026-12-08. It **replaces** the 168 parts of §20 to §25 for 168 Hours of Praise: 168HOP is now a roster module of its own, not a kind of event.
+
+- **What it is:** the Choir Director schedules people, they see their times, Duty Managers run the event and approve hours, and the director exports approved hours. Payments happen outside the app.
+- **Who can open it:** only people on the roster. General church members and guests can't, even through the API. It has no public programme, no Follow and no Live Now for the congregation.
+- **Where it runs:** every screen is on **both** the web admin and the mobile app (TKP, 2026-12-08).
+- **2026:** Thursday 24 December, 7 pm, to Thursday 31 December, 7 pm, US Central (168 continuous hours).
+- **Server rules:** every permission and rule below is enforced on the server, never only by hiding screens.
+
+All routes are under `/hop`. §1 (conventions, error envelope, `rowVer`, `Idempotency-Key`, paging) applies.
+
+The mock implements every route as plain functions the backend can be checked against:
+
+| File | Covers |
+|---|---|
+| `src/features/hop/hop-types.ts` | Roles, permission keys, statuses and every response shape. The app copies it unchanged |
+| `src/mocks/hop-core.ts` | Who the caller is on the roster, what they may see, and the delivery log |
+| `src/mocks/hop-model.ts` | Seats, assignments, duty blocks and the five checks |
+| `src/mocks/hop-members.ts`, `hop-import.ts`, `hop-schedule.ts` | Members and invites, the CSV imports, setup and the schedule |
+| `src/mocks/hop-me.ts`, `hop-live.ts`, `hop-hours.ts` | My schedule, the board, approvals and the time report |
+| `src/mocks/seed/hop.ts` | 168 Hours of Praise 2026: 168 one-hour slots (one missing, for the gap check), three bands and 35 people (12 of them ministers without an account) |
+
+Tests: `src/mocks/hop-roster.test.ts` and `hop-day.test.ts`, one or more per acceptance criterion.
+
+Demo logins (`Welcome1!`): Bisi Coker, Choir Director (`bisi.coker@example.com`); Funmi Lawal and Kunle Ojo, Duty Managers; Tunde Kalejaiye, band (`tunde.kalejaiye@example.com`); Yemi Popoola, Protocol (`yemi.popoola@example.com`); Caleb Johnson, Choir Backup. Esther Coleman (Church Admin) can start a new year.
+
+### Who
+
+A person can hold several roles; permissions add up. Roles belong to one 168HOP event (a new year starts empty unless it is duplicated).
+
+| Role (`role`) | Sees | Can |
+|---|---|---|
+| `choir_director` | Everything, including all time logs | Set up the event; add, import, edit and deactivate members; send invites; build and publish the schedule; approve hours **as backup** when no other Duty Manager is available; export approved hours |
+| `duty_manager` | The full roster with contacts, all time logs | Run the Now and next board; call and track who is next; record actual times; clock people in and out on their behalf; approve, adjust or reject hours |
+| `minister` | Own slots, and the band and backup for them | Confirm or decline a slot. **May never sign in**: ministers get their times by email and answer through the confirmation link |
+| `backup` (Choir Backup) | Own schedule and the slots they support | Confirm or decline; clock in and out |
+| `band` | Own schedule, instrument and slots | Confirm or decline; clock in and out |
+| `protocol` | Upcoming ministers and their contacts | Acknowledge a call; mark a minister Contacted, En route or Arrived; clock in and out |
+
+**Hours (TKP, 2026-12-08):** band, backup, Duty Managers and Protocol clock in and out themselves. A minister's hours come from the actual start and end times the Duty Manager records for their slot. All hours go through the same approval.
+
+**Permission keys.** These belong to one 168HOP event and come from the person's roles on its roster; they are not account roles. `GET /hop/me` returns them, and `features/hop/hop-types.ts` holds the table:
+
+| Key | Roles |
+|---|---|
+| `hop.access` | Anyone on the roster, active |
+| `hop.admin` | `choir_director` |
+| `hop.roster.all` | `choir_director`, `duty_manager` |
+| `hop.contacts.all` | `choir_director`, `duty_manager` |
+| `hop.contacts.ministers` | `protocol` (upcoming ministers only) |
+| `hop.live` | `duty_manager`, `protocol` (Protocol sees ministers only) |
+| `hop.clock` | `band`, `backup`, `duty_manager`, `protocol` |
+| `hop.approve` | `duty_manager`; `choir_director` as backup |
+| `hop.export` | `choir_director` |
+
+**Accounts.** Everyone on a roster has the account role `hop_member` (permission `hop.view`, which shows the module). A 168HOP-only account isn't staff, so it signs in without the emailed code. The Tech Admin and Church Admin have `hop.create`: they start a year (`POST /hop/events`) and add its first Choir Director in Members, with the director's setup powers but without being on the roster themselves. After that, the director manages the roster.
+
+A person not on the roster gets **403 `NOT_ON_ROSTER`** ("You're not on the 168 Hours of Praise roster. Ask the Choir Director.") from every `/hop` route.
+
+### Records
+
+| Record | Fields |
+|---|---|
+| `HopEvent` | `id`, `name`, `year`, `timeZone`, `startsAt`, `endsAt`, `status` (`draft`, `published`, `closed`), `publishedAt`, `unpublishedChanges` (count), `settings`, `rowVer` |
+| `HopSettings` | `memberReminders` minutes before a duty (default `[1440, 120]`: 24 h and 2 h); `callPrompts` minutes before a slot for the Duty Manager and Protocol (default `[60, 30]`); `clockInOpens` minutes before a duty (default `60`); `tempPasswordDays` (default `7`); `messages` (the wording of each email and push, with placeholders) |
+| `Position` | `id`, `key` (the CSV column, such as `piano_1`), `label` ("Piano 1"), `order`, `active` |
+| `Band` | `id`, `code` (the CSV value, such as `TKP`), `name`, `defaultLineup` (`{ positionId: memberId }`) |
+| `HopMember` | `id`, `userId` (the TKP Hub account; `null` for a minister without one), `shortName` (unique in the event; the Schedule CSV uses it), `fullName`, `email`, `phone` (E.164), `roles[]`, `positionIds[]`, `active`, `invite` (`status`: `not_sent`, `sent`, `failed`, `accepted`; `sentAt`, `failReason`), `flag` (`phone_conflict` or `null`), `hasApp` (a push token is registered), `rowVer` |
+| `Slot` | `id`, `startsAt`, `endsAt` (any length; may cross midnight), `ministerId`, `bandId`, `lineup[]` (`{ positionId, memberId, state }` with `state` `assigned`, `open` or `na`), `backupIds[]`, `choirDirectorId` (the daily choir director), `dutyManagerId`, `protocolId`, `note`, `rowVer` |
+| `Assignment` | `id`, `slotId`, `memberId`, `role`, `positionId`, `answer` (`pending`, `confirmed`, `declined`), `reason`, `answeredAt`, `replacedById` |
+| `DutyBlock` | Worked out by the server, never stored: one person's back-to-back assignments in the same role joined into one block. `id` (stable: member + role + first slot), `memberId`, `role`, `startsAt`, `endsAt`, `slotIds[]` |
+| `MinisterStatus` | Per slot: `status` (`none`, `contacted`, `en_route`, `arrived`, `ministering`), `by`, `at`, `actualStart`, `actualEnd`, `note`, `version` |
+| `TimeLog` | `id`, `memberId`, `role`, `blockId`, `scheduledStart`, `scheduledEnd`, `clockIn`, `clockOut`, `source` (`self`, `on_behalf`, `minister_actual`), `offline` (queued while offline: needs review), `status` (`clocked_in`, `pending`, `approved`, `rejected`), `original` (`{ clockIn, clockOut }`, kept whenever times are adjusted), `adjustment` (`{ by, at, reason }`), `approvedBy`, `approvedAt`, `backupApproval` (true when the Choir Director approved as backup), `rejectReason`, `flags[]` (`missing_clock_out`, `offline_review`), `rowVer` |
+| `Delivery` | `id`, `kind` (see Notifications), `memberId`, `channel` (`email`, `push`), `status` (`queued`, `sent`, `delivered`, `failed`), `at`, `error` |
+
+**Times:** stored in UTC; shown in the event's time zone. A slot from 23:00 to 00:00 ends at midnight **the next day**. The Schedule CSV is read the same way: an end time at or before the start time is on the next day.
+
+### Members, matching and invites
+
+There is no self sign-up. The director adds people by form or CSV; name, email, phone and at least one role are required.
+
+**Matching (brief, step 2):** by **email first, then phone**.
+- Email matches a TKP Hub user: the user gets the 168HOP role and keeps their password (`match: "existing_user"`). No second account and no password reset.
+- Only the phone matches, and the email differs: the member is saved with `flag: "phone_conflict"` and **never merged automatically**. The director resolves it.
+- No match: a new account is made with the 168HOP role and a random temporary password (`match: "new"`). The password is stored only as a hash, is single use, and expires after `tempPasswordDays`. First sign-in forces a change (§2, API-A7).
+
+A 168HOP-only user sees this module plus whatever TKP Hub shows guests.
+
+| Route | Does |
+|---|---|
+| `GET /hop/events/{id}/members?q=&role=&invite=&active=&page=&pageSize=` | The member list. `invite` filters by invite status |
+| `POST /hop/events/{id}/members` | Add one. 200: `{ member, match }`. 422 `VALIDATION_FAILED` (`fields`), 409 `SHORT_NAME_TAKEN` |
+| `PUT /hop/events/{id}/members/{mid}` | Edit (`rowVer`). Changing the email or phone runs matching again |
+| `POST /hop/events/{id}/members/{mid}/deactivate` · `/reactivate` | Deactivate: they lose access at once; their future assignments become `open` and show as unfilled. Their time logs stay |
+| `POST /hop/events/{id}/members/{mid}/resolve` | For `phone_conflict` (the member row lists the candidates in `conflictWith: [{ userId, name }]`): `{ "action": "use_existing", "userId" }` or `{ "action": "new_account" }` |
+| `POST /hop/events/{id}/invites` | `{ "memberIds": [] }` or `{ "all": true }`; also used to **resend**. Imports never send invites. 200: `{ results: [{ memberId, status, error }] }`. The mock adds `demoPassword` for a new user so a demo can sign in as them; the real server only emails it |
+
+**What an invite sends:** a new user gets their email address, a temporary password and the app download links; resending issues a new temporary password. An existing user gets only their new assignment. The email includes a *Forgot password* link. Invite status moves `not_sent` → `sent` → `accepted` (first sign-in), or `failed` when the email bounces.
+
+### CSV imports
+
+Two files, **in order: People, then Schedule**. Both are checked in full first; **nothing is saved while any row has an error** (acceptance criterion 1).
+
+| Route | Does |
+|---|---|
+| `GET /hop/events/{id}/templates/people.csv` · `/schedule.csv` | The templates. The schedule template has one column per **active** position |
+| `POST /hop/events/{id}/imports` | Multipart `{ kind: "people" \| "schedule", file }`. 200: `{ importId, kind, rows: [{ row, values, errors[], warnings[], match }], counts: { ok, errors, warnings } }` |
+| `POST /hop/events/{id}/imports/{importId}/commit` | Saves everything. 422 `IMPORT_HAS_ERRORS` while any row has an error. A Schedule import before any People import: 409 `PEOPLE_FIRST`. A People row whose email is already on the roster updates that person (roles and positions are added). A Schedule import **replaces the whole schedule**; a person whose place didn't change keeps their answer |
+| `DELETE /hop/events/{id}/imports/{importId}` | Discard the preview |
+
+**People** (`short_name, full_name, email, phone, roles, positions`):
+- `roles` and `positions` hold several values separated by `;`. Roles are the labels in *Who* ("Minister", "Band", "Choir Backup", "Duty Manager", "Choir Director", "Protocol"); positions are position labels ("Piano 1").
+- Errors: a missing required value, an invalid email, a phone that isn't international (`+…`), an unknown role or position, a short name used twice in the file or already in the event.
+- Each row reports its `match`, as in *Matching*.
+
+**Schedule** (`date, start_time, end_time, minister, band, <one column per position>, backup_team, daily_choir_director, duty_manager, protocol`):
+- People are given by **short name**. `backup_team` may hold several short names separated by `;`.
+- In a position column: a short name assigns them, `OPEN` means the position must be filled (an unfilled warning), `NA` means the position isn't used in that slot, and blank also means unassigned.
+- `band` is a band `code`. A band with a default line-up fills the positions the row leaves blank.
+- Errors: an unknown short name, a person without the role the column needs, a bad date or time, an unknown band code. Warnings are the schedule checks below.
+- The import writes the same slots and assignments as manual editing, so an imported schedule can be edited by hand afterwards.
+
+### The schedule
+
+| Route | Does |
+|---|---|
+| `GET /hop/events/{id}/slots?day=` | Slots with their assignments and answers |
+| `POST /hop/events/{id}/slots` · `PUT /hop/events/{id}/slots/{sid}` · `DELETE …/{sid}?rowVer=` | Manual editing (`rowVer`). Choosing a band fills its default line-up where positions are empty |
+| `GET /hop/events/{id}/checks` | Warnings: `double_booked` (one person in two places at once), `overlap` (slots overlapping), `gap` (hours of the 168 with no slot), `unfilled` (an `open` position, or no minister), `no_duty_manager` (a slot with nobody on duty). Each has `slotIds`, `memberId` where it applies, and a message. Warnings never block publishing |
+| `POST /hop/events/{id}/publish` | Nothing is visible to members until the first publish. The first publish notifies everyone with their times. Later edits are held as `unpublishedChanges`; publishing again notifies **only the people affected**, with what changed |
+| `POST /hop/events/{id}/duplicate` | `{ "year", "startsAt" }`: a new draft event with the positions, bands, members and settings, and **no** slots' answers or time logs. Choose `withSlots: true` to copy the slots too (moved to the new dates, answers reset) |
+
+**Declines:** a declined assignment alerts the director and the Duty Manager on shift. Either can name a replacement: `POST /hop/events/{id}/slots/{sid}/replace { assignmentId, memberId }`. The replacement is a new `pending` assignment and gets notified.
+
+### My schedule (every role)
+
+| Route | Does |
+|---|---|
+| `GET /hop/me` | Events the person is on, with `roles`, `permissions`, `nextDuty` (for the countdown) and `blocks[]` (their duty blocks, with each slot, their assignment and its answer, and their time log if any) |
+| `POST /hop/me/assignments/{aid}/answer` | `{ "answer": "confirm" \| "decline", "reason" }`. 409 `ALREADY_ANSWERED`; 409 `STARTED` once the slot has begun |
+| `POST /hop/me/clock-in` | `{ eventId, blockId, clientTime, offline }` with `Idempotency-Key`. The server records **its own time**; `offline: true` (sent from the offline queue) keeps `clientTime` as the claimed time and flags the log `offline_review`. 422 `CLOCK_IN_NOT_OPEN` before `clockInOpens` minutes ahead; 409 `ALREADY_CLOCKED_IN` |
+| `POST /hop/me/clock-out` | `{ eventId, timeLogId, clientTime, offline }`. The log becomes `pending` |
+| `POST /hop/me/time-logs/{id}/resubmit` | After a rejection: `{ eventId, clockIn, clockOut, note }`. Back to `pending`; the original times are kept |
+| `GET /public/hop/confirm/{token}` · `POST …` | Ministers without the app: the single-use confirmation link (the rules of §24 *Confirmations*: 409 `USED`, 410 `EXPIRED` or `WITHDRAWN`) |
+
+**One clock-in covers a whole duty block** (back-to-back slots). A block that ends without a clock-out is flagged `missing_clock_out` for the Duty Manager.
+
+### The full roster and the Now and next board
+
+| Route | Does |
+|---|---|
+| `GET /hop/events/{id}/roster?day=&memberId=&role=&bandId=` | By day, with filters. Contacts are included for `hop.contacts.all` |
+| `GET /hop/events/{id}/roster/offline` | The whole roster **with contacts**, for the phone to cache (brief: "Cache the roster and contacts on the device"). Only for `hop.roster.all`. The app stores it encrypted and deletes it at sign-out or when the person's access ends (`cacheUntil`) |
+| `GET /hop/events/{id}/live?at=` | `hop.live` or `hop.roster.all` (the Choir Director watches; only `hop.live` acts). `now` and `next[]` (the next few slots), each with minister, band, backup, protocol, every answer, the minister's status, and tap-to-call contacts; the caller's shift; `openItems` and `pendingApprovals` for handover. Protocol gets ministers only. `at` is for practice in demo builds only |
+| `POST /hop/events/{id}/slots/{sid}/minister-status` | `{ status, version }`: `contacted`, `en_route`, `arrived` (Duty Manager or Protocol) or `ministering` (Duty Manager). 409 `CONFLICT` on a stale `version` |
+| `PUT /hop/events/{id}/slots/{sid}/actual` | `{ actualStart, actualEnd, note }` (Duty Manager). This also writes the minister's time log (`source: "minister_actual"`, `pending`). The note is the slot's `liveNote`: it isn't a schedule change, so publishing ignores it |
+| `POST /hop/events/{id}/prompts/{pid}/ack` | Protocol acknowledges a next-minister call prompt |
+| `POST /hop/events/{id}/clock-on-behalf` | `{ memberId, blockId, clockIn, clockOut }` (Duty Manager); `slotId` in place of `blockId` picks their duty that includes that slot. `source: "on_behalf"` |
+| `POST /hop/events/{id}/handover` | `{ text }`. The next Duty Manager sees it with the open items and pending approvals |
+
+### Approvals and the time report
+
+| Route | Does |
+|---|---|
+| `GET /hop/events/{id}/time-logs?status=&memberId=&day=&flag=` | All logs (`hop.roster.all`) |
+| `POST /hop/events/{id}/time-logs/approve` | `{ ids: [] }` (bulk). Approved logs are **locked** and exportable |
+| `POST /hop/events/{id}/time-logs/{lid}/adjust` | `{ clockIn, clockOut, reason, rowVer }`, then approved. `original` keeps the first times; `adjustment` records who and why |
+| `POST /hop/events/{id}/time-logs/{lid}/reject` | `{ reason }` (required). The member corrects and resubmits |
+| `GET /hop/events/{id}/time-report?from=&to=&memberId=` | All logs and totals per person |
+| `POST /hop/events/{id}/time-report/export` | CSV of **approved** hours: `name, role, position, date, in, out, total, approver` (`hop.export`) |
+
+Approval rules:
+- **Nobody approves their own hours:** 403 `SELF_APPROVAL`. Another Duty Manager does, or the Choir Director.
+- **The Choir Director approves as backup.** "Available" isn't defined in the brief, so for now the server allows it at any time and records `backupApproval: true`; the time report shows each backup approval.
+- An approved log can't change: 409 `LOCKED`.
+
+### Notifications
+
+Push goes to anyone with the app (`POST /me/push-tokens { token, platform }` registers a phone). Email covers invites, assignments and changes. Every delivery is logged; `GET /hop/events/{id}/deliveries?status=failed` shows the director anyone who couldn't be reached.
+
+| Trigger (`kind`) | To | Channel |
+|---|---|---|
+| `invite` (new user) | The member | Email with sign-in details, their schedule and the download links |
+| `published` (existing user) | The member | Email and push with their times |
+| `changed` (a slot changed or was cancelled) | The people affected, and the Duty Manager | Email and push |
+| `reminder` (`memberReminders` before a duty) | Minister, band, backup | Push; email if they have no app |
+| `call_prompt` (`callPrompts` before a slot) | Duty Manager, Protocol | Email and push |
+| `missed_clock_in` | The member, and the Duty Manager | Email and push |
+| `approval_waiting` | Duty Manager; Choir Director when none is available | Email and push |
+| `approval_result` (approved or rejected) | The member | Email and push |
+| `declined` | Choir Director, and the Duty Manager on shift | Email and push |
+
+### Setup
+
+`GET /hop/events` · `POST /hop/events` · `GET /hop/events/{id}` · `PUT /hop/events/{id}` (name, dates, time zone, `settings`) · `GET|PUT /hop/events/{id}/positions` (`{ items: [{ id?, key, label, active }] }`, in order) · `GET|POST|PUT|DELETE /hop/events/{id}/bands`. All `hop.admin`, except `GET /hop/events/{id}`, which anyone on the roster may read: it includes `my: { memberId, roles, permissions }`, the caller's permissions on that event (a Tech Admin or Church Admin who isn't on the roster gets `hop.access` and `hop.admin`). Each person in a slot carries `assignmentId` and, after a decline, `reason`. Positions, bands, dates and reminder times are data, so **changing them needs no app release** (acceptance criterion 8).
+
+### Errors added by this module
+
+| Status | `code` | When |
+|---|---|---|
+| 403 | `NOT_ON_ROSTER` | Not on this event's roster, or deactivated |
+| 403 | `SELF_APPROVAL` | Approving, adjusting or rejecting your own hours |
+| 409 | `SHORT_NAME_TAKEN` | The short name is already used in this event |
+| 409 | `PEOPLE_FIRST` | A Schedule import before any People import |
+| 409 | `ALREADY_ANSWERED` · `STARTED` | Answering an assignment twice, or after its slot began |
+| 409 | `ALREADY_CLOCKED_IN` · `LOCKED` | Clocking in twice; changing an approved log |
+| 422 | `IMPORT_HAS_ERRORS` | Committing an import with errors |
+| 422 | `CLOCK_IN_NOT_OPEN` | Clocking in earlier than `clockInOpens` |
+
+### Defaults we used where the brief is silent
+
+| Topic | Default |
+|---|---|
+| Choir Director "as backup" | Allowed at any time, recorded as `backupApproval` |
+| Blank position in the Schedule CSV | Unassigned, the same as `OPEN` for the unfilled warning |
+| Changes after publishing | Held until the director publishes again, then sent only to those affected |
+| Offline clock-ins | The server time is when it arrives; the phone's time is kept as the claimed time, and the log is flagged for review |
+| Daily choir director | The same `choir_director` role as the module admin (TKP, 2026-12-08) |
+
+### What happens to §20 to §25
+
+- The public programme, Follow, Live Now and Watch live are **no longer used for 168**: general members are out of scope.
+- The rest of Events (§20 to §25) stays for other events until TKP decides otherwise.
+- The new module reuses the logic already built there: slot times, checks, publishing, the confirmation link, the live board, the offline queue and copying an edition.

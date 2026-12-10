@@ -19,7 +19,7 @@ import {
   type ShareInput,
   type YtdReport,
 } from "@/features/reports/report-types";
-import { ROLE_LABEL, can } from "@/lib/permissions";
+import { ROLE_LABEL, can, isStaff } from "@/lib/permissions";
 import { churchDate, fromChurchLocal } from "@/lib/time";
 import type { Result } from "./connect-api";
 import { audit, db } from "./db";
@@ -265,7 +265,7 @@ export function logReportExport(u: StaffRecord, id: string, b: { format?: string
 export function recipientsFor(reportId: string): Recipient[] {
   const def = defOf(reportId);
   return db.staff
-    .filter((s) => s.isActive && !(s.roles.length === 1 && s.roles[0] === "tkp_member"))
+    .filter((s) => s.isActive && isStaff(s.roles)) // never members, nor people only on a 168HOP roster
     .map((s) => {
       const eligible = !!def && has(s, def.permission);
       return { id: s.id, name: s.fullName, roles: s.roles.map((r) => ROLE_LABEL[r]).join(", "), eligible, reason: eligible ? null : "Can't open this report" };

@@ -10,6 +10,7 @@ import {
   Home,
   LayoutDashboard,
   Link2,
+  Music,
   ShieldCheck,
   Sparkles,
   Sprout,
@@ -110,6 +111,14 @@ export const NAV: NavGroup[] = [
     icon: CalendarRange,
     to: "/events",
     permission: "events.view",
+  },
+  {
+    // The 168 Hours of Praise roster module (docs/API.md §26): standalone, not under Events.
+    id: "hop",
+    label: "168 Hours of Praise",
+    icon: Music,
+    to: "/hop",
+    permission: "hop.view",
   },
   { id: "belong", step: 3, label: "Belong", icon: Users, to: "/belong", permission: "belong.view", planned: true },
   {

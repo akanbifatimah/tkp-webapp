@@ -3,6 +3,7 @@ import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, Summa
 import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
 import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
 import { session } from "./session";
+import type { Answer, Band as HopBand, Check as HopCheck, DeliveryRow, HopEventDetail, HopEventSummary, HopMemberRow, HopRole, HopSettings, ImportKind as HopImportKind, ImportPreview, InviteStatus, LiveResponse as HopLiveResponse, Match, MeResponse, MinisterStatus as HopMinisterStatus, Position as HopPosition, SlotInput, SlotView, TimeLogRow, TimeReport } from "@/features/hop/hop-types";
 import type {
   AssignResponse,
   Department,
@@ -218,6 +219,19 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
 /** A fresh idempotency key for one user action. */
 export const newClientRequestId = () => crypto.randomUUID();
+
+/** A text download (a CSV template), with the same sign-in and errors as `request`. */
+export async function requestText(path: string): Promise<string> {
+  const token = session.get();
+  const res = await fetch(buildUrl(path), { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" }).catch(() => {
+    throw new ApiError(0, "NETWORK", NETWORK_MESSAGE);
+  });
+  if (!res.ok) throw await parseError(res);
+  return res.text();
+}
+
+export type HopMemberInput = { shortName: string; fullName: string; email: string; phone: string; roles: HopRole[]; positionIds: string[] };
+export type HopConfirmView = { eventName: string; minister: string; startsAt: string; endsAt: string; timeZone: string; answer: Answer; reason: string | null };
 
 /* ---------------------------------------------------------------- endpoints */
 
@@ -574,5 +588,67 @@ export const api = {
       }),
     /** Logs a guest PDF export before the browser prints it (D8). */
     logExport: (guestId: number) => request<{ logged: true }>(`/welcome/guests/${guestId}/export`, { method: "POST" }),
+  },  /** 168 Hours of Praise (docs/API.md §26). `at` is a practice time (mock and demo builds only). */
+  hop: {
+    events: (signal?: AbortSignal) => request<{ items: HopEventSummary[]; canCreate: boolean }>("/hop/events", { signal }),
+    create: (b: { name: string; year: number; startsLocal: string; timeZone?: string }) => request<HopEventSummary>("/hop/events", { body: b }),
+    event: (id: string, signal?: AbortSignal) => request<HopEventDetail>(`/hop/events/${id}`, { signal }),
+    update: (id: string, b: { name?: string; settings?: Partial<HopSettings>; rowVer: number }) => request<HopEventDetail>(`/hop/events/${id}`, { method: "PUT", body: b }),
+    positions: (id: string, items: { id?: string; key: string; label: string; active: boolean }[]) => request<HopPosition[]>(`/hop/events/${id}/positions`, { method: "PUT", body: { items } }),
+    saveBand: (id: string, b: Omit<HopBand, "id"> & { id?: string }) =>
+      b.id ? request<HopBand>(`/hop/events/${id}/bands/${b.id}`, { method: "PUT", body: b }) : request<HopBand>(`/hop/events/${id}/bands`, { body: b }),
+    deleteBand: (id: string, bandId: string) => request<{ removed: true }>(`/hop/events/${id}/bands/${bandId}`, { method: "DELETE" }),
+    duplicate: (id: string, b: { year: number; startsLocal: string; withSlots?: boolean }) => request<HopEventSummary>(`/hop/events/${id}/duplicate`, { body: b }),
+    members: (id: string, q: { q?: string; role?: string; invite?: string; active?: boolean }, signal?: AbortSignal) =>
+      request<{ items: HopMemberRow[] }>(`/hop/events/${id}/members`, { query: q, signal }),
+    addMember: (id: string, b: HopMemberInput) => request<{ member: HopMemberRow; match: Match }>(`/hop/events/${id}/members`, { body: b }),
+    updateMember: (id: string, mid: string, b: HopMemberInput & { rowVer: number }) =>
+      request<{ member: HopMemberRow; match: Match | null }>(`/hop/events/${id}/members/${mid}`, { method: "PUT", body: b }),
+    setActive: (id: string, mid: string, active: boolean) =>
+      request<{ member: HopMemberRow; freedSlots: number }>(`/hop/events/${id}/members/${mid}/${active ? "reactivate" : "deactivate"}`, { method: "POST" }),
+    resolve: (id: string, mid: string, b: { action: "use_existing"; userId: string } | { action: "new_account" }) => request<{ member: HopMemberRow }>(`/hop/events/${id}/members/${mid}/resolve`, { body: b }),
+    invite: (id: string, b: { memberIds?: string[]; all?: boolean }) =>
+      request<{ results: { memberId: string; status: InviteStatus; error: string | null; demoPassword?: string }[] }>(`/hop/events/${id}/invites`, { body: b }),
+    deliveries: (id: string, status: string, signal?: AbortSignal) => request<{ items: DeliveryRow[] }>(`/hop/events/${id}/deliveries`, { query: { status }, signal }),
+    template: (id: string, kind: HopImportKind) => requestText(`/hop/events/${id}/templates/${kind}.csv`),
+    startImport: (id: string, kind: HopImportKind, file: File) => {
+      const body = new FormData();
+      body.append("kind", kind);
+      body.append("file", file);
+      return request<ImportPreview>(`/hop/events/${id}/imports`, { body });
+    },
+    commitImport: (id: string, importId: string) => request<{ created: number; updated: number; removed: number }>(`/hop/events/${id}/imports/${importId}/commit`, { method: "POST" }),
+    discardImport: (id: string, importId: string) => request<{ removed: true }>(`/hop/events/${id}/imports/${importId}`, { method: "DELETE" }),
+    slots: (id: string, day: string, signal?: AbortSignal) => request<{ items: SlotView[] }>(`/hop/events/${id}/slots`, { query: { day }, signal }),
+    createSlot: (id: string, b: SlotInput) => request<SlotView>(`/hop/events/${id}/slots`, { body: b }),
+    updateSlot: (id: string, sid: string, b: SlotInput & { rowVer: number }) => request<SlotView>(`/hop/events/${id}/slots/${sid}`, { method: "PUT", body: b }),
+    deleteSlot: (id: string, sid: string, rowVer: number) => request<{ removed: true }>(`/hop/events/${id}/slots/${sid}`, { method: "DELETE", query: { rowVer } }),
+    replace: (id: string, sid: string, b: { assignmentId: string; memberId: string }) => request<SlotView>(`/hop/events/${id}/slots/${sid}/replace`, { body: b }),
+    checks: (id: string, signal?: AbortSignal) => request<{ items: HopCheck[] }>(`/hop/events/${id}/checks`, { signal }),
+    publish: (id: string) => request<{ event: HopEventSummary; notified: number; changedSlots: number }>(`/hop/events/${id}/publish`, { method: "POST" }),
+    roster: (id: string, q: { day?: string; role?: string; bandId?: string; memberId?: string }, signal?: AbortSignal) =>
+      request<{ items: SlotView[] }>(`/hop/events/${id}/roster`, { query: q, signal }),
+    live: (id: string, at: string | undefined, signal?: AbortSignal) => request<HopLiveResponse>(`/hop/events/${id}/live`, { query: { at }, signal }),
+    ministerStatus: (id: string, sid: string, b: { status: HopMinisterStatus; version: number; at?: string }) => request<SlotView>(`/hop/events/${id}/slots/${sid}/minister-status`, { body: b }),
+    actual: (id: string, sid: string, b: { actualStart: string | null; actualEnd: string | null; note?: string }) =>
+      request<{ slot: SlotView; ministerLog: TimeLogRow | null }>(`/hop/events/${id}/slots/${sid}/actual`, { method: "PUT", body: b }),
+    ackPrompt: (id: string, pid: string, at?: string) => request<{ ackAt: string }>(`/hop/events/${id}/prompts/${pid}/ack`, { body: { at } }),
+    clockOnBehalf: (id: string, b: { memberId: string; blockId?: string; slotId?: string; clockIn: string; clockOut?: string | null }) => request<TimeLogRow>(`/hop/events/${id}/clock-on-behalf`, { body: b }),
+    handover: (id: string, text: string, at?: string) => request<HopLiveResponse["handovers"]>(`/hop/events/${id}/handover`, { body: { text, at } }),
+    logs: (id: string, q: { status?: string; memberId?: string; day?: string; flag?: string; at?: string }, signal?: AbortSignal) =>
+      request<{ items: TimeLogRow[] }>(`/hop/events/${id}/time-logs`, { query: q, signal }),
+    approve: (id: string, ids: string[], at?: string) => request<{ approved: string[]; skipped: { id: string; reason: string }[] }>(`/hop/events/${id}/time-logs/approve`, { body: { ids, at } }),
+    adjust: (id: string, lid: string, b: { clockIn: string; clockOut: string; reason: string; rowVer: number; at?: string }) => request<TimeLogRow>(`/hop/events/${id}/time-logs/${lid}/adjust`, { body: b }),
+    reject: (id: string, lid: string, b: { reason: string; at?: string }) => request<TimeLogRow>(`/hop/events/${id}/time-logs/${lid}/reject`, { body: b }),
+    report: (id: string, q: { from?: string; to?: string; memberId?: string }, signal?: AbortSignal) => request<TimeReport>(`/hop/events/${id}/time-report`, { query: q, signal }),
+    exportHours: (id: string) => request<{ fileName: string; csv: string; rows: number }>(`/hop/events/${id}/time-report/export`, { method: "POST" }),
+    me: (at: string | undefined, signal?: AbortSignal) => request<MeResponse>("/hop/me", { query: { at }, signal }),
+    answer: (aid: string, b: { answer: "confirm" | "decline"; reason?: string; at?: string }) => request<{ answer: Answer }>(`/hop/me/assignments/${encodeURIComponent(aid)}/answer`, { body: b }),
+    clockIn: (b: { eventId: string; blockId: string; clientTime: string; offline?: boolean; at?: string }) =>
+      request<TimeLogRow>("/hop/me/clock-in", { body: b, clientRequestId: newClientRequestId() }),
+    clockOut: (b: { eventId: string; timeLogId: string; clientTime: string; offline?: boolean; at?: string }) => request<TimeLogRow>("/hop/me/clock-out", { body: b }),
+    resubmit: (lid: string, b: { eventId: string; clockIn: string; clockOut: string; note?: string; at?: string }) => request<TimeLogRow>(`/hop/me/time-logs/${lid}/resubmit`, { body: b }),
+    readConfirm: (token: string, signal?: AbortSignal) => request<HopConfirmView & { used: boolean }>(`/public/hop/confirm/${token}`, { signal }),
+    answerConfirm: (token: string, b: { answer: "confirm" | "decline"; reason?: string }) => request<HopConfirmView>(`/public/hop/confirm/${token}`, { body: b }),
   },
 };

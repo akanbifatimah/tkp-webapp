@@ -12,6 +12,7 @@ import { visibleNav } from "@/lib/nav";
 import { landingPath, type Permission } from "@/lib/permissions";
 import { AppShell } from "./AppShell";
 import { CHANGE_PASSWORD_PATH, RequireAuth, RequirePermission } from "./guards";
+import { HopTab } from "@/features/hop/HopTab";
 
 /**
  * Module pages load on first visit, so charts and maps only download where
@@ -77,6 +78,16 @@ const LivePage = lazy(() => import("@/features/events/LivePage").then((m) => ({ 
 const SummaryPage = lazy(() => import("@/features/events/SummaryPage").then((m) => ({ default: m.SummaryPage })));
 const DirectoryPage = lazy(() => import("@/features/events/DirectoryPage").then((m) => ({ default: m.DirectoryPage })));
 const EventSetupPage = lazy(() => import("@/features/events/EventSetupPage").then((m) => ({ default: m.EventSetupPage })));
+const HopLayout = lazy(() => import("@/features/hop/HopLayout").then((m) => ({ default: m.HopLayout })));
+const HopMySchedulePage = lazy(() => import("@/features/hop/MySchedulePage").then((m) => ({ default: m.MySchedulePage })));
+const HopLivePage = lazy(() => import("@/features/hop/LiveBoardPage").then((m) => ({ default: m.LiveBoardPage })));
+const HopRosterPage = lazy(() => import("@/features/hop/RosterPage").then((m) => ({ default: m.RosterPage })));
+const HopSchedulePage = lazy(() => import("@/features/hop/SchedulePage").then((m) => ({ default: m.SchedulePage })));
+const HopMembersPage = lazy(() => import("@/features/hop/MembersPage").then((m) => ({ default: m.MembersPage })));
+const HopApprovalsPage = lazy(() => import("@/features/hop/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })));
+const HopHoursPage = lazy(() => import("@/features/hop/HoursPage").then((m) => ({ default: m.HoursPage })));
+const HopSetupPage = lazy(() => import("@/features/hop/SetupPage").then((m) => ({ default: m.SetupPage })));
+const HopConfirmPage = lazy(() => import("@/features/hop/HopConfirmPage").then((m) => ({ default: m.HopConfirmPage })));
 const ProjectFormPage = lazy(() => import("@/features/serve/ProjectFormPage").then((m) => ({ default: m.ProjectFormPage })));
 const UiKitPage = lazy(() => import("@/features/dev/UiKitPage").then((m) => ({ default: m.UiKitPage })));
 
@@ -150,6 +161,15 @@ const laterRoutes: RouteObject[] = (
 export const router = createBrowserRouter([
   { path: "/sign-in", element: <SignInPage /> },
   // The confirmation link (EV-14): no sign-in, the single-use token is the key.
+  // 168HOP: a minister's single-use confirmation link (docs/API.md §26).
+  {
+    path: "/hop/confirm/:token",
+    element: (
+      <Suspense fallback={null}>
+        <HopConfirmPage />
+      </Suspense>
+    ),
+  },
   {
     path: "/confirm/:token",
     element: (
@@ -248,6 +268,21 @@ export const router = createBrowserRouter([
           { path: ":id/live", element: page("events.view", <LivePage />) },
           { path: ":id/summary", element: page("events.view", <SummaryPage />) },
           { path: ":id/import/:jid", element: page("events.view", <ProgrammeImportWizardPage />) },
+        ],
+      },
+      {
+        // 168 Hours of Praise: its own module (docs/API.md §26). Tabs follow the caller's roles on the roster.
+        path: "hop",
+        element: page("hop.view", <HopLayout />),
+        children: [
+          { index: true, element: <HopMySchedulePage /> },
+          { path: "live", element: <HopTab path="/hop/live"><HopLivePage /></HopTab> },
+          { path: "roster", element: <HopTab path="/hop/roster"><HopRosterPage /></HopTab> },
+          { path: "schedule", element: <HopTab path="/hop/schedule"><HopSchedulePage /></HopTab> },
+          { path: "members", element: <HopTab path="/hop/members"><HopMembersPage /></HopTab> },
+          { path: "approvals", element: <HopTab path="/hop/approvals"><HopApprovalsPage /></HopTab> },
+          { path: "hours", element: <HopTab path="/hop/hours"><HopHoursPage /></HopTab> },
+          { path: "setup", element: <HopTab path="/hop/setup"><HopSetupPage /></HopTab> },
         ],
       },
       {

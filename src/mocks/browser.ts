@@ -14,8 +14,9 @@ import { importHandlers } from "./handlers/imports";
 import { reportHandlers } from "./handlers/reports";
 import { qrHandlers } from "./handlers/qr";
 import { welcomeHandlers } from "./handlers/welcome";
+import { hopHandlers, publicHopHandlers } from "./handlers/hop";
 
-export const handlers = [...authHandlers, ...connectHandlers, ...welcomeHandlers, ...lcmHandlers, ...planHandlers, ...adminHandlers, ...configHandlers, ...qrHandlers, ...duplicateHandlers, ...importHandlers, ...reportHandlers, ...growHandlers, ...prayerHandlers, ...projectHandlers, ...eventHandlers, ...publicEventHandlers];
+export const handlers = [...authHandlers, ...connectHandlers, ...welcomeHandlers, ...lcmHandlers, ...planHandlers, ...adminHandlers, ...configHandlers, ...qrHandlers, ...duplicateHandlers, ...importHandlers, ...reportHandlers, ...growHandlers, ...prayerHandlers, ...projectHandlers, ...eventHandlers, ...publicEventHandlers, ...hopHandlers, ...publicHopHandlers];
 
 export async function startMocks() {
   const worker = setupWorker(...handlers);

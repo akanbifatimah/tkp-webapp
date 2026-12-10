@@ -28,6 +28,9 @@ export const ROLES = [
   // M10 Events (PRD EV-33): "leader" leads a department; the event team's powers come from grants on each event
   "department_leader",
   "event_team",
+  // 168HOP (docs/API.md §26): an account on a 168 Hours of Praise roster. The six roles
+  // (Choir Director, Duty Manager, …) belong to each 168HOP event, from its roster.
+  "hop_member",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -50,6 +53,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   prayer_coordinator: "Prayer Coordinator",
   department_leader: "Department Leader",
   event_team: "Event Team",
+  hop_member: "168HOP member",
 };
 
 /** Follow-up team membership, separate from role (doc 02). */
@@ -126,6 +130,9 @@ export const PERMISSIONS = [
   "event.view_summary",
   "event.publish",
   "event.contacts.export",
+  // 168HOP (docs/API.md §26): open the module (what they can do comes from the roster), and start a new year
+  "hop.view",
+  "hop.create",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -168,7 +175,7 @@ const PROJECT_REVIEW: Permission[] = ["projects.view", "projects.all", "projects
  * Lead Pastor (pastor_exec) sees totals and readiness only. Programme and music
  * coordinators, duty managers and viewers get their powers from grants on one event.
  */
-const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create", "event.manage", "event.template", "event.publish", "event.contacts.export"];
+const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create", "event.manage", "event.template", "event.publish", "event.contacts.export", "hop.view", "hop.create"];
 const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.view", "go.view", "transform.view"];
 
 /**
@@ -199,6 +206,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   prayer_coordinator: ["care.view", "prayer.view", "prayer.moderate", "prayer.private"],
   department_leader: ["events.view", "event.create"],
   event_team: ["events.view"],
+  hop_member: ["hop.view"],
 };
 
 /* ------------------------------------------------------------- Connect policy */
@@ -264,13 +272,17 @@ export function landingPath(role: Role): string {
   if (can(role, "serve.view")) return "/serve";
   if (can(role, "care.view")) return "/care";
   if (can(role, "events.view")) return "/events";
+  if (can(role, "hop.view")) return "/hop";
   return "/no-access";
 }
 
 /* ------------------------------------------------------------------ M6 Admin */
 
-/** PRD §2 rule 6: staff and admin accounts require MFA. Members do not (optional, PRD U4). */
-export const isStaff = (roles: readonly Role[]) => roles.some((r) => r !== "tkp_member");
+/**
+ * PRD §2 rule 6: staff and admin accounts require MFA. Members do not (optional, PRD U4),
+ * and neither do people who are only on a 168HOP roster (band, backup, protocol…).
+ */
+export const isStaff = (roles: readonly Role[]) => roles.some((r) => r !== "tkp_member" && r !== "hop_member");
 
 /** Roles that hand out full control. Granting one asks for a second confirmation (PRD SA-1 sensitive-grant guard). */
 export const SENSITIVE_ROLES: readonly Role[] = ["tech_admin"];
@@ -295,6 +307,7 @@ export const ROLE_SUMMARY: Record<Role, string> = {
   prayer_coordinator: "Coordinates the Prayer Wall and prays over the private requests sent to the prayer team.",
   department_leader: "Creates and runs their own department's events, such as 168 Hours of Praise for Music, and chooses who is on each event's team.",
   event_team: "Sees the events they're on the team for. What they can change comes from their role on each event: programme or music coordinator, duty manager or viewer.",
+  hop_member: "On a 168 Hours of Praise roster. Sees the 168HOP module; what they can do there comes from their roles on the roster (Choir Director, Duty Manager, Band and so on).",
 };
 
 /** Where each permission key sits, for the read-only Roles page. */
@@ -354,4 +367,6 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "event.view_summary": { area: "Events", label: "Event totals and readiness, without names or phone numbers" },
   "event.publish": { area: "Events", label: "Publish and unpublish any event, and approve publish requests" },
   "event.contacts.export": { area: "Events", label: "Export programmes with phone numbers and emails (confirmed and logged)" },
+  "hop.view": { area: "168 Hours of Praise", label: "Open the 168HOP module (what they can do comes from the roster)" },
+  "hop.create": { area: "168 Hours of Praise", label: "Start a 168HOP year and appoint its Choir Director" },
 };
