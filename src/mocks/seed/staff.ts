@@ -1,4 +1,5 @@
-import type { ConnectTeam, Role } from "@/lib/permissions";
+import type { ConnectTeam, MgtModule, Role } from "@/lib/permissions";
+import type { Invite } from "@/features/people/people-types";
 
 /**
  * Fictional staff, one or more per role. Never real people: example.com emails,
@@ -27,6 +28,29 @@ export type StaffRecord = {
   signature: string | null;
   /** The department a Department Leader leads, or an Event Team member belongs to (M10, EV-33). */
   department?: string;
+  /* User management (PRD Dec 2026 §1–3, §8.7, §8.8) */
+  firstName?: string;
+  lastName?: string;
+  jobTitle?: string | null;
+  startDate?: string | null;
+  /** Primary department, and any others they're added to. */
+  departmentId?: string | null;
+  otherDepartmentIds?: string[];
+  /** Role templates an admin made (Roles & permissions). */
+  templateIds?: string[];
+  /** TKP 360 sub-admin modules. */
+  mgtModules?: MgtModule[];
+  mgtModulesSince?: string | null;
+  mgtModulesBy?: string | null;
+  /** No self sign-up: an invitation they confirm. Absent for accounts made before invitations. */
+  invite?: Invite | null;
+  /** Mock only: the single-use token in the invitation link. */
+  inviteToken?: string | null;
+  /** Members (§3). */
+  memberNo?: string | null;
+  membershipDate?: string | null;
+  notes?: string;
+  photo?: string | null;
 };
 
 /** A demo signature for the Lead Pastor, so certificates show one out of the box. */
@@ -71,17 +95,17 @@ const s = (
 export const STAFF: StaffRecord[] = [
   s("u01", "Grace Adeyemi", ["tech_admin"], "integration"),
   s("u02", "Daniel Okafor", ["tech_team"], null),
-  s("u03", "Samuel Bankole", ["lead_pastor"], "both", { signature: DEMO_SIGNATURE }),
-  s("u04", "Esther Coleman", ["church_admin"], null),
-  s("u05", "Ruth Mensah", ["church_office_admin"], "church_office"),
-  s("u06", "Lydia Fashola", ["church_office"], "church_office"),
-  s("u07", "Peter Nwosu", ["church_office"], "church_office"),
+  s("u03", "Samuel Bankole", ["lead_pastor"], "both", { signature: DEMO_SIGNATURE, jobTitle: "Senior Pastor", departmentId: "d-pastoral" }),
+  s("u04", "Esther Coleman", ["church_admin"], null, { jobTitle: "Church Administrator", departmentId: "d-office" }),
+  s("u05", "Ruth Mensah", ["church_office_admin"], "church_office", { departmentId: "d-office" }),
+  s("u06", "Lydia Fashola", ["church_office"], "church_office", { departmentId: "d-office" }),
+  s("u07", "Peter Nwosu", ["church_office"], "church_office", { departmentId: "d-office" }),
   s("u08", "Joy Ibekwe", ["integration_admin"], "integration"),
   s("u09", "Tobi Martins", ["integration_team"], "integration"),
   s("u10", "Hannah Greene", ["integration_team"], "both"),
   s("u11", "Michael Otieno", ["welcome_lead"], null),
   s("u12", "Naomi Bello", ["welcome_team"], null),
-  s("u13", "Caleb Johnson", ["tkp_member"], null),
+  s("u13", "Caleb Johnson", ["tkp_member"], null, { memberNo: "TKP-00413", membershipDate: "2024-05-12", departmentId: "d-ushering" }),
   s("u14", "Deborah Alade", ["church_admin", "registrar"], null),
   // Grow (M8): the Registrar, the class teachers (Course Authors) and a grader
   s("u23", "Tolu Ajayi", ["registrar"], null),
@@ -97,10 +121,20 @@ export const STAFF: StaffRecord[] = [
   // Serve (M9): a Project Lead, the Figma's "Emmanuel K. · Project Lead"
   s("u27", "Emmanuel Kalu", ["project_lead"], null),
   // Events (M10): the Music department's leader, who owns 168 Hours of Praise, and the 168HOP team
-  s("u28", "Bisi Coker", ["department_leader"], null, { department: "Music" }),
-  s("u29", "Kunle Ojo", ["event_team"], null, { department: "Music" }),
-  s("u30", "Sola Adeniran", ["event_team"], null, { department: "Music" }),
-  s("u31", "Funmi Lawal", ["event_team"], null, { department: "Ushering" }),
+  s("u28", "Bisi Coker", ["department_leader", "hod"], null, { department: "Music", departmentId: "d-music", jobTitle: "Music Director" }),
+  s("u29", "Kunle Ojo", ["event_team"], null, { department: "Music", departmentId: "d-music" }),
+  s("u30", "Sola Adeniran", ["event_team"], null, { department: "Music", departmentId: "d-music" }),
+  s("u31", "Funmi Lawal", ["event_team"], null, { department: "Ushering", departmentId: "d-ushering" }),
+  // TKP Management 360 (PRD Dec 2026): the church office head (primary Super Admin), the COO
+  // (TKP 360 Admin), a HOD and a worker in Facilities, two sub-admins, and people still to register.
+  s("u50", "Adaeze Okonkwo", ["super_admin"], null, { jobTitle: "Church Office Head", departmentId: "d-office", startDate: "2019-03-01" }),
+  s("u51", "Victor Adeleke", ["coo"], null, { jobTitle: "Chief Operating Officer", departmentId: "d-office", startDate: "2021-06-14" }),
+  s("u52", "Ngozi Uche", ["hod"], null, { jobTitle: "Facilities Manager", departmentId: "d-facilities", startDate: "2022-01-10" }),
+  s("u53", "Tunji Bamidele", ["staff"], null, { jobTitle: "Maintenance Officer", departmentId: "d-facilities", startDate: "2023-09-04" }),
+  s("u54", "Ronke Fadipe", ["mgt_subadmin"], null, { jobTitle: "Burden Bearers Coordinator", departmentId: "d-welfare", mgtModules: ["burden"], mgtModulesSince: daysAgo(40), mgtModulesBy: "u51" }),
+  s("u55", "Seyi Oduya", ["mgt_subadmin"], null, { jobTitle: "Pastoral Care Secretary", departmentId: "d-pastoral", mgtModules: ["pastoral", "incidents"], mgtModulesSince: daysAgo(22), mgtModulesBy: "u51" }),
+  s("u56", "Kola Ibrahim", ["staff"], null, { jobTitle: "Media Assistant", departmentId: "d-media", password: "", lastSignInAt: null, createdAt: daysAgo(2), invite: { status: "sent", sentAt: daysAgo(2), expiresAt: daysAgo(-5), confirmedAt: null, sentBy: "u50" }, inviteToken: "demo-invite-kola" }),
+  s("u57", "Femi Ayodele", ["staff"], null, { jobTitle: "Driver", departmentId: "d-facilities", password: "", lastSignInAt: null, createdAt: daysAgo(11), invite: { status: "expired", sentAt: daysAgo(11), expiresAt: daysAgo(4), confirmedAt: null, sentBy: "u50" }, inviteToken: "demo-invite-femi" }),
   // A team role without a follow-up team (AC-04 message)
   s("u15", "Isaac Ward", ["integration_team"], null),
   // Signed in with a temporary password: must choose their own first (API-A7)

@@ -18,7 +18,7 @@ export const signatureKey = ["me", "signature"] as const;
  * person signs (as class teacher or parish pastor). Certificates already issued
  * keep the signature they were issued with.
  */
-export function SignaturePage() {
+export function SignaturePage({ embedded = false }: { embedded?: boolean } = {}) {
   const { member } = useAuth();
   const q = useQuery({ queryKey: signatureKey, queryFn: ({ signal }) => api.signature.get(signal) });
   const qc = useQueryClient();
@@ -55,7 +55,7 @@ export function SignaturePage() {
   const signature = q.data?.signature ?? null;
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="max-w-3xl space-y-7">
-      <PageHeader title="My Signature" />
+      {embedded ? null : <PageHeader title="My Signature" />}
       {q.isError ? <ErrorBanner>{q.error.message}</ErrorBanner> : null}
       {!q.data ? (
         <Skeleton className="h-64 w-full rounded-3xl" />

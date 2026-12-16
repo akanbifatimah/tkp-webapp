@@ -1,4 +1,4 @@
-import { hopPermissionsFor, type Answer, type MeResponse, type MyBlock, type TimeLogRow } from "@/features/hop/hop-types";
+import { hopPermissionsFor, shownInApp, type Answer, type MeResponse, type MyBlock, type TimeLogRow } from "@/features/hop/hop-types";
 import type { Result } from "./connect-api";
 import { db } from "./db";
 import { audit, clock, isErr, load, nameOf, no, notify, ok, positionLabel, slotOf, summaryOf } from "./hop-core";
@@ -21,7 +21,7 @@ function eventFor(u: StaffRecord) {
 export function getMe(u: StaffRecord, q: { at?: string } = {}, now = Date.now()): Result<MeResponse> {
   const e = eventFor(u);
   const me = e?.members.find((m) => m.userId === u.id && m.active) ?? null;
-  if (!e || !me) return ok({ event: null, member: null, roles: [], permissions: [], nextDuty: null, blocks: [] });
+  if (!e || !me) return ok({ event: null, member: null, roles: [], permissions: [], nextDuty: null, blocks: [], shownInApp: false });
   const t = clock(q.at, now);
   sweep(e, t);
   const visible = e.status !== "draft";
@@ -46,6 +46,7 @@ export function getMe(u: StaffRecord, q: { at?: string } = {}, now = Date.now())
     permissions: hopPermissionsFor(me.roles),
     nextDuty: next ? { blockId: next.id, startsAt: next.startsAt } : null,
     blocks,
+    shownInApp: shownInApp(e, t),
   });
 }
 

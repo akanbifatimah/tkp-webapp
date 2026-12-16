@@ -93,6 +93,13 @@ export type HopSettings = {
   /** Minutes before a duty that clock-in opens. Default 60. */
   clockInOpens: number;
   tempPasswordDays: number;
+  /**
+   * The Super Admin's switch (team feedback, Dec 2026): show 168 on the app's
+   * Home and menus. Off hides it for everyone, roster members included.
+   */
+  showInApp: boolean;
+  /** Hide 168 in the app on its own once the event has ended. */
+  hideAfterEnd: boolean;
   /** The wording of each email and push. Placeholders: {name}, {event}, {times}, {link}. */
   messages: Partial<Record<DeliveryKind, string>>;
 };
@@ -223,7 +230,15 @@ export type MeResponse = {
   permissions: HopPermission[];
   nextDuty: { blockId: string; startsAt: string } | null;
   blocks: MyBlock[];
+  /** Whether the app shows 168 on Home and in its menus (see `shownInApp`). */
+  shownInApp: boolean;
 };
+
+/** The app shows 168 unless the Super Admin turned it off, or it has ended and hides on its own. */
+export function shownInApp(e: { endsAt: string; settings: Partial<HopSettings> }, t: number): boolean {
+  if (e.settings.showInApp === false) return false;
+  return !((e.settings.hideAfterEnd ?? true) && t >= Date.parse(e.endsAt));
+}
 
 export type LiveResponse = {
   event: HopEventSummary;
@@ -254,6 +269,8 @@ export const DEFAULT_SETTINGS: HopSettings = {
   callPrompts: [60, 30],
   clockInOpens: 60,
   tempPasswordDays: 7,
+  showInApp: true,
+  hideAfterEnd: true,
   messages: {},
 };
 

@@ -2,6 +2,29 @@ import { env } from "./env";
 import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, SummaryResponse } from "@/features/events/live-types";
 import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
 import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
+import type { Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse } from "@/features/mgt/mgt-types";
+import type {
+  Department as PeopleDepartment,
+  DepartmentDetail,
+  DepartmentForm,
+  ImportPreview as MemberImportPreview,
+  ImportResult as MemberImportResult,
+  InviteResult,
+  MemberForm,
+  MemberRow,
+  NotificationsResponse,
+  PeopleUser,
+  PersonMatch,
+  Profile,
+  ProfileForm,
+  RoleCard,
+  SubAdmin,
+  TemplateForm,
+  UserForm,
+  UsersList,
+  UsersQuery,
+} from "@/features/people/people-types";
+import type { MgtModule, Permission } from "./permissions";
 import { session } from "./session";
 import type { Answer, Band as HopBand, Check as HopCheck, DeliveryRow, HopEventDetail, HopEventSummary, HopMemberRow, HopRole, HopSettings, ImportKind as HopImportKind, ImportPreview, InviteStatus, LiveResponse as HopLiveResponse, Match, MeResponse, MinisterStatus as HopMinisterStatus, Position as HopPosition, SlotInput, SlotView, TimeLogRow, TimeReport } from "@/features/hop/hop-types";
 import type {
@@ -279,6 +302,75 @@ export const api = {
   settings: {
     public: () => request<PublicSettings>("/settings/public"),
   },
+  /** Settings (PRD Dec 2026 §8.7) and the notification bell. */
+  me: {
+    profile: (signal?: AbortSignal) => request<Profile>("/me/profile", { signal }),
+    saveProfile: (body: ProfileForm) => request<Profile>("/me/profile", { method: "PUT", body }),
+    notifications: (signal?: AbortSignal) => request<NotificationsResponse>("/me/notifications", { signal }),
+    markRead: (body: { ids?: string[]; all?: boolean }) => request<NotificationsResponse>("/me/notifications/read", { body }),
+  },
+  /** User management, departments and members (PRD Dec 2026 §1–3). */
+  people: {
+    users: (q: UsersQuery, signal?: AbortSignal) => request<UsersList>("/people/users", { query: q, signal }),
+    check: (body: { email?: string; phone?: string }) => request<{ match: PersonMatch | null }>("/people/check", { body }),
+    invite: (body: UserForm & { existingId?: string }) => request<InviteResult>("/people/users", { body }),
+    update: (id: string, body: UserForm & { rowVer: number }) => request<{ user: PeopleUser }>(`/people/users/${id}`, { method: "PUT", body }),
+    resend: (id: string) => request<InviteResult>(`/people/users/${id}/resend`, { method: "POST" }),
+    revoke: (id: string) => request<{ user: PeopleUser }>(`/people/users/${id}/revoke`, { method: "POST" }),
+    deactivate: (id: string) => request<{ user: PeopleUser }>(`/people/users/${id}/deactivate`, { method: "POST" }),
+    reactivate: (id: string) => request<{ user: PeopleUser }>(`/people/users/${id}/reactivate`, { method: "POST" }),
+    resetLink: (id: string) => request<{ sentTo: string }>(`/people/users/${id}/reset-link`, { method: "POST" }),
+    reassign: (id: string, toId: string) => request<{ moved: number }>(`/people/users/${id}/reassign`, { body: { toId } }),
+    roles: (signal?: AbortSignal) => request<{ items: RoleCard[]; grantable: Permission[] }>("/people/roles", { signal }),
+    createRole: (body: TemplateForm) => request<{ id: string }>("/people/roles", { body }),
+    updateRole: (id: string, body: TemplateForm) => request<{ id: string }>(`/people/roles/${id}`, { method: "PUT", body }),
+    deleteRole: (id: string) => request<{ deleted: true }>(`/people/roles/${id}`, { method: "DELETE" }),
+    departments: (signal?: AbortSignal) => request<{ items: PeopleDepartment[]; canEdit: boolean }>("/people/departments", { signal }),
+    department: (id: string, signal?: AbortSignal) => request<DepartmentDetail>(`/people/departments/${id}`, { signal }),
+    createDepartment: (body: DepartmentForm) => request<PeopleDepartment>("/people/departments", { body }),
+    updateDepartment: (id: string, body: DepartmentForm & { rowVer: number }) => request<PeopleDepartment>(`/people/departments/${id}`, { method: "PUT", body }),
+    setDepartmentActive: (id: string, active: boolean) => request<PeopleDepartment>(`/people/departments/${id}/${active ? "reactivate" : "deactivate"}`, { method: "POST" }),
+    deleteDepartment: (id: string) => request<{ deleted: true }>(`/people/departments/${id}`, { method: "DELETE" }),
+    addToDepartment: (id: string, userIds: string[], primary = false) => request<{ added: number }>(`/people/departments/${id}/members`, { body: { userIds, primary } }),
+    removeFromDepartment: (id: string, userId: string) => request<{ removed: true }>(`/people/departments/${id}/members/${userId}`, { method: "DELETE" }),
+    mapCsv: (csv: string) => request<{ mapped: number; problems: string[] }>("/people/departments/map-csv", { body: { csv } }),
+    members: (signal?: AbortSignal) => request<{ items: MemberRow[] }>("/people/members", { signal }),
+    createMember: (body: MemberForm) => request<{ member: MemberRow; demoLink?: string }>("/people/members", { body }),
+    previewMembers: (csv: string) => request<MemberImportPreview>("/people/members/preview", { body: { csv } }),
+    importMembers: (csv: string, sendInvites: boolean) => request<MemberImportResult>("/people/members/import", { body: { csv, sendInvites } }),
+    inviteUnregistered: () => request<{ invited: number }>("/people/members/invite-unregistered", { method: "POST" }),
+    readInvite: (token: string) => request<{ fullName: string; email: string; expired: boolean }>(`/public/invites/${encodeURIComponent(token)}`),
+    acceptInvite: (token: string, password: string) => request<{ email: string }>(`/public/invites/${encodeURIComponent(token)}`, { body: { password } }),
+  },
+  /** Give an Item and My Donations (PRD Dec 2026 §8.4). */
+  give: {
+    offer: (body: OfferForm) => request<Offer>("/give", { body }),
+    mine: (signal?: AbortSignal) => request<{ items: Offer[] }>("/give/mine", { signal }),
+    answer: (id: string, answer: string) => request<Offer>(`/give/${id}/answer`, { body: { answer } }),
+  },
+  /** TKP Management 360 (PRD Dec 2026 §5, §8). */
+  mgt: {
+    overview: (signal?: AbortSignal) => request<MgtOverview>("/mgt/overview", { signal }),
+    offers: (q: OffersQuery, signal?: AbortSignal) => request<OffersList>("/mgt/offers", { query: q, signal }),
+    review: (id: string, body: { action: "accept" | "decline" | "ask" | "receive"; reason?: string; question?: string; location?: string; departmentId?: string | null; fundingSource?: string; maintainedBy?: string }) =>
+      request<Offer>(`/mgt/offers/${id}/review`, { body }),
+    stock: (signal?: AbortSignal) => request<StockResponse>("/mgt/stock", { signal }),
+    distribute: (body: DistributionForm) => request<StockResponse>("/mgt/stock/distributions", { body }),
+    assets: (signal?: AbortSignal) => request<{ items: Asset[] }>("/mgt/assets", { signal }),
+    incidents: (signal?: AbortSignal) => request<IncidentsList>("/mgt/incidents", { signal }),
+    report: (body: IncidentForm) => request<Incident>("/mgt/incidents", { body }),
+    updateIncident: (id: string, body: { status?: IncidentStatus; assigneeId?: string | null; note?: string }) => request<Incident>(`/mgt/incidents/${id}`, { method: "PUT", body }),
+    calendar: (signal?: AbortSignal) => request<CalendarResponse>("/mgt/calendar", { signal }),
+    tasks: (signal?: AbortSignal) => request<TasksResponse>("/mgt/tasks", { signal }),
+    createEntry: (body: EntryForm & { from: "calendar" | "tasks" }) => request<CalEntry>("/mgt/entries", { body }),
+    updateEntry: (id: string, body: EntryForm) => request<CalEntry>(`/mgt/entries/${id}`, { method: "PUT", body }),
+    deleteEntry: (id: string) => request<{ deleted: true }>(`/mgt/entries/${id}`, { method: "DELETE" }),
+    taskStatus: (id: string, action: "done" | "approve" | "reopen") => request<CalEntry>(`/mgt/entries/${id}/status`, { body: { action } }),
+    subadmins: (signal?: AbortSignal) => request<{ items: SubAdmin[] }>("/mgt/subadmins", { signal }),
+    addSubadmin: (personId: string, modules: MgtModule[]) => request<SubAdmin>("/mgt/subadmins", { body: { personId, modules } }),
+    updateSubadmin: (id: string, body: { modules?: MgtModule[]; active?: boolean }) => request<SubAdmin>(`/mgt/subadmins/${id}`, { method: "PUT", body }),
+  },
+
   dashboard: (signal?: AbortSignal) => request<DashboardResponse>("/dashboard", { signal }),
   admin: {
     users: (q: UserQuery, signal?: AbortSignal) => request<UsersResponse>("/admin/users", { query: q, signal }),

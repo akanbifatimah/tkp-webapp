@@ -38,8 +38,24 @@ const JourneyPage = lazy(() => import("@/features/connect/JourneyPage").then((m)
 const PhaseBoardPage = lazy(() => import("@/features/connect/PhaseBoardPage").then((m) => ({ default: m.PhaseBoardPage })));
 const MetricsPage = lazy(() => import("@/features/connect/MetricsPage").then((m) => ({ default: m.MetricsPage })));
 const DashboardPage = lazy(() => import("@/features/admin/DashboardPage").then((m) => ({ default: m.DashboardPage })));
-const UsersPage = lazy(() => import("@/features/admin/UsersPage").then((m) => ({ default: m.UsersPage })));
-const RolesPage = lazy(() => import("@/features/admin/RolesPage").then((m) => ({ default: m.RolesPage })));
+const PeopleUsersPage = lazy(() => import("@/features/people/UsersPage").then((m) => ({ default: m.UsersPage })));
+const DepartmentsPage = lazy(() => import("@/features/people/DepartmentsPage").then((m) => ({ default: m.DepartmentsPage })));
+const DepartmentDetailPage = lazy(() => import("@/features/people/DepartmentsPage").then((m) => ({ default: m.DepartmentDetailPage })));
+const MembersPage = lazy(() => import("@/features/people/MembersPage").then((m) => ({ default: m.MembersPage })));
+const InviteAcceptPage = lazy(() => import("@/features/people/InviteAcceptPage").then((m) => ({ default: m.InviteAcceptPage })));
+const SettingsLayout = lazy(() => import("@/features/account/SettingsPages").then((m) => ({ default: m.SettingsLayout })));
+const ProfilePage = lazy(() => import("@/features/account/SettingsPages").then((m) => ({ default: m.ProfilePage })));
+const SecurityPage = lazy(() => import("@/features/account/SettingsPages").then((m) => ({ default: m.SecurityPage })));
+const MgtOverviewPage = lazy(() => import("@/features/mgt/OverviewPage").then((m) => ({ default: m.MgtOverviewPage })));
+const TasksPage = lazy(() => import("@/features/mgt/CalendarPages").then((m) => ({ default: m.TasksPage })));
+const MgtCalendarPage = lazy(() => import("@/features/mgt/CalendarPages").then((m) => ({ default: m.CalendarPage })));
+const BurdenPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.BurdenPage })));
+const PastoralPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.PastoralPage })));
+const AssetsPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.AssetsPage })));
+const IncidentsPage = lazy(() => import("@/features/mgt/IncidentsPage").then((m) => ({ default: m.IncidentsPage })));
+const SubAdminsPage = lazy(() => import("@/features/mgt/SubAdminsPage").then((m) => ({ default: m.SubAdminsPage })));
+const GiveItemPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.GiveItemPage })));
+const MyDonationsPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.MyDonationsPage })));
 const AuditPage = lazy(() => import("@/features/admin/AuditPage").then((m) => ({ default: m.AuditPage })));
 const CellsPage = lazy(() => import("@/features/admin/CellsPage").then((m) => ({ default: m.CellsPage })));
 const ServicesPage = lazy(() => import("@/features/admin/ServicesPage").then((m) => ({ default: m.ServicesPage })));
@@ -143,8 +159,8 @@ function GrowIndex() {
   );
 }
 
-const page = (permission: Permission, element: React.ReactNode, kind: "connect" | "generic" = "generic") => (
-  <RequirePermission permission={permission} kind={kind}>
+const page = (permission: Permission, element: React.ReactNode, kind: "connect" | "generic" = "generic", anyOf?: Permission[]) => (
+  <RequirePermission permission={permission} kind={kind} anyOf={anyOf}>
     <Suspense fallback={loading}>{element}</Suspense>
   </RequirePermission>
 );
@@ -167,6 +183,15 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={null}>
         <HopConfirmPage />
+      </Suspense>
+    ),
+  },
+  {
+    // An invitation link (Management 360 PRD §1): confirm the account and choose a password.
+    path: "/invite/:token",
+    element: (
+      <Suspense fallback={null}>
+        <InviteAcceptPage />
       </Suspense>
     ),
   },
@@ -196,18 +221,78 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Landing /> },
       { path: "home", element: page("member.home", <MemberHomePage />) },
-      // Any signed-in staff member: their own signature for certificates.
-      { path: "account/signature", element: <Suspense fallback={loading}><SignaturePage /></Suspense> },
+      {
+        // Personal settings for everyone signed in: profile, password, and (for certificate signers) a signature.
+        path: "account",
+        element: (
+          <Suspense fallback={loading}>
+            <SettingsLayout />
+          </Suspense>
+        ),
+        children: [
+          { index: true, element: <Navigate to="settings" replace /> },
+          { path: "settings", element: <ProfilePage /> },
+          { path: "security", element: <SecurityPage /> },
+          { path: "signature", element: <SignaturePage embedded /> },
+        ],
+      },
+      {
+        // User Management (Management 360 PRD §1–3).
+        path: "people",
+        children: [
+          { index: true, element: <Navigate to="users" replace /> },
+          { path: "users", element: page("people.users", <PeopleUsersPage tab="staff" />) },
+          { path: "users/invites", element: page("people.users", <PeopleUsersPage tab="invites" />) },
+          { path: "users/roles", element: page("people.users", <PeopleUsersPage tab="roles" />) },
+          { path: "departments", element: page("people.departments.view", <DepartmentsPage />) },
+          { path: "departments/:id", element: page("people.departments.view", <DepartmentDetailPage />) },
+          { path: "members", element: page("people.members", <MembersPage />) },
+        ],
+      },
+      {
+        // TKP Management 360 (PRD Dec 2026 §8).
+        path: "mgt",
+        children: [
+          { index: true, element: page("mgt.view", <MgtOverviewPage />) },
+          { path: "tasks", element: page("mgt.view", <TasksPage />) },
+          { path: "calendar", element: page("mgt.calendar", <MgtCalendarPage />) },
+          { path: "burden", element: page("mgt.burden", <BurdenPage tab="offers" />, "generic", ["mgt.all"]) },
+          { path: "burden/stock", element: page("mgt.burden", <BurdenPage tab="stock" />, "generic", ["mgt.all"]) },
+          { path: "burden/give-outs", element: page("mgt.burden", <BurdenPage tab="giveouts" />, "generic", ["mgt.all"]) },
+          { path: "pastoral", element: page("mgt.pastoral", <PastoralPage />, "generic", ["mgt.all"]) },
+          { path: "assets", element: page("mgt.assets", <AssetsPage tab="register" />, "generic", ["mgt.all"]) },
+          { path: "assets/intake", element: page("mgt.assets", <AssetsPage tab="intake" />, "generic", ["mgt.all"]) },
+          { path: "incidents", element: page("mgt.incidents.report", <IncidentsPage />, "generic", ["mgt.incidents", "mgt.all"]) },
+          { path: "subadmins", element: page("mgt.subadmins", <SubAdminsPage />) },
+        ],
+      },
+      {
+        path: "give",
+        children: [
+          { index: true, element: page("give.item", <GiveItemPage />) },
+          { path: "mine", element: page("give.item", <MyDonationsPage />) },
+        ],
+      },
+      {
+        // Cell Mgt (was under Admin, PRD §8.1).
+        path: "cell-mgt",
+        children: [
+          { index: true, element: <Navigate to="cells" replace /> },
+          { path: "cells", element: page("config.cells", <CellsPage />) },
+          { path: "services", element: page("config.services", <ServicesPage />) },
+        ],
+      },
       { path: "dashboard", element: page("dashboard.view", <DashboardPage />) },
       {
         path: "admin",
         element: <Outlet />,
         children: [
           { index: true, element: <AdminIndex /> },
-          { path: "users", element: page("admin.users", <UsersPage />) },
-          { path: "roles", element: page("admin.users", <RolesPage />) },
-          { path: "cells", element: page("config.cells", <CellsPage />) },
-          { path: "services", element: page("config.services", <ServicesPage />) },
+          // Old addresses, moved in Dec 2026.
+          { path: "users", element: <Navigate to="/people/users" replace /> },
+          { path: "roles", element: <Navigate to="/people/users/roles" replace /> },
+          { path: "cells", element: <Navigate to="/cell-mgt/cells" replace /> },
+          { path: "services", element: <Navigate to="/cell-mgt/services" replace /> },
           { path: "audit", element: page("admin.audit", <AuditPage />) },
           { path: "settings", element: page("admin.settings", <SettingsPage />) },
         ],

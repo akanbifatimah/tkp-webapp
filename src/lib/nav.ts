@@ -1,6 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
+  Building2,
+  Gift,
+  MapPinned,
+  UsersRound,
   CalendarRange,
   Compass,
   Crown,
@@ -24,7 +28,7 @@ import type { Permission } from "./permissions";
  * and Connect the tabs are the live app's tabs (FI-07). Planned tabs stay hidden
  * until they are built.
  */
-export type NavTab = { label: string; to: string; permission: Permission; end?: boolean };
+export type NavTab = { label: string; to: string; permission: Permission; end?: boolean; /** Also shown for any of these. */ anyOf?: Permission[] };
 export type NavGroup = {
   id: string;
   step?: number;
@@ -163,18 +167,70 @@ export const NAV: NavGroup[] = [
   { id: "lead", step: 7, label: "Lead", icon: Crown, to: "/lead", permission: "lead.view", planned: true },
   { id: "go", step: 8, label: "Go", icon: Compass, to: "/go", permission: "go.view", planned: true },
   { id: "transform", step: 9, label: "Transform", icon: BookOpen, to: "/transform", permission: "transform.view", planned: true },
+  // TKP Management 360 (PRD Dec 2026): only for staff an admin has added.
+  {
+    id: "mgt",
+    label: "Management 360",
+    icon: Building2,
+    to: "/mgt",
+    permission: "mgt.view",
+    tabs: [
+      { label: "Overview", to: "/mgt", permission: "mgt.view", end: true },
+      { label: "Tasks", to: "/mgt/tasks", permission: "mgt.view" },
+      { label: "TKP 360 Calendar", to: "/mgt/calendar", permission: "mgt.calendar" },
+      { label: "Burden Bearers", to: "/mgt/burden", permission: "mgt.burden", anyOf: ["mgt.all"] },
+      { label: "Pastoral Care", to: "/mgt/pastoral", permission: "mgt.pastoral", anyOf: ["mgt.all"] },
+      { label: "Asset Register", to: "/mgt/assets", permission: "mgt.assets", anyOf: ["mgt.all"] },
+      { label: "Incidents", to: "/mgt/incidents", permission: "mgt.incidents.report", anyOf: ["mgt.incidents", "mgt.all"] },
+      { label: "Sub-admins", to: "/mgt/subadmins", permission: "mgt.subadmins" },
+    ],
+  },
+  {
+    id: "give",
+    label: "Give an Item",
+    icon: Gift,
+    to: "/give",
+    permission: "give.item",
+    tabs: [
+      { label: "Give an Item", to: "/give", permission: "give.item", end: true },
+      { label: "My Donations", to: "/give/mine", permission: "give.item" },
+    ],
+  },
+  // User management (PRD Dec 2026 §1–3)
+  {
+    id: "people",
+    label: "User Management",
+    icon: UsersRound,
+    to: "/people/users",
+    permission: "people.users",
+    anyTab: true,
+    tabs: [
+      { label: "Users and roles", to: "/people/users", permission: "people.users" },
+      { label: "Departments", to: "/people/departments", permission: "people.departments.view" },
+      { label: "Members", to: "/people/members", permission: "people.members" },
+    ],
+  },
+  // §8.1: the cell map and services, renamed from Admin.
+  {
+    id: "cell-mgt",
+    label: "Cell Mgt",
+    icon: MapPinned,
+    to: "/cell-mgt/cells",
+    permission: "config.cells",
+    anyTab: true,
+    tabs: [
+      { label: "Cells and ZIPs", to: "/cell-mgt/cells", permission: "config.cells" },
+      { label: "Services", to: "/cell-mgt/services", permission: "config.services" },
+    ],
+  },
   {
     id: "admin",
     label: "Admin",
     icon: ShieldCheck,
-    to: "/admin/users",
-    permission: "admin.users",
+    to: "/admin/audit",
+    permission: "admin.audit",
     anyTab: true,
     tabs: [
-      { label: "Users", to: "/admin/users", permission: "admin.users" },
-      { label: "Roles", to: "/admin/roles", permission: "admin.users" },
-      { label: "Cells and ZIPs", to: "/admin/cells", permission: "config.cells" },
-      { label: "Services", to: "/admin/services", permission: "config.services" },
       { label: "Audit Log", to: "/admin/audit", permission: "admin.audit" },
       { label: "Settings", to: "/admin/settings", permission: "admin.settings" },
     ],
@@ -185,7 +241,7 @@ export const NAV: NavGroup[] = [
 export function visibleNav(has: (p: Permission) => boolean): NavGroup[] {
   const out: NavGroup[] = [];
   for (const g of NAV) {
-    const tabs = g.tabs?.filter((t) => has(t.permission));
+    const tabs = g.tabs?.filter((t) => has(t.permission) || !!t.anyOf?.some(has));
     if (has(g.permission)) out.push({ ...g, tabs });
     else if (g.anyTab && tabs?.length) out.push({ ...g, to: tabs[0]!.to, tabs });
   }

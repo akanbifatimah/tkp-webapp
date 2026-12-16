@@ -2,6 +2,7 @@ import { HttpResponse, delay } from "msw";
 import { env } from "@/lib/env";
 import { db } from "./db";
 import type { StaffRecord } from "./seed/staff";
+import { extrasFor } from "./people-api";
 
 /** Full URL pattern under the API base, e.g. path("/me"). */
 export const path = (p: string) => `${env.apiBaseUrl}${p}`;
@@ -71,4 +72,7 @@ export const toMember = (u: StaffRecord) => ({
   connectTeam: u.connectTeam,
   isTeamAdmin: u.roles.some((r) => r === "church_office_admin" || r === "integration_admin"),
   mustChangePassword: db.enforceTempPassword && u.mustChangePassword,
+  /** From role templates, TKP 360 modules and heading a department (PRD Dec 2026 §1). */
+  extraPermissions: extrasFor(u),
+  photo: u.photo ?? null,
 });

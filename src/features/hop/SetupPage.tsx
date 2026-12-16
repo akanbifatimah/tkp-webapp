@@ -2,6 +2,7 @@ import { Copy, Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { Chip } from "@/components/ui/Chip";
 import { Card } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { CheckRow } from "@/features/events/event-parts";
@@ -10,7 +11,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { StartYear } from "./HopLayout";
 import { useHopMutation } from "./hop-queries";
-import type { DeliveryKind, HopSettings } from "./hop-types";
+import { shownInApp, type DeliveryKind, type HopSettings } from "./hop-types";
 import { errText, Notice, useHop } from "./hop-ui";
 import { BandsCard, PositionsCard } from "./setup-parts";
 
@@ -61,6 +62,7 @@ export function SetupPage() {
         <Button loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => toast.show("Saved.") })}>Save</Button>
       </Card>
       <div className="space-y-5">
+        {canCreate ? <InAppCard /> : null}
         <PositionsCard />
         <BandsCard />
         <Card className="space-y-3 p-5">
@@ -79,6 +81,43 @@ export function SetupPage() {
         </Dialog>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The Super Admin's switch for the app (team feedback, Dec 2026): what happens to
+ * 168 on members' phones once December is over. Saves on its own.
+ */
+function InAppCard() {
+  const { event, at } = useHop();
+  const toast = useToast();
+  const m = useHopMutation((settings: Partial<HopSettings>) => api.hop.update(event.id, { settings, rowVer: event.rowVer }));
+  const show = event.settings.showInApp ?? true;
+  const auto = event.settings.hideAfterEnd ?? true;
+  const shown = shownInApp(event, at ? Date.parse(at) : Date.now());
+  const set = (settings: Partial<HopSettings>, done: string) => m.mutate(settings, { onSuccess: () => toast.show(done) });
+  return (
+    <Card className="space-y-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-xl font-semibold text-maroon-900">In the app</h2>
+        <Chip tone={shown ? "ok" : "neutral"}>{shown ? "Showing now" : "Hidden now"}</Chip>
+      </div>
+      <CheckRow
+        checked={show}
+        disabled={m.isPending}
+        onChange={(v) => set({ showInApp: v }, v ? "168 shows in the app again." : "168 is hidden in the app.")}
+        label="Show 168 Hours of Praise in the app"
+        hint="The card on Home and the menu entry. Turn it off to hide it from everyone, roster members included."
+      />
+      <CheckRow
+        checked={auto}
+        disabled={m.isPending || !show}
+        onChange={(v) => set({ hideAfterEnd: v }, v ? "168 will hide itself after the event." : "168 will stay in the app after the event.")}
+        label="Hide it automatically when the event ends"
+        hint={`After ${new Date(event.endsAt).toLocaleString(undefined, { timeZone: event.timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}, church time.`}
+      />
+      {m.error ? <Notice tone="crit">{errText(m.error)}</Notice> : null}
+    </Card>
   );
 }
 

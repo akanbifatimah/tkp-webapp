@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useOutlet } from "react-router";
 import { Logo } from "@/components/ui/Logo";
 import { cn } from "@/lib/cn";
-import { useAuth } from "@/features/auth/auth";
-import { ROLE_LABEL } from "@/lib/permissions";
-import { formatLongDay, greeting } from "@/lib/time";
 import { IdleGuard } from "./IdleGuard";
 import { useSidebarCollapsed } from "./rail";
 import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
 
 /**
  * Figma "TKP Hub" layout: full-height maroon sidebar flush against the cream
@@ -103,31 +101,11 @@ export function AppShell() {
         id="main"
         className="min-h-[calc(100svh-4rem)] min-w-0 flex-1 bg-cream-100 lg:min-h-svh"
       >
-        <TopStrip />
+        <TopBar />
         <div key={pathname} className="px-4 pt-2 pb-12 sm:px-6 lg:px-10">
           {outlet}
         </div>
       </main>
-    </div>
-  );
-}
-
-/** Greeting, church-time date and who is signed in. */
-function TopStrip() {
-  const { member, activeRole } = useAuth();
-  const first = member?.fullName.split(" ")[0];
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:px-10 lg:pt-7">
-      <p className="text-sm font-semibold text-muted">
-        {greeting()}
-        {first ? `, ${first}` : ""} · <span className="text-maroon-700">{formatLongDay(new Date())}</span>
-      </p>
-      {activeRole ? (
-        <span className="hidden items-center gap-2 rounded-full border border-line bg-white py-1 pr-3 pl-1 text-xs font-bold text-maroon-800 sm:inline-flex">
-          <span className="rounded-full bg-maroon-100 px-2 py-0.5 text-maroon-700">{ROLE_LABEL[activeRole]}</span>
-          {member?.fullName}
-        </span>
-      ) : null}
     </div>
   );
 }

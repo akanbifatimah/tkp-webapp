@@ -44,6 +44,8 @@ export function DemoAccounts({ onPick }: { onPick: (email: string, password: str
                   <span className="font-bold text-ink">{s.fullName}</span>
                   <span className="text-right text-xs font-semibold text-muted">
                     {s.roles.map((r) => ROLE_LABEL[r]).join(" + ")}
+                    {s.mgtModules?.length ? ` (${s.mgtModules.join(", ")})` : ""}
+                    {s.invite && s.invite.status !== "confirmed" ? ` · invitation ${s.invite.status}, open /invite/${s.inviteToken}` : ""}
                     {s.isActive ? "" : " · inactive"}
                     {s.mustChangePassword ? " · temporary password" : ""}
                     {!s.connectTeam && (s.roles.includes("integration_team") || s.roles.includes("church_office")) ? " · no team" : ""}

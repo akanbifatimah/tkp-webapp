@@ -1,8 +1,7 @@
 import { Clock, Music } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { Button } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
 import { EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { Field, inputClass, selectClass } from "@/features/admin/parts";
 import { fromZoneLocal, toZoneLocal, zoneDay, zoneTime } from "@/features/events/event-time";
@@ -34,6 +33,7 @@ const EVENT_KEY = "tkp.hop.event";
 const AT_KEY = "tkp.hop.practiceAt";
 
 export function HopLayout() {
+  const { pathname } = useLocation();
   const list = useHopEvents();
   const [chosen, setChosen] = useState(() => localStorage.getItem(EVENT_KEY) ?? "");
   const items = list.data?.items ?? [];
@@ -91,7 +91,6 @@ export function HopLayout() {
                   </select>
                 </label>
               ) : null}
-              {env.useMocks ? <PracticeTime tz={e.timeZone} at={at} setAt={setAt} startsAt={e.startsAt} /> : null}
             </>
           }
         />
@@ -109,6 +108,7 @@ export function HopLayout() {
             </NavLink>
           ))}
         </nav>
+        {env.useMocks && CLOCK_TABS.includes(pathname) ? <DemoClock tz={e.timeZone} at={at} setAt={setAt} startsAt={e.startsAt} /> : null}
         <Suspense fallback={<Skeleton className="h-100 w-full rounded-3xl" />}>
           <Outlet />
         </Suspense>
@@ -117,29 +117,51 @@ export function HopLayout() {
   );
 }
 
-/** Demo only: see the module as it will be at another moment (the event is on 24 December). */
-function PracticeTime({ tz, at, setAt, startsAt }: { tz: string; at: string | undefined; setAt: (v: string | undefined) => void; startsAt: string }) {
-  // The first evening, a slot with a double booking, and the slots with no Duty Manager.
-  const presets = [75, 30 * 60 + 20, 140 * 60 + 10].map((min) => new Date(Date.parse(startsAt) + min * 60_000).toISOString());
+/** The tabs whose content depends on the time; the demo clock shows only there. */
+const CLOCK_TABS = ["/hop", "/hop/live", "/hop/approvals", "/hop/hours"];
+
+/**
+ * Demo only (mock data): see the module as it will be at another moment, since
+ * nothing is live until 24 December. It changes My schedule (clock-in), Now and
+ * next, Approvals and Hours, so it shows on those tabs only.
+ */
+function DemoClock({ tz, at, setAt, startsAt }: { tz: string; at: string | undefined; setAt: (v: string | undefined) => void; startsAt: string }) {
+  const presets: [string, number][] = [
+    ["First evening", 75],
+    ["A double booking", 30 * 60 + 20],
+    ["No Duty Manager", 140 * 60 + 10],
+  ];
   return (
-    <div className={cn("flex flex-wrap items-center gap-2 rounded-2xl px-3 py-1.5 ring-1", at ? "bg-gold-100 ring-gold-300" : "bg-white ring-line")}>
-      <Clock className="size-4 text-maroon-700" aria-hidden />
-      <label className="text-xs font-bold text-muted" htmlFor="hop-at">
-        Practise at
-      </label>
-      <input id="hop-at" type="datetime-local" value={at ? toZoneLocal(at, tz) : ""} onChange={(x) => setAt(x.target.value ? fromZoneLocal(x.target.value, tz) : undefined)} className="h-8 rounded-lg border border-line px-2 text-sm" />
-      {presets.map((p) => (
-        <button key={p} type="button" onClick={() => setAt(p)} className="rounded-lg px-2 py-1 text-xs font-bold text-maroon-700 hover:bg-cream-100">
-          {zoneDay(p, tz)} {zoneTime(p, tz)}
-        </button>
-      ))}
-      {at ? (
-        <button type="button" onClick={() => setAt(undefined)} className="rounded-lg px-2 py-1 text-xs font-bold text-crit hover:bg-crit-soft">
-          Real time
-        </button>
-      ) : (
-        <Chip tone="neutral">Real time</Chip>
-      )}
+    <div className={cn("space-y-2 rounded-2xl px-4 py-3 ring-1", at ? "bg-gold-100 ring-gold-300" : "bg-white ring-line")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Clock className="size-4 text-maroon-700" aria-hidden />
+        <label className="text-sm font-bold text-ink" htmlFor="hop-at">
+          Demo clock
+        </label>
+        <input id="hop-at" type="datetime-local" value={at ? toZoneLocal(at, tz) : ""} onChange={(x) => setAt(x.target.value ? fromZoneLocal(x.target.value, tz) : undefined)} className="h-8 rounded-lg border border-line bg-white px-2 text-sm" />
+        {presets.map(([label, min]) => {
+          const p = new Date(Date.parse(startsAt) + min * 60_000).toISOString();
+          return (
+            <button key={label} type="button" onClick={() => setAt(p)} title={`${zoneDay(p, tz)} ${zoneTime(p, tz)}`} className={cn("rounded-lg px-2 py-1 text-xs font-bold hover:bg-cream-100", at === p ? "bg-maroon-700 text-cream-50 hover:bg-maroon-700" : "text-maroon-700")}>
+              {label}
+            </button>
+          );
+        })}
+        {at ? (
+          <button type="button" onClick={() => setAt(undefined)} className="rounded-lg px-2 py-1 text-xs font-bold text-crit hover:bg-crit-soft">
+            Back to real time
+          </button>
+        ) : null}
+      </div>
+      <p className="text-xs text-muted">
+        {at ? (
+          <>
+            <span className="font-bold text-ink">Showing 168 as if it&apos;s {zoneDay(at, tz)}, {zoneTime(at, tz)}.</span> Only for demos: it moves the time on My schedule, Now and next, Approvals and Hours. Members never see it.
+          </>
+        ) : (
+          "Only for demos: nothing is live until the event starts, so pick a moment to see My schedule, Now and next, Approvals and Hours as they'll be then."
+        )}
+      </p>
     </div>
   );
 }

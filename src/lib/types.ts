@@ -1,4 +1,4 @@
-import type { ConnectTeam, Role } from "./permissions";
+import type { ConnectTeam, Permission, Role } from "./permissions";
 
 /** The signed-in person (TKP Connect API-A8, extended with roles[] for the PRD's role switcher). */
 export type Member = {
@@ -10,6 +10,9 @@ export type Member = {
   connectTeam: ConnectTeam | null;
   isTeamAdmin: boolean;
   mustChangePassword: boolean;
+  /** Permissions on top of their roles: role templates, TKP 360 modules, heading a department. */
+  extraPermissions?: Permission[];
+  photo?: string | null;
 };
 
 /** Settings any visitor to the sign-in page may see. */

@@ -140,7 +140,7 @@ const LINKS: QuickLink[] = [
   { label: "Log Follow-Up", to: "/connect/log", icon: NotebookPen, permission: "connect.log.view", tone: "bg-[#e9e3fb] text-[#6a4fc4]" },
   { label: "LCM Metrics", to: "/welcome/lcm", icon: MapIcon, permission: "welcome.lcm.view", tone: "bg-[#d6f3ee] text-[#167a6b]" },
   { label: "Scripts", to: "/connect/scripts", icon: MessageSquareText, permission: "connect.scripts.view", tone: "bg-[#f3e1dc] text-maroon-600" },
-  { label: "Users", to: "/admin/users", icon: UserCog, permission: "admin.users", tone: "bg-[#e3ecfd] text-[#3563c9]" },
+  { label: "Users", to: "/people/users", icon: UserCog, permission: "people.users", tone: "bg-[#e3ecfd] text-[#3563c9]" },
   { label: "Audit Log", to: "/admin/audit", icon: ScrollText, permission: "admin.audit", tone: "bg-maroon-100 text-maroon-700" },
   { label: "Settings", to: "/admin/settings", icon: Settings, permission: "admin.settings", tone: "bg-cream-300 text-maroon-800" },
 ];
@@ -429,7 +429,7 @@ function Accounts({ a }: { a: NonNullable<DashboardResponse["accounts"]> }) {
     <Card className="h-full">
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-maroon-950">Accounts</h2>
-        <Link to="/admin/users" className="flex items-center gap-1 text-sm font-bold text-maroon-700 hover:text-maroon-600">
+        <Link to="/people/users" className="flex items-center gap-1 text-sm font-bold text-maroon-700 hover:text-maroon-600">
           Manage users <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>

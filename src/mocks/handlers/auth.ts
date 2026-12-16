@@ -24,7 +24,8 @@ export const authHandlers = [
     const body = (await request.json().catch(() => null)) as { email?: string; password?: string; deviceToken?: string } | null;
     const email = body?.email?.trim().toLowerCase() ?? "";
     const user = db.staff.find((u) => u.email === email);
-    if (!user || !user.isActive || body?.password !== user.password) {
+    // No self sign-up (PRD Dec 2026 §1): an invited person can't sign in until they confirm the invitation.
+    if (!user || !user.isActive || !user.password || body?.password !== user.password) {
       audit(null, "sign_in_failed", email || null);
       return fail(401, "INVALID_CREDENTIALS", INVALID);
     }

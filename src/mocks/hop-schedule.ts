@@ -54,6 +54,8 @@ export function updateEvent(u: StaffRecord, id: string, b: { name?: string; star
   const e = c.e;
   if (b.rowVer !== e.rowVer) return no(409, "CONFLICT", CHANGED);
   const s = { ...e.settings, ...b.settings };
+  const visibility = (["showInApp", "hideAfterEnd"] as const).some((k) => b.settings?.[k] !== undefined && b.settings[k] !== (e.settings[k] ?? true));
+  if (visibility && !permissionsFor(u.roles).has("hop.create")) return no(403, "FORBIDDEN", "Only the Super Admin or Church Admin can show or hide 168 in the app.");
   const bad = (xs: number[]) => !Array.isArray(xs) || xs.some((n) => !Number.isFinite(n) || n < 0 || n > 10_080);
   if (bad(s.memberReminders) || bad(s.callPrompts) || bad([s.clockInOpens]) || !(s.tempPasswordDays >= 1 && s.tempPasswordDays <= 30))
     return no(422, "VALIDATION_FAILED", "Check the settings: minutes from 0 to 10,080, and a password lifetime of 1 to 30 days.");

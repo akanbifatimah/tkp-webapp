@@ -31,15 +31,18 @@ export const CHANGE_PASSWORD_PATH = "/account/password";
  */
 export function RequirePermission({
   permission,
+  anyOf,
   kind = "generic",
   children,
 }: {
   permission: Permission;
+  /** Also allowed with any of these. */
+  anyOf?: Permission[];
   kind?: "connect" | "generic";
   children: ReactNode;
 }) {
   const { has } = useAuth();
-  if (!has(permission)) return <AccessDenied kind={kind} />;
+  if (!has(permission) && !anyOf?.some(has)) return <AccessDenied kind={kind} />;
   return <>{children}</>;
 }
 

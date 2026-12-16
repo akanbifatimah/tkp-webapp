@@ -141,19 +141,19 @@ describe("landing and navigation", () => {
       const perms = permissionsFor([role]);
       return visibleNav((p) => perms.has(p)).find((g) => g.id === "admin");
     };
-    expect(nav("tech_admin")?.tabs?.map((t) => t.label)).toEqual(["Users", "Roles", "Cells and ZIPs", "Services", "Audit Log", "Settings"]);
+    expect(nav("tech_admin")?.tabs?.map((t) => t.label)).toEqual(["Audit Log", "Settings"]);
     expect(nav("tech_team")?.tabs?.map((t) => t.label)).toEqual(["Audit Log"]);
     expect(nav("tech_team")?.to).toBe("/admin/audit");
     expect(nav("lead_pastor")).toBeUndefined();
   });
 
-  it("M7: Church Admin keeps services and the cell map; the integration lead keeps the cell map", () => {
+  it("M7: Church Admin keeps services and the cell map (now under Cell Mgt); the integration lead keeps the cell map", () => {
     const nav = (role: Role) => {
       const perms = permissionsFor([role]);
-      return visibleNav((p) => perms.has(p)).find((g) => g.id === "admin");
+      return visibleNav((p) => perms.has(p)).find((g) => g.id === "cell-mgt");
     };
     expect(nav("church_admin")?.tabs?.map((t) => t.label)).toEqual(["Cells and ZIPs", "Services"]);
-    expect(nav("church_admin")?.to).toBe("/admin/cells");
+    expect(nav("church_admin")?.to).toBe("/cell-mgt/cells");
     expect(nav("integration_admin")?.tabs?.map((t) => t.label)).toEqual(["Cells and ZIPs"]);
     for (const r of ["tech_team", "lead_pastor", "church_office_admin", "integration_team", "welcome_lead", "welcome_team"] as Role[]) {
       expect(can(r, "config.cells")).toBe(false);

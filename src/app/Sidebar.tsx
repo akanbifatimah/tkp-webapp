@@ -1,4 +1,4 @@
-import { ChevronDown, FlaskConical, KeyRound, LogOut, PanelLeftClose, PanelLeftOpen, Signature } from "lucide-react";
+import { ChevronDown, FlaskConical, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router";
@@ -218,7 +218,9 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
     .slice(0, 2)
     .join("");
 
-  const avatar = (
+  const avatar = member.photo ? (
+    <img src={member.photo} alt="" className="size-10 shrink-0 rounded-full object-cover ring-2 ring-gold-400/60" />
+  ) : (
     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br from-gold-300 to-gold-600 font-display text-sm font-bold text-maroon-950">
       {initials}
     </span>
@@ -233,14 +235,9 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
             {avatar}
           </span>
         </RailTooltip>
-        <RailTooltip label="My Signature" enabled>
-          <NavLink to="/account/signature" onClick={onNavigate} aria-label="My Signature" className={iconButton}>
-            <Signature className="size-4.5" />
-          </NavLink>
-        </RailTooltip>
-        <RailTooltip label="Change password" enabled>
-          <NavLink to="/account/password" onClick={onNavigate} aria-label="Change password" className={iconButton}>
-            <KeyRound className="size-4.5" />
+        <RailTooltip label="Settings" enabled>
+          <NavLink to="/account/settings" onClick={onNavigate} aria-label="Settings" className={iconButton}>
+            <Settings className="size-4.5" />
           </NavLink>
         </RailTooltip>
         <RailTooltip label="Sign out" enabled>
@@ -260,14 +257,9 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
           <span className="block truncate text-sm font-bold text-cream-50">{member.fullName}</span>
           <span className="block truncate text-xs text-cream-100/60">{ROLE_LABEL[activeRole]}</span>
         </span>
-        <Tooltip label="My Signature">
-          <NavLink to="/account/signature" onClick={onNavigate} aria-label="My Signature" className={iconButton}>
-            <Signature className="size-4.5" />
-          </NavLink>
-        </Tooltip>
-        <Tooltip label="Change password">
-          <NavLink to="/account/password" onClick={onNavigate} aria-label="Change password" className={iconButton}>
-            <KeyRound className="size-4.5" />
+        <Tooltip label="Settings">
+          <NavLink to="/account/settings" onClick={onNavigate} aria-label="Settings" className={iconButton}>
+            <Settings className="size-4.5" />
           </NavLink>
         </Tooltip>
         <Tooltip label="Sign out">

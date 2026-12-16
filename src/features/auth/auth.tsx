@@ -187,6 +187,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const perms = activeRole ? permissionsFor([activeRole]) : new Set<Permission>();
     // 168HOP access comes from the roster, not from a job role: being on it shows the module whatever role is chosen (§26).
     if (member?.roles.includes("hop_member")) perms.add("hop.view");
+    // Templates, TKP 360 modules and heading a department apply whatever role is chosen (PRD Dec 2026 §1).
+    for (const p of member?.extraPermissions ?? []) perms.add(p);
     return {
       status: !hasToken ? "signed-out" : member ? "signed-in" : me.isError ? "signed-out" : "loading",
       member,

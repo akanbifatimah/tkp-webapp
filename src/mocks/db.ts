@@ -20,6 +20,7 @@ import { seedQr, type QrRecord, type QrScanRow } from "./seed/qr";
 import { seedServices, type ServiceRecord } from "./seed/services";
 import { seedHop, type HopEventRecord } from "./seed/hop";
 import { STAFF, type StaffRecord } from "./seed/staff";
+import { seedMgt } from "./seed/mgt";
 
 /**
  * In-memory mock database. It resets on every page load.
@@ -91,6 +92,8 @@ const staff = STAFF.map((s) => ({ ...s, roles: [...s.roles] })) as StaffRecord[]
 
 export const db = {
   staff,
+  /** User management and TKP Management 360 (PRD Dec 2026): templates, departments, notifications, gifts, stock, incidents, calendar. */
+  mgt: seedMgt(),
   /** 168HOP (docs/API.md §26). Seeding also adds the 168HOP-only accounts to `staff`. */
   hopEvents: seedHop(staff) as HopEventRecord[],
   audit: seedAudit(staff, seeded.records) as AuditRow[],
