@@ -345,6 +345,7 @@ export function getSettings(u: StaffRecord): Result<{ settings: AdminSettings }>
       idleMinutes: s.idleMinutes,
       forcePasswordChange: db.enforceTempPassword,
       auditRetentionDays: s.auditRetentionDays,
+      church: { ...s.church },
       mfaForStaff: db.mfaForStaff,
       timeZone: CHURCH_TZ,
       rowVer: s.rowVer,
@@ -370,6 +371,23 @@ export function updateSettings(u: StaffRecord, input: Partial<SettingsInput>): R
   if (!IDLE_CHOICES.includes(input.idleMinutes as (typeof IDLE_CHOICES)[number])) fields.idleMinutes = ["Choose 15, 30 or 60 minutes"];
   if (!RETENTION_CHOICES.includes(input.auditRetentionDays as (typeof RETENTION_CHOICES)[number])) fields.auditRetentionDays = ["Choose a retention period"];
   if (typeof input.forcePasswordChange !== "boolean") fields.forcePasswordChange = ["Choose on or off"];
+  const c = input.church ?? s.church;
+  const church = {
+    name: (c.name ?? "").trim(),
+    address: (c.address ?? "").trim().replace(/\s*\n\s*/g, ", "),
+    ein: (c.ein ?? "").trim(),
+    email: (c.email ?? "").trim().toLowerCase(),
+    signer: (c.signer ?? "").trim(),
+  };
+  if (church.name.length < 2) fields["church.name"] = ["Enter the church's legal name"];
+  else if (church.name.length > 120) fields["church.name"] = ["That name is too long"];
+  if (church.address.length < 5) fields["church.address"] = ["Enter the church's mailing address"];
+  else if (church.address.length > 200) fields["church.address"] = ["That address is too long"];
+  // The placeholder may stay until TKP sends the real number; anything else must be a real EIN.
+  if (church.ein !== s.church.ein && !/^\d{2}-\d{7}$/.test(church.ein)) fields["church.ein"] = ["Enter the EIN as 12-3456789"];
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(church.email)) fields["church.email"] = ["Enter a valid email address"];
+  if (church.signer.length < 2) fields["church.signer"] = ["Enter who signs the statements"];
+  else if (church.signer.length > 80) fields["church.signer"] = ["That name is too long"];
   if (Object.keys(fields).length) return no(422, "VALIDATION_FAILED", Object.values(fields)[0]![0]!, fields);
 
   const before = {
@@ -378,6 +396,11 @@ export function updateSettings(u: StaffRecord, input: Partial<SettingsInput>): R
     idleMinutes: s.idleMinutes,
     forcePasswordChange: db.enforceTempPassword,
     auditRetentionDays: s.auditRetentionDays,
+    churchName: s.church.name,
+    churchAddress: s.church.address,
+    churchEin: s.church.ein,
+    churchEmail: s.church.email,
+    statementSigner: s.church.signer,
   };
   const after = {
     resetContact,
@@ -385,10 +408,15 @@ export function updateSettings(u: StaffRecord, input: Partial<SettingsInput>): R
     idleMinutes: input.idleMinutes!,
     forcePasswordChange: input.forcePasswordChange!,
     auditRetentionDays: input.auditRetentionDays!,
+    churchName: church.name,
+    churchAddress: church.address,
+    churchEin: church.ein,
+    churchEmail: church.email,
+    statementSigner: church.signer,
   };
   const diff = pickChanged(before, after);
   if (Object.keys(diff.after).length) {
-    Object.assign(s, { resetContact, resetRelay, idleMinutes: after.idleMinutes, auditRetentionDays: after.auditRetentionDays });
+    Object.assign(s, { resetContact, resetRelay, idleMinutes: after.idleMinutes, auditRetentionDays: after.auditRetentionDays, church });
     db.enforceTempPassword = after.forcePasswordChange;
     s.rowVer++;
     s.updatedAt = new Date().toISOString();

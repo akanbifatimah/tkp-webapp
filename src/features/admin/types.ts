@@ -1,4 +1,5 @@
 import type { ConnectTeam, Role } from "@/lib/permissions";
+import type { ChurchDetails } from "@/features/mgt/mgt-types";
 import type { Paged } from "@/lib/types";
 
 /** M6 Admin: the shapes in docs/API.md §7. */
@@ -87,6 +88,8 @@ export type AdminSettings = {
   /** TKP Connect API-A7: temporary passwords must be replaced at first sign-in. */
   forcePasswordChange: boolean;
   auditRetentionDays: number;
+  /** Printed on giving statements and tax receipts (PRD §8.6). */
+  church: ChurchDetails;
   /** Read-only facts shown on the page. */
   mfaForStaff: boolean;
   timeZone: string;
@@ -95,7 +98,7 @@ export type AdminSettings = {
   updatedBy: string | null;
 };
 
-export type SettingsInput = Pick<AdminSettings, "resetContact" | "resetRelay" | "idleMinutes" | "forcePasswordChange" | "auditRetentionDays" | "rowVer">;
+export type SettingsInput = Pick<AdminSettings, "resetContact" | "resetRelay" | "idleMinutes" | "forcePasswordChange" | "auditRetentionDays" | "church" | "rowVer">;
 
 /* ----------------------------------------------------------------- dashboard */
 

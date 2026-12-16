@@ -379,11 +379,17 @@ export type AnnouncementsResponse = { feed: Announcement[]; manage: Announcement
 
 /* ------------------------------------- giving statements and tax receipts (§8.6) */
 
-/** The church's details on statements and receipts. Fictional until TKP sends the real ones. */
-export const CHURCH = {
+/** The church's details on statements and receipts. Edited in Admin › Settings. */
+export type ChurchDetails = { name: string; address: string; ein: string; email: string; signer: string };
+
+/** The EIN shown until the real one is saved in Settings. */
+export const EIN_PLACEHOLDER = "XX-XXXXXXX";
+
+/** Starting values for the church's details. Fictional until TKP sends the real ones. */
+export const CHURCH: ChurchDetails = {
   name: "The King's Palace",
   address: "1200 Palace Way, Houston, TX 77002",
-  ein: "XX-XXXXXXX",
+  ein: EIN_PLACEHOLDER,
   email: "office@tkp.example",
   signer: "Church Office",
 };

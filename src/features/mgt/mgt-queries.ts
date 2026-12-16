@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/Toast";
 import { api, ApiError } from "@/lib/api";
 import { errMessage } from "@/features/people/people-queries";
-import type { OffersQuery } from "./mgt-types";
+import { CHURCH, type ChurchDetails, type OffersQuery } from "./mgt-types";
 
 export const mgtKeys = {
   overview: ["mgt", "overview"] as const,
@@ -51,4 +51,10 @@ export function useMgtMutation<V, R>(fn: (v: V) => Promise<R>) {
       if (!(e instanceof ApiError && e.fields)) toast.show(errMessage(e), { tone: "crit", ms: 6000 });
     },
   });
+}
+
+/** The church's details from Admin › Settings, for statements and receipts. Falls back to the starting values while loading. */
+export function useChurch(): ChurchDetails {
+  const q = useQuery({ queryKey: ["settings", "public"], queryFn: api.settings.public, staleTime: 60_000 });
+  return q.data?.church ?? CHURCH;
 }

@@ -228,6 +228,20 @@ describe("settings", () => {
     expect(!r.ok && Object.keys(r.fields ?? {}).sort()).toEqual(["idleMinutes", "resetContact"]);
   });
 
+  it("saves the church details for statements, checks the EIN, and audits the change", () => {
+    const s = getSettings(user(TECH));
+    if (!s.ok) throw new Error();
+    const cur = s.body.settings;
+    expect(cur.church.ein).toBe("XX-XXXXXXX");
+    // The placeholder may stay while other details change.
+    const bad = updateSettings(user(TECH), { ...cur, church: { ...cur.church, ein: "123", email: "nope" } });
+    expect(!bad.ok && Object.keys(bad.fields ?? {}).sort()).toEqual(["church.ein", "church.email"]);
+    const r = updateSettings(user(TECH), { ...cur, church: { ...cur.church, name: "The King's Palace Church", ein: "74-1234567" } });
+    expect(r.ok && r.body.settings.church).toMatchObject({ name: "The King's Palace Church", ein: "74-1234567" });
+    expect(db.settings.church.ein).toBe("74-1234567");
+    expect(db.audit[0]).toMatchObject({ action: "settings.update", meta: { after: { churchEin: "74-1234567", churchName: "The King's Palace Church" } } });
+  });
+
   it("the temporary-password switch drives API-A7", () => {
     const s = getSettings(user(TECH));
     if (!s.ok) throw new Error();

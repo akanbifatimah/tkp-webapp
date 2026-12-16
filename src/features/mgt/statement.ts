@@ -1,4 +1,4 @@
-import { CHURCH, CONDITION_LABEL, DESTINATION_LABEL, type Offer, type StatementGift } from "./mgt-types";
+import { CONDITION_LABEL, DESTINATION_LABEL, type ChurchDetails, type Offer, type StatementGift } from "./mgt-types";
 
 /**
  * Giving statement and tax receipt for gifts in kind (PRD §8.6). Opened in a
@@ -9,11 +9,13 @@ import { CHURCH, CONDITION_LABEL, DESTINATION_LABEL, type Offer, type StatementG
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const long = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 
-export type StatementDoc = { donor: string; email: string; year: number | null; gifts: StatementGift[]; single?: boolean };
+/** `church` comes from Admin › Settings (useChurch). */
+export type StatementDoc = { church: ChurchDetails; donor: string; email: string; year: number | null; gifts: StatementGift[]; single?: boolean };
 
 export const giftFromOffer = (o: Offer): StatementGift => ({ ref: o.ref, date: (o.receivedAt ?? o.createdAt).slice(0, 10), item: o.item, quantity: o.quantity, unit: o.unit, condition: o.condition, destination: o.destination });
 
 export function statementHtml(d: StatementDoc) {
+  const CHURCH = d.church;
   const title = d.single ? "Receipt for a gift in kind" : `${d.year} giving statement and tax receipt`;
   const issued = long(new Date().toISOString());
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)} · ${esc(d.donor)}</title><style>

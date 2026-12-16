@@ -12,7 +12,7 @@ import { dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/features/auth/auth";
-import { useMgtMutation, useMyOffers } from "./mgt-queries";
+import { useChurch, useMgtMutation, useMyOffers } from "./mgt-queries";
 import { giftFromOffer, printStatement } from "./statement";
 import { CATEGORY_GROUPS, CATEGORY_LABEL, CONDITION_LABEL, DESTINATION_LABEL, DESTINATION_OF, PASTORS, type Condition, type Offer, type OfferForm } from "./mgt-types";
 import { OfferStatusChip, offerDetails } from "./parts";
@@ -148,10 +148,11 @@ export function GiveItemPage() {
 export function MyDonationsPage() {
   const list = useMyOffers();
   const { member } = useAuth();
+  const church = useChurch();
   const received = (list.data?.items ?? []).filter((o) => o.status === "received" && o.receivedAt);
   const years = [...new Set(received.map((o) => Number(o.receivedAt!.slice(0, 4))))].sort((a, b) => b - a);
   const statement = (year: number) =>
-    printStatement({ donor: member?.fullName ?? "", email: member?.email ?? "", year, gifts: received.filter((o) => o.receivedAt!.startsWith(String(year))).map(giftFromOffer) });
+    printStatement({ church, donor: member?.fullName ?? "", email: member?.email ?? "", year, gifts: received.filter((o) => o.receivedAt!.startsWith(String(year))).map(giftFromOffer) });
   const [viewing, setViewing] = useState<Offer | null>(null);
   const [answering, setAnswering] = useState<Offer | null>(null);
   const columns: Column<Offer>[] = [
@@ -194,7 +195,7 @@ export function MyDonationsPage() {
           rowActions={(o) => (
             <>
               <RowAction label="View" icon={<Eye />} onClick={() => setViewing(o)} />
-              {o.status === "received" ? <RowAction label="Download receipt" icon={<FileText />} onClick={() => printStatement({ donor: member?.fullName ?? "", email: member?.email ?? "", year: null, gifts: [giftFromOffer(o)], single: true })} /> : null}
+              {o.status === "received" ? <RowAction label="Download receipt" icon={<FileText />} onClick={() => printStatement({ church, donor: member?.fullName ?? "", email: member?.email ?? "", year: null, gifts: [giftFromOffer(o)], single: true })} /> : null}
               {o.status === "question" ? <RowAction label="Answer their question" icon={<MessageCircleQuestion />} tone="primary" onClick={() => setAnswering(o)} /> : null}
             </>
           )}

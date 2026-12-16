@@ -1,5 +1,6 @@
 import { Eye, FileText, Mail, Send } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -12,8 +13,8 @@ import { dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatStamp } from "@/lib/time";
-import { useMgtMutation, useStatements } from "./mgt-queries";
-import { CONDITION_LABEL, DESTINATION_LABEL, type DonorStatement } from "./mgt-types";
+import { useChurch, useMgtMutation, useStatements } from "./mgt-queries";
+import { CONDITION_LABEL, DESTINATION_LABEL, EIN_PLACEHOLDER, type DonorStatement } from "./mgt-types";
 import { printStatement, statementHtml } from "./statement";
 
 /**
@@ -24,6 +25,7 @@ import { printStatement, statementHtml } from "./statement";
 export function StatementsPage() {
   const [year, setYear] = useState<number | null>(null);
   const list = useStatements(year);
+  const church = useChurch();
   const confirm = useConfirm();
   const toast = useToast();
   const [viewing, setViewing] = useState<DonorStatement | null>(null);
@@ -85,6 +87,15 @@ export function StatementsPage() {
         }
       />
       {list.isError ? <ErrorBanner>{list.error.message}</ErrorBanner> : null}
+      {church.ein === EIN_PLACEHOLDER ? (
+        <p className="rounded-2xl border border-line bg-cream-50 px-4 py-3 text-sm text-muted">
+          The church&apos;s EIN is not set yet, so statements show a placeholder. Add it in{" "}
+          <Link to="/admin/settings" className="font-bold text-maroon-700 underline-offset-2 hover:underline">
+            Settings
+          </Link>
+          .
+        </p>
+      ) : null}
       {!d ? (
         <Skeleton className="h-64 w-full" />
       ) : (
@@ -102,7 +113,7 @@ export function StatementsPage() {
           rowActions={(s) => (
             <>
               <RowAction label="Preview statement" icon={<Eye />} onClick={() => setViewing(s)} />
-              <RowAction label="Download PDF" icon={<FileText />} onClick={() => printStatement({ donor: s.donor, email: s.email, year: s.year, gifts: s.gifts })} />
+              <RowAction label="Download PDF" icon={<FileText />} onClick={() => printStatement({ church, donor: s.donor, email: s.email, year: s.year, gifts: s.gifts })} />
               <RowAction label="Email statement" icon={<Mail />} onClick={() => send.mutate({ y: s.year, ids: [s.donorId] }, { onSuccess: () => toast.show(`Statement emailed to ${s.email}`) })} disabled={!s.email} disabledReason="No email on file" />
             </>
           )}
@@ -113,11 +124,11 @@ export function StatementsPage() {
         onClose={() => setViewing(null)}
         title={viewing ? `${viewing.donor} · ${viewing.year}` : ""}
         className="max-w-3xl"
-        footer={viewing ? <Button icon={<FileText className="size-4" />} onClick={() => printStatement({ donor: viewing.donor, email: viewing.email, year: viewing.year, gifts: viewing.gifts })}>Download PDF</Button> : null}
+        footer={viewing ? <Button icon={<FileText className="size-4" />} onClick={() => printStatement({ church, donor: viewing.donor, email: viewing.email, year: viewing.year, gifts: viewing.gifts })}>Download PDF</Button> : null}
       >
         {viewing ? (
           <div className="p-5 sm:p-6">
-            <iframe title="Statement preview" srcDoc={statementHtml({ donor: viewing.donor, email: viewing.email, year: viewing.year, gifts: viewing.gifts })} className="h-130 w-full rounded-xl border border-line bg-white" />
+            <iframe title="Statement preview" srcDoc={statementHtml({ church, donor: viewing.donor, email: viewing.email, year: viewing.year, gifts: viewing.gifts })} className="h-130 w-full rounded-xl border border-line bg-white" />
             <p className="sr-only">
               {viewing.gifts.map((g) => `${dateOnly(g.date)} ${g.item} ${g.quantity} ${g.unit} ${CONDITION_LABEL[g.condition]} ${DESTINATION_LABEL[g.destination]}`).join("; ")}
             </p>

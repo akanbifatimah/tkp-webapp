@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Clock, Globe2, KeyRound, LifeBuoy, ScrollText, ShieldCheck } from "lucide-react";
+import { Church, Clock, Globe2, KeyRound, LifeBuoy, ScrollText, ShieldCheck } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { stagger } from "@/lib/motion";
 import { formatStamp } from "@/lib/time";
+import { EIN_PLACEHOLDER } from "@/features/mgt/mgt-types";
 import { Field, inputClass, selectClass } from "./parts";
 import { useSaveSettings, useSettings } from "./queries";
 import type { AdminSettings } from "./types";
@@ -26,6 +27,16 @@ const schema = z.object({
   idleMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]),
   forcePasswordChange: z.boolean(),
   auditRetentionDays: z.number(),
+  church: z.object({
+    name: z.string().trim().min(2, "Enter the church's legal name").max(120, "That name is too long"),
+    address: z.string().trim().min(5, "Enter the church's mailing address").max(200, "That address is too long"),
+    ein: z
+      .string()
+      .trim()
+      .refine((v) => v === EIN_PLACEHOLDER || /^\d{2}-\d{7}$/.test(v), "Enter the EIN as 12-3456789"),
+    email: z.string().trim().email("Enter a valid email address"),
+    signer: z.string().trim().min(2, "Enter who signs the statements").max(80, "That name is too long"),
+  }),
 });
 type Values = z.infer<typeof schema>;
 
@@ -43,6 +54,7 @@ const toValues = (s: AdminSettings): Values => ({
   idleMinutes: s.idleMinutes as Values["idleMinutes"],
   forcePasswordChange: s.forcePasswordChange,
   auditRetentionDays: s.auditRetentionDays,
+  church: { ...s.church },
 });
 
 export function SettingsPage() {
@@ -79,6 +91,7 @@ function SettingsForm({ s, reload }: { s: AdminSettings; reload: () => void }) {
 
   const contact = watch("resetContact");
   const relay = watch("resetRelay");
+  const church = watch("church");
 
   const onSubmit = handleSubmit(async (v) => {
     setConflict(null);
@@ -132,6 +145,34 @@ function SettingsForm({ s, reload }: { s: AdminSettings; reload: () => void }) {
               If you cannot reach them, <b className="text-maroon-800">{relay.trim()}</b> will pass the message on.
             </>
           ) : null}
+        </div>
+      </Section>
+
+      <Section icon={<Church />} title="Church details" text="Printed on giving statements and tax receipts.">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Legal name" htmlFor="s-church-name" error={errors.church?.name?.message} hint="As registered with the IRS.">
+            <input id="s-church-name" className={inputClass(!!errors.church?.name)} {...register("church.name")} />
+          </Field>
+          <Field label="EIN" htmlFor="s-church-ein" error={errors.church?.ein?.message} hint="Employer Identification Number, for example 12-3456789.">
+            <input id="s-church-ein" inputMode="numeric" className={inputClass(!!errors.church?.ein)} {...register("church.ein")} />
+          </Field>
+          <Field label="Mailing address" htmlFor="s-church-address" error={errors.church?.address?.message} className="md:col-span-2">
+            <input id="s-church-address" autoComplete="street-address" className={inputClass(!!errors.church?.address)} {...register("church.address")} />
+          </Field>
+          <Field label="Office email" htmlFor="s-church-email" error={errors.church?.email?.message} hint="Givers reply here with questions.">
+            <input id="s-church-email" type="email" className={inputClass(!!errors.church?.email)} {...register("church.email")} />
+          </Field>
+          <Field label="Signed by" htmlFor="s-church-signer" error={errors.church?.signer?.message} hint="A person or office, for example Church Office.">
+            <input id="s-church-signer" className={inputClass(!!errors.church?.signer)} {...register("church.signer")} />
+          </Field>
+        </div>
+        <div className="mt-4 rounded-2xl border border-dashed border-line bg-cream-50 p-4 text-sm leading-relaxed">
+          <p className="mb-1 text-[11px] font-extrabold tracking-[0.12em] text-gold-600 uppercase">Preview</p>
+          <b className="text-maroon-800">{church?.name?.trim() || "…"}</b>
+          <br />
+          {church?.address?.trim() || "…"}
+          <br />
+          EIN {church?.ein?.trim() || "…"} · {church?.email?.trim() || "…"}
         </div>
       </Section>
 

@@ -1,3 +1,4 @@
+import type { ChurchDetails } from "@/features/mgt/mgt-types";
 import type { ConnectTeam, Permission, Role } from "./permissions";
 
 /** The signed-in person (TKP Connect API-A8, extended with roles[] for the PRD's role switcher). */
@@ -23,6 +24,8 @@ export type PublicSettings = {
   resetRelay: string | null;
   /** Minutes without activity before the console signs out (PRD 4.3). */
   idleMinutes: number;
+  /** Name, address and EIN printed on giving statements and tax receipts. */
+  church: ChurchDetails;
 };
 
 export type Paged<T> = { items: T[]; page: number; pageSize: number; total: number };

@@ -137,6 +137,6 @@ export const authHandlers = [
   }),
 
   http.get(path("/settings/public"), () =>
-    HttpResponse.json({ resetContact: db.settings.resetContact, resetRelay: db.settings.resetRelay, idleMinutes: db.settings.idleMinutes }),
+    HttpResponse.json({ resetContact: db.settings.resetContact, resetRelay: db.settings.resetRelay, idleMinutes: db.settings.idleMinutes, church: db.settings.church }),
   ),
 ];

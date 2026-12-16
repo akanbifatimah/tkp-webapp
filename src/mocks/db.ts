@@ -21,6 +21,7 @@ import { seedServices, type ServiceRecord } from "./seed/services";
 import { seedHop, type HopEventRecord } from "./seed/hop";
 import { STAFF, type StaffRecord } from "./seed/staff";
 import { seedMgt } from "./seed/mgt";
+import { CHURCH, type ChurchDetails } from "@/features/mgt/mgt-types";
 
 /**
  * In-memory mock database. It resets on every page load.
@@ -63,6 +64,8 @@ export type SettingsRecord = {
   idleMinutes: number;
   /** How long audit rows are kept (PRD 4.4 "retention periods set in Settings"). */
   auditRetentionDays: number;
+  /** Church details on giving statements and tax receipts. */
+  church: ChurchDetails;
   rowVer: number;
   updatedAt: string | null;
   updatedById: string | null;
@@ -102,6 +105,7 @@ export const db = {
     resetRelay: "Joy Ibekwe",
     idleMinutes: 30,
     auditRetentionDays: 730,
+    church: { ...CHURCH },
     rowVer: 1,
     updatedAt: null,
     updatedById: null,
