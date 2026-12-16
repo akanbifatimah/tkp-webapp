@@ -54,6 +54,9 @@ const PastoralPage = lazy(() => import("@/features/mgt/OffersPages").then((m) =>
 const AssetsPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.AssetsPage })));
 const IncidentsPage = lazy(() => import("@/features/mgt/IncidentsPage").then((m) => ({ default: m.IncidentsPage })));
 const SubAdminsPage = lazy(() => import("@/features/mgt/SubAdminsPage").then((m) => ({ default: m.SubAdminsPage })));
+const MgtReportsPage = lazy(() => import("@/features/mgt/ReportsPages").then((m) => ({ default: m.MgtReportsPage })));
+const AnnouncementsPage = lazy(() => import("@/features/mgt/AnnouncementsPage").then((m) => ({ default: m.AnnouncementsPage })));
+const StatementsPage = lazy(() => import("@/features/mgt/StatementsPage").then((m) => ({ default: m.StatementsPage })));
 const GiveItemPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.GiveItemPage })));
 const MyDonationsPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.MyDonationsPage })));
 const AuditPage = lazy(() => import("@/features/admin/AuditPage").then((m) => ({ default: m.AuditPage })));
@@ -260,8 +263,15 @@ export const router = createBrowserRouter([
           { path: "burden/stock", element: page("mgt.burden", <BurdenPage tab="stock" />, "generic", ["mgt.all"]) },
           { path: "burden/give-outs", element: page("mgt.burden", <BurdenPage tab="giveouts" />, "generic", ["mgt.all"]) },
           { path: "pastoral", element: page("mgt.pastoral", <PastoralPage />, "generic", ["mgt.all"]) },
-          { path: "assets", element: page("mgt.assets", <AssetsPage tab="register" />, "generic", ["mgt.all"]) },
+          { path: "assets", element: page("mgt.assets", <AssetsPage tab="register" />, "generic", ["mgt.all", "mgt.tasks"]) },
+          { path: "assets/transfers", element: page("mgt.assets", <AssetsPage tab="transfers" />, "generic", ["mgt.all", "mgt.tasks"]) },
+          { path: "assets/audit", element: page("mgt.assets", <AssetsPage tab="audit" />, "generic", ["mgt.all"]) },
           { path: "assets/intake", element: page("mgt.assets", <AssetsPage tab="intake" />, "generic", ["mgt.all"]) },
+          { path: "reports", element: page("mgt.reports", <MgtReportsPage tab="run" />) },
+          { path: "reports/schedules", element: page("mgt.reports", <MgtReportsPage tab="schedules" />) },
+          { path: "announcements", element: page("mgt.view", <AnnouncementsPage tab="board" />) },
+          { path: "announcements/manage", element: page("mgt.announce", <AnnouncementsPage tab="manage" />) },
+          { path: "statements", element: page("mgt.statements", <StatementsPage />) },
           { path: "incidents", element: page("mgt.incidents.report", <IncidentsPage />, "generic", ["mgt.incidents", "mgt.all"]) },
           { path: "subadmins", element: page("mgt.subadmins", <SubAdminsPage />) },
         ],

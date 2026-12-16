@@ -1,4 +1,4 @@
-import type { Condition, EntryKind, GiveCategory, IncidentCategory, IncidentNote, IncidentStatus, OfferStatus, Repeat, Severity, TaskStatus } from "@/features/mgt/mgt-types";
+import type { Audience, CheckResult, Condition, EntryKind, Frequency, GiveCategory, ReportKind, TransferStatus, IncidentCategory, IncidentNote, IncidentStatus, OfferStatus, Repeat, Severity, TaskStatus } from "@/features/mgt/mgt-types";
 import type { DepartmentStatus, Notification } from "@/features/people/people-types";
 import type { Permission } from "@/lib/permissions";
 
@@ -126,6 +126,46 @@ export type EntryRecord = {
   source: "calendar" | "tasks" | "stock";
 };
 
+export type TransferRecord = {
+  id: string;
+  ref: string;
+  assetId: string;
+  fromDepartmentId: string | null;
+  toDepartmentId: string | null;
+  fromLocation: string;
+  toLocation: string;
+  reason: string;
+  status: TransferStatus;
+  requestedById: string;
+  requestedAt: string;
+  decidedById: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+};
+
+export type AuditCheckRecord = { assetId: string; result: CheckResult; note: string; byId: string; at: string };
+export type AuditRecord = { id: string; name: string; deadline: string; startedById: string; startedAt: string; closedAt: string | null; deadlineEntryId: string | null; checks: AuditCheckRecord[] };
+
+export type ScheduleRecord = { id: string; kind: ReportKind; frequency: Frequency; day: number; hour: number; recipients: string[]; active: boolean; lastSent: string | null; createdById: string };
+export type SendLogRecord = { id: string; kind: ReportKind; to: string[]; at: string; byId: string; via: "schedule" | "manual" };
+
+export type AnnouncementRecord = {
+  id: string;
+  title: string;
+  body: string;
+  audience: Audience;
+  pinned: boolean;
+  publishAt: string;
+  expiresAt: string | null;
+  authorId: string;
+  createdAt: string;
+  readBy: string[];
+  /** Notifications go out once, when it goes live. */
+  notified: boolean;
+};
+
+export type StatementSendRecord = { donorId: string; year: number; at: string; byId: string };
+
 /* ------------------------------------------------------------------ seeds */
 
 const departments = (): DepartmentRecord[] => [
@@ -214,6 +254,15 @@ const offers = (): OfferRecord[] => {
     o(9, "clothes", "School uniforms (ages 6–10)", 15, "sets", null, "Women of Grace fellowship", { status: "received", reviewedById: "u54", receivedAt: at(-8) }),
     o(10, "electronics", "Projector (Epson EB-X51)", 1, "projector", null, "Anonymous giver", { anonymous: true, donorId: "u14", donorName: "Deborah Alade", condition: "good" }),
     o(11, "consumable_other", "Toiletry packs", 50, "packs", "u13", "Caleb Johnson", { condition: "new", status: "declined", declineReason: "We have enough toiletries until March. Thank you!", reviewedById: "u54" }),
+    // Received earlier in the year (and last year): the giving statements and tax receipts read these.
+    o(40, "food", "Cartons of noodles", 10, "cartons", "u13", "Caleb Johnson", { condition: "new", status: "received", reviewedById: "u54", receivedAt: at(-39) }),
+    o(95, "furniture", "Office desk", 1, "desk", "u13", "Caleb Johnson", { status: "received", reviewedById: "u52", receivedAt: at(-93) }),
+    o(160, "clothes", "Children's shoes", 20, "pairs", "u13", "Caleb Johnson", { condition: "new", status: "received", reviewedById: "u54", receivedAt: at(-158) }),
+    o(250, "books", "Hymn books", 25, "books", "u04", "Esther Coleman", { status: "received", reviewedById: "u54", receivedAt: at(-248) }),
+    o(130, "electronics", "Wireless microphones (pair)", 2, "microphones", "u30", "Sola Adeniran", { condition: "new", status: "received", reviewedById: "u52", receivedAt: at(-127) }),
+    o(70, "pastoral", "Restaurant vouchers", 2, "vouchers", "u14", "Deborah Alade", { anonymous: true, forPastor: "Pastor Ade Ogunleye", condition: "new", status: "received", reviewedById: "u55", receivedAt: at(-68) }),
+    o(200, "food", "Bags of beans", 8, "bags", "u06", "Lydia Fashola", { condition: "new", status: "received", reviewedById: "u54", receivedAt: at(-198) }),
+    o(400, "equipment", "Pressure washer", 1, "washer", "u13", "Caleb Johnson", { status: "received", reviewedById: "u52", receivedAt: at(-398) }),
   ];
 };
 
@@ -283,6 +332,25 @@ const entries = (): EntryRecord[] => {
   ];
 };
 
+/** The asset check's deadline, on the TKP 360 calendar with reminders. */
+const auditDeadline = (): EntryRecord => ({
+  id: "ce-13",
+  kind: "deadline",
+  title: "Asset check due: 2026 year-end asset check",
+  notes: "Every asset checked and marked found, damaged or missing.",
+  startsAt: at(14, 17),
+  allDay: true,
+  assigneeId: null,
+  departmentId: "d-facilities",
+  reminders: [10080, 1440],
+  repeat: "none",
+  status: "open",
+  doneAt: null,
+  approvedById: null,
+  createdById: "u51",
+  source: "calendar",
+});
+
 const notifications = (): NotificationRecord[] => [
   { id: "nt-1", to: "mgt.burden", kind: "donation", title: "New gift for Burden Bearers", body: "Caleb Johnson offered 6 bags of rice (10 kg).", link: "/mgt/burden", at: at(-1, 9), readBy: [] },
   { id: "nt-2", to: "mgt.assets", kind: "donation", title: "Durable gift waiting", body: "Sola Adeniran offered a Yamaha keyboard.", link: "/mgt/assets", at: at(-5, 13), readBy: [] },
@@ -291,6 +359,41 @@ const notifications = (): NotificationRecord[] => [
   { id: "nt-5", to: "people.users", kind: "invite", title: "Invitation expired", body: "Femi Ayodele didn't confirm in 7 days. Resend it from Users.", link: "/people/users?tab=invites", at: at(-4, 10), readBy: [] },
   { id: "nt-6", to: "u53", kind: "task", title: "New task for you", body: "Service the church bus before the Christmas outreach.", link: "/mgt/tasks", at: at(-1, 8), readBy: [] },
   { id: "nt-7", to: "u13", kind: "donation", title: "Thank you for your gift", body: "Burden Bearers accepted your bags of rice. Bring them to the welfare store on Sunday.", link: "/give/mine", at: at(-1, 10), readBy: [] },
+];
+
+const transfers = (): TransferRecord[] => [
+  { id: "tr-1", ref: "TRF-301", assetId: "as-3", fromDepartmentId: "d-music", toDepartmentId: "d-children", fromLocation: "Main auditorium", toLocation: "Children's church", reason: "The band has a new kit; the children's church wants this one for its worship team.", status: "pending", requestedById: "u28", requestedAt: at(-1, 15), decidedById: null, decidedAt: null, decisionNote: null },
+  { id: "tr-2", ref: "TRF-300", assetId: "as-1", fromDepartmentId: "d-music", toDepartmentId: "d-media", fromLocation: "Main auditorium", toLocation: "Media room", reason: "Sound is run from the media room now.", status: "approved", requestedById: "u52", requestedAt: at(-30, 10), decidedById: "u51", decidedAt: at(-29, 9), decisionNote: "Agreed at the staff huddle." },
+];
+
+const audits = (): AuditRecord[] => [
+  { id: "au-1", name: "2026 year-end asset check", deadline: day(14), startedById: "u51", startedAt: at(-6, 9), closedAt: null, deadlineEntryId: "ce-13", checks: [
+    { assetId: "as-2", result: "found", note: "", byId: "u53", at: at(-5, 11) },
+    { assetId: "as-4", result: "damaged", note: "Exhaust pipe rusted; PowerGen to quote.", byId: "u53", at: at(-5, 12) },
+  ] },
+  { id: "au-0", name: "2025 year-end asset check", deadline: day(-370), startedById: "u51", startedAt: at(-390, 9), closedAt: at(-372, 16), deadlineEntryId: null, checks: [
+    { assetId: "as-1", result: "found", note: "", byId: "u53", at: at(-380, 10) },
+    { assetId: "as-2", result: "found", note: "", byId: "u53", at: at(-380, 11) },
+    { assetId: "as-4", result: "found", note: "", byId: "u53", at: at(-379, 10) },
+  ] },
+];
+
+const schedules = (): ScheduleRecord[] => [
+  { id: "rs-1", kind: "stock", frequency: "weekly", day: 1, hour: 8, recipients: ["victor.adeleke@example.com", "ronke.fadipe@example.com"], active: true, lastSent: at(-1, 8), createdById: "u51" },
+  { id: "rs-2", kind: "incidents", frequency: "monthly", day: 1, hour: 9, recipients: ["adaeze.okonkwo@example.com", "victor.adeleke@example.com"], active: true, lastSent: at(-15, 9), createdById: "u50" },
+  { id: "rs-3", kind: "donations", frequency: "monthly", day: 5, hour: 9, recipients: ["samuel.bankole@example.com"], active: false, lastSent: at(-41, 9), createdById: "u51" },
+];
+
+const sendLog = (): SendLogRecord[] => [
+  { id: "sl-1", kind: "stock", to: ["victor.adeleke@example.com", "ronke.fadipe@example.com"], at: at(-1, 8), byId: "u51", via: "schedule" },
+  { id: "sl-2", kind: "incidents", to: ["adaeze.okonkwo@example.com", "victor.adeleke@example.com"], at: at(-15, 9), byId: "u50", via: "schedule" },
+  { id: "sl-3", kind: "tasks", to: ["samuel.bankole@example.com"], at: at(-9, 14), byId: "u51", via: "manual" },
+];
+
+const announcements = (): AnnouncementRecord[] => [
+  { id: "an-1", title: "Christmas service rota is out", body: "Every department's Christmas Eve and Christmas Day rota is now on the TKP 360 calendar. Please check your slot and tell your HOD by Friday if you can't make it.", audience: { kind: "all", ids: [] }, pinned: true, publishAt: at(-2, 9), expiresAt: at(10, 23), authorId: "u51", createdAt: at(-2, 9), readBy: ["u52"], notified: true },
+  { id: "an-2", title: "New non-slip mats at both entrances", body: "After last week's fall, new mats are at both doors. Ushers: please put them out whenever it rains.", audience: { kind: "departments", ids: ["d-ushering", "d-facilities"] }, pinned: false, publishAt: at(-5, 12), expiresAt: null, authorId: "u52", createdAt: at(-5, 12), readBy: [], notified: true },
+  { id: "an-3", title: "Office closed for the New Year", body: "The church office is closed from 31 December to 2 January. Urgent building issues: report an incident and the Facilities team will be told.", audience: { kind: "all", ids: [] }, pinned: false, publishAt: at(5, 9), expiresAt: at(18, 9), authorId: "u50", createdAt: at(-1, 16), readBy: [], notified: false },
 ];
 
 /** Everything for user management and Management 360, rebuilt on every page load (like the rest of the mock). */
@@ -304,7 +407,13 @@ export function seedMgt() {
     distributions: distributions(),
     assets: assets(),
     incidents: incidents(),
-    entries: entries(),
-    seq: { offer: 1100, incident: 2040, asset: 110, member: 500 },
+    entries: [...entries(), auditDeadline()],
+    transfers: transfers(),
+    audits: audits(),
+    schedules: schedules(),
+    sendLog: sendLog(),
+    announcements: announcements(),
+    statementSends: [] as StatementSendRecord[],
+    seq: { offer: 1100, incident: 2040, asset: 110, member: 500, transfer: 302 },
   };
 }

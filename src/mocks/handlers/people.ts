@@ -2,6 +2,7 @@ import { http, type HttpResponseResolver } from "msw";
 import type { Result } from "../connect-api";
 import { authenticate, latency, path } from "../http";
 import * as mgt from "../mgt-api";
+import * as more from "../mgt-more-api";
 import * as people from "../people-api";
 import type { StaffRecord } from "../seed/staff";
 import { send } from "./connect";
@@ -101,6 +102,30 @@ export const mgtHandlers = [
   http.put(path("/mgt/entries/:id"), signedIn((u, c) => mgt.updateEntry(u, c.params.id!, b(c)))),
   http.delete(path("/mgt/entries/:id"), signedIn((u, c) => mgt.deleteEntry(u, c.params.id!))),
   http.post(path("/mgt/entries/:id/status"), signedIn((u, c) => mgt.setTaskStatus(u, c.params.id!, b(c)))),
+  // Asset transfers and the yearly asset check (§8.3)
+  http.get(path("/mgt/transfers"), signedIn((u) => more.listTransfers(u))),
+  http.post(path("/mgt/transfers"), signedIn((u, c) => more.requestTransfer(u, b(c)))),
+  http.post(path("/mgt/transfers/:id/decide"), signedIn((u, c) => more.decideTransfer(u, c.params.id!, b(c)))),
+  http.get(path("/mgt/audits"), signedIn((u) => more.getAudits(u))),
+  http.post(path("/mgt/audits"), signedIn((u, c) => more.startAudit(u, b(c)))),
+  http.post(path("/mgt/audits/:id/checks"), signedIn((u, c) => more.checkAsset(u, c.params.id!, b(c)))),
+  http.post(path("/mgt/audits/:id/close"), signedIn((u, c) => more.closeAudit(u, c.params.id!))),
+  // Reports and schedules (§8.6)
+  http.post(path("/mgt/reports/run"), signedIn((u, c) => more.runReport(u, b(c)))),
+  http.post(path("/mgt/reports/send"), signedIn((u, c) => more.sendReport(u, b(c)))),
+  http.get(path("/mgt/reports/schedules"), signedIn((u) => more.listSchedules(u))),
+  http.post(path("/mgt/reports/schedules"), signedIn((u, c) => more.createSchedule(u, b(c)))),
+  http.put(path("/mgt/reports/schedules/:id"), signedIn((u, c) => more.updateSchedule(u, c.params.id!, b(c)))),
+  http.delete(path("/mgt/reports/schedules/:id"), signedIn((u, c) => more.deleteSchedule(u, c.params.id!))),
+  // Announcements
+  http.get(path("/mgt/announcements"), signedIn((u) => more.listAnnouncements(u))),
+  http.post(path("/mgt/announcements"), signedIn((u, c) => more.createAnnouncement(u, b(c)))),
+  http.put(path("/mgt/announcements/:id"), signedIn((u, c) => more.updateAnnouncement(u, c.params.id!, b(c)))),
+  http.delete(path("/mgt/announcements/:id"), signedIn((u, c) => more.deleteAnnouncement(u, c.params.id!))),
+  http.post(path("/mgt/announcements/:id/read"), signedIn((u, c) => more.readAnnouncement(u, c.params.id!))),
+  // Giving statements and tax receipts (§8.6)
+  http.get(path("/mgt/statements"), signedIn((u, c) => more.listStatements(u, q(c, "year")))),
+  http.post(path("/mgt/statements/send"), signedIn((u, c) => more.sendStatements(u, b(c)))),
   // Sub-admins (§8.8)
   http.get(path("/mgt/subadmins"), signedIn((u) => people.listSubAdmins(u))),
   http.post(path("/mgt/subadmins"), signedIn((u, c) => people.addSubAdmin(u, b(c)))),

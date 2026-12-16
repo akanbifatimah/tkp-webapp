@@ -1,11 +1,12 @@
-import { AlertTriangle, CalendarDays, Gift, HandHeart, ListTodo, Package, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CalendarDays, Gift, HandHeart, ListTodo, Megaphone, Package, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Card, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useAuth } from "@/features/auth/auth";
 import { dateOnly } from "@/features/people/parts";
 import { formatDayTime } from "@/lib/time";
-import { useOverview } from "./mgt-queries";
+import { Board } from "./AnnouncementsPage";
+import { useAnnouncements, useOverview } from "./mgt-queries";
 import { DESTINATION_LABEL, type Destination } from "./mgt-types";
 import { TaskChip } from "./parts";
 
@@ -27,6 +28,7 @@ function Tile({ to, icon, label, value }: { to: string; icon: ReactNode; label: 
 
 export function MgtOverviewPage() {
   const o = useOverview();
+  const news = useAnnouncements();
   const { has } = useAuth();
   if (o.isError) return <ErrorBanner>{o.error.message}</ErrorBanner>;
   if (!o.data) return <Skeleton className="h-96 w-full" />;
@@ -57,6 +59,20 @@ export function MgtOverviewPage() {
             </p>
           </div>
         </Card>
+      ) : null}
+
+      {news.data?.feed.length ? (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+              <Megaphone className="size-5 text-maroon-700" /> Announcements
+            </h2>
+            <Link to="/mgt/announcements" className="text-sm font-bold text-maroon-700 hover:underline">
+              All announcements
+            </Link>
+          </div>
+          <Board items={news.data.feed} limit={2} />
+        </section>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">

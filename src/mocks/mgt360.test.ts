@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "./db";
 import { toMember } from "./http";
 import * as mgt from "./mgt-api";
+import * as more from "./mgt-more-api";
 import * as people from "./people-api";
 
 /** TKP Management 360 and User Management (PRD Dec 2026): the demo flows, end to end. */
@@ -108,5 +109,75 @@ describe("tasks and incidents", () => {
   it("every Management 360 page answers for the COO", () => {
     const u = user(COO);
     for (const r of [mgt.overview(u), mgt.getCalendar(u), mgt.getTasks(u), mgt.listIncidents(u), mgt.listAssets(u), mgt.getStock(u), people.listSubAdmins(u)]) expect(r.ok).toBe(true);
+  });
+});
+
+describe("asset transfers and the asset check", () => {
+  it("an HOD asks to move their asset; the receiving side approves and the register changes", () => {
+    const r = more.requestTransfer(user(HOD), { assetId: "as-2", toDepartmentId: "d-missions", toLocation: "Grounds", reason: "Outreach trips" });
+    expect(r.ok).toBe(false); // missions is inactive
+    const t = more.requestTransfer(user(HOD), { assetId: "as-2", toDepartmentId: "d-children", toLocation: "Children's church", reason: "Sunday pickups" });
+    expect(t.ok).toBe(true);
+    if (!t.ok) return;
+    expect(more.decideTransfer(user(STAFF), t.body.id, { approve: true }).ok).toBe(false);
+    expect(more.decideTransfer(user(COO), t.body.id, { approve: true }).ok).toBe(true);
+    expect(db.mgt.assets.find((a) => a.id === "as-2")).toMatchObject({ departmentId: "d-children", location: "Children's church" });
+  });
+
+  it("turning a transfer down needs a reason", () => {
+    const t = more.requestTransfer(user(COO), { assetId: "as-4", toDepartmentId: "d-facilities", toLocation: "Main hall store", reason: "Winter storage" });
+    expect(t.ok).toBe(true);
+    if (!t.ok) return;
+    expect(more.decideTransfer(user(COO), t.body.id, { approve: false }).ok).toBe(false);
+    expect(more.decideTransfer(user(COO), t.body.id, { approve: false, note: "Not needed yet" }).ok).toBe(true);
+  });
+
+  it("a missing asset in the check opens an incident; closing ends the deadline", () => {
+    const current = more.getAudits(user(COO));
+    expect(current.ok && current.body.current).toBeTruthy();
+    if (!current.ok || !current.body.current) return;
+    expect(more.startAudit(user(COO), { name: "Another", deadline: "2099-01-01" }).ok).toBe(false);
+    const before = db.mgt.incidents.length;
+    expect(more.checkAsset(user(COO), current.body.current.id, { assetId: "as-1", result: "missing" }).ok).toBe(false);
+    expect(more.checkAsset(user(COO), current.body.current.id, { assetId: "as-1", result: "missing", note: "Not in the media room" }).ok).toBe(true);
+    expect(db.mgt.incidents.length).toBe(before + 1);
+    const closed = more.closeAudit(user(COO), current.body.current.id);
+    expect(closed.ok && closed.body.closedAt).toBeTruthy();
+    expect(db.mgt.entries.find((e) => e.id === "ce-13")?.status).toBe("approved");
+  });
+});
+
+describe("reports, announcements and statements", () => {
+  it("runs every report and schedules one", () => {
+    for (const kind of ["donations", "stock", "giveouts", "incidents", "tasks", "assets", "audit"] as const) {
+      const r = more.runReport(user(COO), { kind, from: "2025-01-01", to: "2026-12-31" });
+      expect(r.ok, kind).toBe(true);
+    }
+    expect(more.runReport(user(STAFF), { kind: "stock" }).ok).toBe(false);
+    expect(more.createSchedule(user(COO), { kind: "tasks", frequency: "weekly", day: 1, hour: 8, recipients: ["bad"] }).ok).toBe(false);
+    const s = more.createSchedule(user(COO), { kind: "tasks", frequency: "weekly", day: 1, hour: 8, recipients: ["a@example.com"] });
+    expect(s.ok && Date.parse(s.body.nextRun)).toBeGreaterThan(Date.now());
+    if (s.ok) expect(more.sendReport(user(COO), { scheduleId: s.body.id }).ok).toBe(true);
+  });
+
+  it("an announcement reaches its departments only, and scheduled ones wait", () => {
+    const a = more.createAnnouncement(user(COO), { title: "Facilities only", body: "Generator service on Friday morning.", audience: { kind: "departments", ids: ["d-facilities"] }, pinned: false, publishAt: "", expiresAt: "" });
+    expect(a.ok).toBe(true);
+    const staff = more.listAnnouncements(user(STAFF));
+    expect(staff.ok && staff.body.feed.some((x) => x.title === "Facilities only")).toBe(true);
+    const burden = more.listAnnouncements(user(BURDEN));
+    expect(burden.ok && burden.body.feed.some((x) => x.title === "Facilities only")).toBe(false);
+    expect(staff.ok && staff.body.feed.some((x) => x.title === "Office closed for the New Year")).toBe(false);
+    expect(more.createAnnouncement(user(STAFF), { title: "Hi", body: "Not allowed to post this", audience: { kind: "all", ids: [] }, pinned: false, publishAt: "", expiresAt: "" }).ok).toBe(false);
+  });
+
+  it("only the Super Admin sees statements, which include anonymous gifts", () => {
+    expect(more.listStatements(user(COO)).ok).toBe(false);
+    const s = more.listStatements(user(SUPER), "2026");
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(s.body.items.find((x) => x.donorId === "u14")?.anonymous).toBeGreaterThan(0);
+    const sent = more.sendStatements(user(SUPER), { year: 2026 });
+    expect(sent.ok && sent.body.sent).toBe(s.body.items.filter((x) => x.email).length);
   });
 });

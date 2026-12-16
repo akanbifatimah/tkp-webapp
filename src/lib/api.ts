@@ -2,7 +2,7 @@ import { env } from "./env";
 import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, SummaryResponse } from "@/features/events/live-types";
 import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
 import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
-import type { Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse } from "@/features/mgt/mgt-types";
+import type { Announcement, AnnouncementForm, AnnouncementsResponse, AssetAudit, AuditsResponse, CheckResult, ReportKind, ReportResult, ReportSchedule, ScheduleForm, MgtSchedulesResponse, StatementsResponse, Transfer, TransferForm, Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse } from "@/features/mgt/mgt-types";
 import type {
   Department as PeopleDepartment,
   DepartmentDetail,
@@ -366,6 +366,26 @@ export const api = {
     updateEntry: (id: string, body: EntryForm) => request<CalEntry>(`/mgt/entries/${id}`, { method: "PUT", body }),
     deleteEntry: (id: string) => request<{ deleted: true }>(`/mgt/entries/${id}`, { method: "DELETE" }),
     taskStatus: (id: string, action: "done" | "approve" | "reopen") => request<CalEntry>(`/mgt/entries/${id}/status`, { body: { action } }),
+    transfers: (signal?: AbortSignal) => request<{ items: Transfer[]; canRequest: boolean }>("/mgt/transfers", { signal }),
+    requestTransfer: (body: TransferForm) => request<Transfer>("/mgt/transfers", { body }),
+    decideTransfer: (id: string, approve: boolean, note: string) => request<Transfer>(`/mgt/transfers/${id}/decide`, { body: { approve, note } }),
+    audits: (signal?: AbortSignal) => request<AuditsResponse>("/mgt/audits", { signal }),
+    startAudit: (body: { name: string; deadline: string }) => request<AssetAudit>("/mgt/audits", { body }),
+    checkAsset: (id: string, body: { assetId: string; result: CheckResult; note: string }) => request<AssetAudit>(`/mgt/audits/${id}/checks`, { body }),
+    closeAudit: (id: string) => request<AssetAudit>(`/mgt/audits/${id}/close`, { method: "POST" }),
+    runReport: (body: { kind: ReportKind; from: string; to: string }) => request<ReportResult>("/mgt/reports/run", { body }),
+    sendReport: (body: { scheduleId?: string; kind?: ReportKind; recipients?: string[] }) => request<{ sentTo: string[] }>("/mgt/reports/send", { body }),
+    schedules: (signal?: AbortSignal) => request<MgtSchedulesResponse>("/mgt/reports/schedules", { signal }),
+    createSchedule: (body: ScheduleForm) => request<ReportSchedule>("/mgt/reports/schedules", { body }),
+    updateSchedule: (id: string, body: Partial<ScheduleForm> & { active?: boolean }) => request<ReportSchedule>(`/mgt/reports/schedules/${id}`, { method: "PUT", body }),
+    deleteSchedule: (id: string) => request<{ deleted: true }>(`/mgt/reports/schedules/${id}`, { method: "DELETE" }),
+    announcements: (signal?: AbortSignal) => request<AnnouncementsResponse>("/mgt/announcements", { signal }),
+    createAnnouncement: (body: AnnouncementForm) => request<Announcement>("/mgt/announcements", { body }),
+    updateAnnouncement: (id: string, body: AnnouncementForm) => request<Announcement>(`/mgt/announcements/${id}`, { method: "PUT", body }),
+    deleteAnnouncement: (id: string) => request<{ deleted: true }>(`/mgt/announcements/${id}`, { method: "DELETE" }),
+    readAnnouncement: (id: string) => request<{ read: true }>(`/mgt/announcements/${id}/read`, { method: "POST" }),
+    statements: (year: number | null, signal?: AbortSignal) => request<StatementsResponse>("/mgt/statements", { query: year ? { year: String(year) } : {}, signal }),
+    sendStatements: (year: number, donorIds?: string[]) => request<{ sent: number }>("/mgt/statements/send", { body: { year, donorIds } }),
     subadmins: (signal?: AbortSignal) => request<{ items: SubAdmin[] }>("/mgt/subadmins", { signal }),
     addSubadmin: (personId: string, modules: MgtModule[]) => request<SubAdmin>("/mgt/subadmins", { body: { personId, modules } }),
     updateSubadmin: (id: string, body: { modules?: MgtModule[]; active?: boolean }) => request<SubAdmin>(`/mgt/subadmins/${id}`, { method: "PUT", body }),

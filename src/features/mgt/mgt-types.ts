@@ -262,3 +262,140 @@ export type MgtOverview = {
   upcoming: CalEntry[];
   areas: Destination[];
 };
+
+/* ------------------------------------------------- asset transfers (§8.3) */
+
+export type TransferStatus = "pending" | "approved" | "rejected";
+export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = { pending: "Waiting for approval", approved: "Approved", rejected: "Turned down" };
+
+export type Transfer = {
+  id: string;
+  ref: string;
+  assetId: string;
+  assetName: string;
+  assetTag: string;
+  fromDepartment: string | null;
+  toDepartmentId: string | null;
+  toDepartment: string | null;
+  fromLocation: string;
+  toLocation: string;
+  reason: string;
+  status: TransferStatus;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  canDecide: boolean;
+};
+export type TransferForm = { assetId: string; toDepartmentId: string | null; toLocation: string; reason: string };
+
+/* ------------------------------------------------------ asset audit (§8.3) */
+
+export type CheckResult = "found" | "damaged" | "missing";
+export const CHECK_LABEL: Record<CheckResult, string> = { found: "Found, as recorded", damaged: "Found, damaged", missing: "Missing" };
+
+export type AuditCheck = { assetId: string; tag: string; name: string; location: string; department: string | null; result: CheckResult | null; note: string; checkedBy: string | null; checkedAt: string | null };
+export type AssetAudit = {
+  id: string;
+  name: string;
+  deadline: string;
+  startedBy: string;
+  startedAt: string;
+  closedAt: string | null;
+  checks: AuditCheck[];
+  done: number;
+  total: number;
+  daysLeft: number;
+  overdue: boolean;
+};
+export type AuditsResponse = { current: AssetAudit | null; past: AssetAudit[]; canRun: boolean };
+
+/* --------------------------------------------------------- reports (§8.6) */
+
+export type ReportKind = "donations" | "stock" | "giveouts" | "incidents" | "tasks" | "assets" | "audit";
+export const REPORT_LABEL: Record<ReportKind, string> = {
+  donations: "Gifts received",
+  stock: "Burden Bearers stock",
+  giveouts: "Give-outs",
+  incidents: "Incidents",
+  tasks: "Tasks and completion",
+  assets: "Asset Register",
+  audit: "Latest asset audit",
+};
+export const REPORT_ABOUT: Record<ReportKind, string> = {
+  donations: "Every gift offered in the period, where it went and what happened to it.",
+  stock: "What's in each store now, what came in and what went out.",
+  giveouts: "Everything Burden Bearers gave out in the period.",
+  incidents: "Incidents reported in the period, by severity and status.",
+  tasks: "Tasks due in the period: done, approved, still open.",
+  assets: "Every asset, where it is and who looks after it.",
+  audit: "The latest asset check: found, damaged and missing.",
+};
+export type ReportResult = { kind: ReportKind; title: string; from: string; to: string; columns: string[]; rows: string[][]; summary: [string, string][] };
+
+export type Frequency = "weekly" | "monthly";
+export const FREQUENCY_LABEL: Record<Frequency, string> = { weekly: "Every week", monthly: "Every month" };
+export const WEEKDAY_LABEL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export type ReportSchedule = {
+  id: string;
+  kind: ReportKind;
+  frequency: Frequency;
+  /** Weekly: 0–6 (Sunday first). Monthly: day of the month, 1–28. */
+  day: number;
+  hour: number;
+  recipients: string[];
+  active: boolean;
+  nextRun: string;
+  lastSent: string | null;
+  createdBy: string;
+};
+export type ScheduleForm = { kind: ReportKind; frequency: Frequency; day: number; hour: number; recipients: string[] };
+export type SendLog = { id: string; kind: ReportKind; to: string[]; at: string; by: string; via: "schedule" | "manual" };
+export type MgtSchedulesResponse = { items: ReportSchedule[]; log: SendLog[] };
+
+/* ---------------------------------------------------------- announcements */
+
+export type Audience = { kind: "all" | "departments" | "roles"; ids: string[] };
+export type Announcement = {
+  id: string;
+  title: string;
+  body: string;
+  audience: Audience;
+  audienceLabel: string;
+  pinned: boolean;
+  publishAt: string;
+  expiresAt: string | null;
+  state: "scheduled" | "live" | "expired";
+  author: string;
+  createdAt: string;
+  read: boolean;
+  readCount: number;
+  canEdit: boolean;
+};
+export type AnnouncementForm = { title: string; body: string; audience: Audience; pinned: boolean; publishAt: string; expiresAt: string };
+export type AnnouncementsResponse = { feed: Announcement[]; manage: Announcement[] | null };
+
+/* ------------------------------------- giving statements and tax receipts (§8.6) */
+
+/** The church's details on statements and receipts. Fictional until TKP sends the real ones. */
+export const CHURCH = {
+  name: "The King's Palace",
+  address: "1200 Palace Way, Houston, TX 77002",
+  ein: "XX-XXXXXXX",
+  email: "office@tkp.example",
+  signer: "Church Office",
+};
+
+export type StatementGift = { ref: string; date: string; item: string; quantity: number; unit: string; condition: Condition; destination: Destination };
+export type DonorStatement = {
+  donorId: string;
+  donor: string;
+  email: string;
+  year: number;
+  gifts: StatementGift[];
+  anonymous: number;
+  lastSent: string | null;
+};
+export type StatementsResponse = { year: number; years: number[]; items: DonorStatement[] };

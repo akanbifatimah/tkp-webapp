@@ -165,7 +165,9 @@ export const PERMISSIONS = [
   "mgt.calendar",
   "mgt.tasks",
   "mgt.subadmins",
+  "mgt.announce",
   "mgt.donor.identity",
+  "mgt.statements",
   // Give an Item and My Donations (every signed-in person)
   "give.item",
 ] as const;
@@ -214,7 +216,7 @@ const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create",
 /** §4: Super Admin and Church Admin run users, departments and members. Only the Super Admin manages the admins. */
 const PEOPLE_ADMIN: Permission[] = ["people.users", "people.roles", "people.departments", "people.departments.view", "people.members"];
 /** §4 "Full" Management 360. The anonymous donor's identity is the Super Admin's alone (§5, §8.4). */
-const MGT_ALL: Permission[] = ["mgt.view", "mgt.all", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.calendar", "mgt.tasks", "mgt.subadmins"];
+const MGT_ALL: Permission[] = ["mgt.view", "mgt.all", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.calendar", "mgt.tasks", "mgt.subadmins", "mgt.announce"];
 const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.view", "go.view", "transform.view"];
 
 /**
@@ -228,7 +230,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   tech_admin: [...PEOPLE_ADMIN, "people.admins", ...MGT_ALL, "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   tech_team: ["people.departments.view", ...WELCOME_ALL, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.audit", "qr.view", "welcome.duplicates.view", "reports.view", "learn.view", "learn.all", "prayer.view", "projects.view", "projects.all", "events.view", "events.all"],
   // §4: reads everything in Management 360, assigns tasks and approves.
-  lead_pastor: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.reports", "people.departments.view", "give.item", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW, "events.view", "event.view_summary"],
+  lead_pastor: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.reports", "mgt.announce", "people.departments.view", "give.item", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW, "events.view", "event.view_summary"],
   church_admin: [...PEOPLE_ADMIN, ...MGT_ALL, "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   church_office_admin: [...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", "reports.view"],
   church_office: [...WELCOME_ALL, ...CONNECT_TABS, "belong.view"],
@@ -248,14 +250,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   event_team: ["events.view"],
   hop_member: ["hop.view"],
   super_admin: [], // filled in below: everything the Tech Admin has, plus the anonymous donor's identity
-  coo: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.subadmins", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "people.departments.view", "give.item"],
+  coo: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.subadmins", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.announce", "people.departments.view", "give.item"],
   // §2: their own department only (the server scopes every list to it).
   hod: ["mgt.view", "mgt.tasks", "mgt.incidents.report", "people.departments.view", "give.item"],
   staff: ["mgt.view", "mgt.incidents.report", "give.item"],
   // §8.8: the modules come from what the TKP 360 Admin ticks for each sub-admin.
   mgt_subadmin: ["mgt.view", "give.item"],
 };
-ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.tech_admin, "mgt.donor.identity"];
+ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.tech_admin, "mgt.donor.identity", "mgt.statements"];
 
 /* ------------------------------------------------------- TKP 360 sub-admins */
 
@@ -478,6 +480,8 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "mgt.calendar": { area: "Management 360", label: "TKP 360 admin calendar" },
   "mgt.tasks": { area: "Management 360", label: "Create and assign tasks; approve completions" },
   "mgt.subadmins": { area: "Management 360", label: "Add TKP 360 sub-admins and choose their modules" },
+  "mgt.announce": { area: "Management 360", label: "Post announcements to staff" },
   "mgt.donor.identity": { area: "Management 360", label: "See who an anonymous donor is (Super Admin only)" },
+  "mgt.statements": { area: "Management 360", label: "Giving statements and tax receipts (Super Admin only)" },
   "give.item": { area: "Giving", label: "Give an Item and My Donations" },
 };

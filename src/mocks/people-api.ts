@@ -389,13 +389,13 @@ export function listRoles(u: StaffRecord): Result<{ items: RoleCard[]; grantable
     builtIn: false,
     userCount: db.staff.filter((s) => s.isActive && s.templateIds?.includes(t.id)).length,
   }));
-  const grantable = PERMISSIONS.filter((p) => (TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) && p !== "people.admins" && p !== "mgt.donor.identity");
+  const grantable = PERMISSIONS.filter((p) => (TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) && p !== "people.admins" && p !== "mgt.donor.identity" && p !== "mgt.statements");
   return ok({ items: [...custom, ...builtIn], grantable });
 }
 
 function validateTemplate(f: Partial<TemplateForm>, selfId: string | null): Result<TemplateForm> {
   const name = (f.name ?? "").trim();
-  const allowedKeys = new Set(PERMISSIONS.filter((p) => (TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) && p !== "people.admins" && p !== "mgt.donor.identity"));
+  const allowedKeys = new Set(PERMISSIONS.filter((p) => (TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) && p !== "people.admins" && p !== "mgt.donor.identity" && p !== "mgt.statements"));
   const permissions = [...new Set(f.permissions ?? [])].filter((p) => allowedKeys.has(p));
   const fields: Record<string, string[]> = {};
   if (name.length < 2) fields.name = ["Name the role"];

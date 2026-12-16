@@ -310,9 +310,12 @@ const toAsset = (a: AssetRecord): Asset => ({
   incidents: store().incidents.filter((i) => i.assetId === a.id).length,
 });
 
+/** Assets admins see the whole register; an HOD sees their department's assets (to move them). */
 export function listAssets(u: StaffRecord): Result<{ items: Asset[] }> {
-  if (!allowed(u, "mgt.assets") && !allowed(u, "mgt.all")) return no(403, "FORBIDDEN", FORBIDDEN);
-  return ok({ items: store().assets.map(toAsset) });
+  const all = allowed(u, "mgt.assets") || allowed(u, "mgt.all");
+  const heads = headOf(u);
+  if (!all && !heads.length) return no(403, "FORBIDDEN", FORBIDDEN);
+  return ok({ items: store().assets.filter((a) => all || heads.includes(a.departmentId ?? "")).map(toAsset) });
 }
 
 /* ========================================================= incidents */

@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Eye, HandHeart, MessageCircleQuestion, PackageCheck, PackageOpen, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Check, Eye, HandHeart, MessageCircleQuestion, PackageCheck, PackageOpen, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -12,7 +12,8 @@ import { fieldError, useDepartments } from "@/features/people/people-queries";
 import { PillTabs, dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
 import { formatStamp } from "@/lib/time";
-import { useAssets, useMgtMutation, useOffers, useStock } from "./mgt-queries";
+import { AuditTab, TransferDialog, TransfersTab } from "./AssetExtras";
+import { useAssets, useAudits, useMgtMutation, useOffers, useStock, useTransfers } from "./mgt-queries";
 import { CATEGORY_LABEL, CONDITION_LABEL, DESTINATION_LABEL, STOCK_LOCATIONS, type Asset, type Destination, type Distribution, type DistributionForm, type Offer, type StockLine } from "./mgt-types";
 import { OfferStatusChip, offerDetails, textareaClass } from "./parts";
 
@@ -380,7 +381,11 @@ export function PastoralPage() {
 
 /* ----------------------------------------------------------- Asset Register */
 
-export function AssetsPage({ tab }: { tab: "register" | "intake" }) {
+export function AssetsPage({ tab }: { tab: "register" | "transfers" | "audit" | "intake" }) {
+  const { has } = useAuth();
+  const admin = has("mgt.assets") || has("mgt.all");
+  const pending = useTransfers().data?.items.filter((t) => t.canDecide).length ?? 0;
+  const audit = useAudits({ enabled: admin }).data?.current;
   return (
     <div className="space-y-5">
       <PageHeader title="Asset Register" />
@@ -388,10 +393,16 @@ export function AssetsPage({ tab }: { tab: "register" | "intake" }) {
         label="Asset Register"
         tabs={[
           { to: "/mgt/assets", label: "Assets", end: true },
-          { to: "/mgt/assets/intake", label: "Gifts offered" },
+          { to: "/mgt/assets/transfers", label: "Transfers", count: pending || null },
+          ...(admin
+            ? [
+                { to: "/mgt/assets/audit", label: audit?.overdue ? "Asset check (overdue)" : "Asset check", count: audit ? audit.total - audit.done || null : null },
+                { to: "/mgt/assets/intake", label: "Gifts offered" },
+              ]
+            : []),
         ]}
       />
-      {tab === "intake" ? <OffersTable destination="assets" /> : <AssetsTab />}
+      {tab === "intake" ? <OffersTable destination="assets" /> : tab === "transfers" ? <TransfersTab /> : tab === "audit" ? <AuditTab /> : <AssetsTab />}
     </div>
   );
 }
@@ -399,6 +410,7 @@ export function AssetsPage({ tab }: { tab: "register" | "intake" }) {
 function AssetsTab() {
   const list = useAssets();
   const [viewing, setViewing] = useState<Asset | null>(null);
+  const [moving, setMoving] = useState<Asset | null>(null);
   if (list.isError) return <ErrorBanner>{list.error.message}</ErrorBanner>;
   if (!list.data) return <Skeleton className="h-64 w-full" />;
   const columns: Column<Asset>[] = [
@@ -420,8 +432,14 @@ function AssetsTab() {
         printTitle="Asset Register"
         numbered
         empty={<EmptyState icon={<PackageOpen />} title="No assets yet">Durable gifts you receive are added here.</EmptyState>}
-        rowActions={(a) => <RowAction label="View" icon={<Eye />} onClick={() => setViewing(a)} />}
+        rowActions={(a) => (
+          <>
+            <RowAction label="View" icon={<Eye />} onClick={() => setViewing(a)} />
+            <RowAction label="Move to another department or place" icon={<ArrowRightLeft />} onClick={() => setMoving(a)} />
+          </>
+        )}
       />
+      {moving ? <TransferDialog asset={moving} assets={list.data.items} onClose={() => setMoving(null)} /> : null}
       <Dialog open={!!viewing} onClose={() => setViewing(null)} title={viewing?.name ?? ""}>
         {viewing ? (
           <div className="p-5 sm:p-6">

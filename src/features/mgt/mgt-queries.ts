@@ -14,6 +14,11 @@ export const mgtKeys = {
   calendar: ["mgt", "calendar"] as const,
   tasks: ["mgt", "tasks"] as const,
   subadmins: ["mgt", "subadmins"] as const,
+  transfers: ["mgt", "transfers"] as const,
+  audits: ["mgt", "audits"] as const,
+  schedules: ["mgt", "schedules"] as const,
+  announcements: ["mgt", "announcements"] as const,
+  statements: (year: number | null) => ["mgt", "statements", year] as const,
 };
 
 export const useOverview = () => useQuery({ queryKey: mgtKeys.overview, queryFn: ({ signal }) => api.mgt.overview(signal) });
@@ -24,6 +29,11 @@ export const useAssets = () => useQuery({ queryKey: mgtKeys.assets, queryFn: ({ 
 export const useIncidents = () => useQuery({ queryKey: mgtKeys.incidents, queryFn: ({ signal }) => api.mgt.incidents(signal) });
 export const useCalendar = () => useQuery({ queryKey: mgtKeys.calendar, queryFn: ({ signal }) => api.mgt.calendar(signal) });
 export const useTasks = () => useQuery({ queryKey: mgtKeys.tasks, queryFn: ({ signal }) => api.mgt.tasks(signal) });
+export const useTransfers = () => useQuery({ queryKey: mgtKeys.transfers, queryFn: ({ signal }) => api.mgt.transfers(signal) });
+export const useAudits = (opts: { enabled?: boolean } = {}) => useQuery({ queryKey: mgtKeys.audits, queryFn: ({ signal }) => api.mgt.audits(signal), enabled: opts.enabled ?? true });
+export const useSchedules = () => useQuery({ queryKey: mgtKeys.schedules, queryFn: ({ signal }) => api.mgt.schedules(signal) });
+export const useAnnouncements = (enabled = true) => useQuery({ queryKey: mgtKeys.announcements, queryFn: ({ signal }) => api.mgt.announcements(signal), enabled });
+export const useStatements = (year: number | null) => useQuery({ queryKey: mgtKeys.statements(year), queryFn: ({ signal }) => api.mgt.statements(year, signal), placeholderData: (p) => p });
 export const useSubAdmins = () => useQuery({ queryKey: mgtKeys.subadmins, queryFn: ({ signal }) => api.mgt.subadmins(signal) });
 
 /** Refreshes Management 360 (and notifications); errors without field messages show as a toast. */

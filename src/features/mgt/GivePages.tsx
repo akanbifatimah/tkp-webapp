@@ -1,4 +1,4 @@
-import { Eye, Gift, MessageCircleQuestion, Send } from "lucide-react";
+import { Eye, FileText, Gift, MessageCircleQuestion, Send } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +11,9 @@ import { fieldError } from "@/features/people/people-queries";
 import { dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { useAuth } from "@/features/auth/auth";
 import { useMgtMutation, useMyOffers } from "./mgt-queries";
+import { giftFromOffer, printStatement } from "./statement";
 import { CATEGORY_GROUPS, CATEGORY_LABEL, CONDITION_LABEL, DESTINATION_LABEL, DESTINATION_OF, PASTORS, type Condition, type Offer, type OfferForm } from "./mgt-types";
 import { OfferStatusChip, offerDetails } from "./parts";
 
@@ -145,6 +147,11 @@ export function GiveItemPage() {
 
 export function MyDonationsPage() {
   const list = useMyOffers();
+  const { member } = useAuth();
+  const received = (list.data?.items ?? []).filter((o) => o.status === "received" && o.receivedAt);
+  const years = [...new Set(received.map((o) => Number(o.receivedAt!.slice(0, 4))))].sort((a, b) => b - a);
+  const statement = (year: number) =>
+    printStatement({ donor: member?.fullName ?? "", email: member?.email ?? "", year, gifts: received.filter((o) => o.receivedAt!.startsWith(String(year))).map(giftFromOffer) });
   const [viewing, setViewing] = useState<Offer | null>(null);
   const [answering, setAnswering] = useState<Offer | null>(null);
   const columns: Column<Offer>[] = [
@@ -159,9 +166,16 @@ export function MyDonationsPage() {
       <PageHeader
         title="My Donations"
         actions={
+          <>
+          {years.map((y) => (
+            <Button key={y} variant="ghost" icon={<FileText className="size-4" />} onClick={() => statement(y)}>
+              {y} statement
+            </Button>
+          ))}
           <Link to="/give" className="flex h-10 items-center gap-2 rounded-xl bg-maroon-700 px-4 text-sm font-bold text-cream-50 hover:bg-maroon-600">
             <Gift className="size-4" /> Give an Item
           </Link>
+          </>
         }
       />
       {list.isError ? <ErrorBanner>{list.error.message}</ErrorBanner> : null}
@@ -180,6 +194,7 @@ export function MyDonationsPage() {
           rowActions={(o) => (
             <>
               <RowAction label="View" icon={<Eye />} onClick={() => setViewing(o)} />
+              {o.status === "received" ? <RowAction label="Download receipt" icon={<FileText />} onClick={() => printStatement({ donor: member?.fullName ?? "", email: member?.email ?? "", year: null, gifts: [giftFromOffer(o)], single: true })} /> : null}
               {o.status === "question" ? <RowAction label="Answer their question" icon={<MessageCircleQuestion />} tone="primary" onClick={() => setAnswering(o)} /> : null}
             </>
           )}
