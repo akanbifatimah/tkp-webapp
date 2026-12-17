@@ -10,3 +10,4 @@ coverage
 # Internal docs stay local; only the API contract (for the backend team) is shared
 docs/*
 !docs/API.md
+!docs/API-REVIEW-DEC2026.md
