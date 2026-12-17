@@ -12,7 +12,7 @@ import { fieldError, useUsersList } from "@/features/people/people-queries";
 import type { SubAdmin } from "@/features/people/people-types";
 import { dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
-import { MGT_MODULES, MGT_MODULE_LABEL, type MgtModule } from "@/lib/permissions";
+import { MGT_MODULE_HINT, MGT_MODULES, MGT_MODULE_LABEL, type MgtModule } from "@/lib/permissions";
 import { useMgtMutation, useSubAdmins } from "./mgt-queries";
 
 /**
@@ -160,9 +160,12 @@ function SubAdminDialog({ sub, taken, onClose }: { sub: SubAdmin | null; taken: 
           {err("modules") ? <p className="mb-1.5 text-xs font-bold text-crit">{err("modules")}</p> : null}
           <div className="divide-y divide-line rounded-xl border border-line">
             {MGT_MODULES.map((m) => (
-              <label key={m} className="flex items-center gap-3 px-3.5 py-2.5 text-sm text-ink hover:bg-cream-50">
-                <input type="checkbox" checked={modules.includes(m)} onChange={() => setModules((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]))} className="size-4 accent-maroon-700" />
-                {MGT_MODULE_LABEL[m]}
+              <label key={m} className="flex cursor-pointer items-start gap-3 px-3.5 py-2.5 text-sm text-ink hover:bg-cream-50">
+                <input type="checkbox" checked={modules.includes(m)} onChange={() => setModules((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]))} className="mt-0.5 size-4 accent-maroon-700" />
+                <span>
+                  <span className="block font-semibold">{MGT_MODULE_LABEL[m]}</span>
+                  <span className="block text-xs text-muted">{MGT_MODULE_HINT[m]}</span>
+                </span>
               </label>
             ))}
           </div>

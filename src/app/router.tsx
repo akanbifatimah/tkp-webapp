@@ -57,8 +57,8 @@ const SubAdminsPage = lazy(() => import("@/features/mgt/SubAdminsPage").then((m)
 const MgtReportsPage = lazy(() => import("@/features/mgt/ReportsPages").then((m) => ({ default: m.MgtReportsPage })));
 const AnnouncementsPage = lazy(() => import("@/features/mgt/AnnouncementsPage").then((m) => ({ default: m.AnnouncementsPage })));
 const StatementsPage = lazy(() => import("@/features/mgt/StatementsPage").then((m) => ({ default: m.StatementsPage })));
-const GiveItemPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.GiveItemPage })));
-const MyDonationsPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.MyDonationsPage })));
+const GiveInAppPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.GiveInAppPage })));
+const FinancePage = lazy(() => import("@/features/finance/FinancePages").then((m) => ({ default: m.FinancePage })));
 const AuditPage = lazy(() => import("@/features/admin/AuditPage").then((m) => ({ default: m.AuditPage })));
 const CellsPage = lazy(() => import("@/features/admin/CellsPage").then((m) => ({ default: m.CellsPage })));
 const ServicesPage = lazy(() => import("@/features/admin/ServicesPage").then((m) => ({ default: m.ServicesPage })));
@@ -277,10 +277,21 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        // Giving moved to the TKP Hub app (TKP review, Dec 2026). Old links and notifications explain where it went.
         path: "give",
         children: [
-          { index: true, element: page("give.item", <GiveItemPage />) },
-          { path: "mine", element: page("give.item", <MyDonationsPage />) },
+          { index: true, element: page("give.item", <GiveInAppPage />) },
+          { path: "mine", element: page("give.item", <GiveInAppPage />) },
+        ],
+      },
+      {
+        // Finance (TKP review, Dec 2026): totals for leadership; givers and statements for the finance team.
+        path: "finance",
+        children: [
+          { index: true, element: page("finance.view", <FinancePage tab="overview" />) },
+          { path: "contributions", element: page("finance.donors", <FinancePage tab="contributions" />) },
+          { path: "givers", element: page("finance.donors", <FinancePage tab="givers" />) },
+          { path: "statements", element: page("finance.donors", <FinancePage tab="statements" />) },
         ],
       },
       {

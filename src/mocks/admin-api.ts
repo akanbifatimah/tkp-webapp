@@ -275,6 +275,7 @@ function targetLabel(r: AuditRow): string | null {
     const p = db.eventPeople.find((x) => x.id === r.target);
     return p ? [p.title, p.name].filter(Boolean).join(" ") : ((r.meta?.after?.name as string | undefined) ?? r.target);
   }
+  if (r.action.startsWith("events.tag.") || r.action.startsWith("events.title.")) return (r.meta?.after?.label as string | undefined) ?? (r.meta?.before?.label as string | undefined) ?? r.target;
   if (r.action.startsWith("events.")) {
     const name = db.events.find((e) => e.id === r.target)?.name ?? (r.meta?.before?.name as string | undefined) ?? (r.meta?.after?.name as string | undefined);
     return name ?? r.target;
@@ -287,7 +288,10 @@ function targetLabel(r: AuditRow): string | null {
   if (r.action.startsWith("welcome.import.")) return (r.meta?.after?.name as string | undefined) ?? (r.meta?.before?.name as string | undefined) ?? r.target;
   if (r.action.startsWith("welcome.duplicates.")) return (r.meta?.after?.name as string | undefined) ?? (r.meta?.before?.name as string | undefined) ?? r.target;
   if (r.action.startsWith("connect.") && /^\d+$/.test(r.target)) return `Connect #${r.target}`;
-  return r.target;
+  // Everything else (Management 360, Finance, 168 Hours of Praise, Burden Bearers): the name or ref the action saved, then a person's name.
+  const m = r.meta?.after ?? r.meta?.before;
+  const named = (m?.name ?? m?.ref ?? m?.title ?? m?.label) as string | undefined;
+  return named ?? db.staff.find((s) => s.id === r.target)?.fullName ?? r.target;
 }
 
 export const toAuditEntry = (r: AuditRow): AuditEntry => ({

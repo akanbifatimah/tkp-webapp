@@ -2,6 +2,7 @@ import { env } from "./env";
 import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, SummaryResponse } from "@/features/events/live-types";
 import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
 import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
+import type { Contribution, ContributionForm, ContributionsQuery, FinanceOverview, FinanceStatementsQuery, FinanceStatementsResponse, Giver, Period as FinancePeriod, StatementSendResult } from "@/features/finance/finance-types";
 import type { Announcement, AnnouncementForm, AnnouncementsResponse, AssetAudit, AuditsResponse, CheckResult, ReportKind, ReportResult, ReportSchedule, ScheduleForm, MgtSchedulesResponse, StatementsResponse, Transfer, TransferForm, Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse, NewStockForm, AdjustStockForm, WalkInForm, Store, StoreForm, BurdenTeam } from "@/features/mgt/mgt-types";
 import type {
   Department as PeopleDepartment,
@@ -342,6 +343,17 @@ export const api = {
     inviteUnregistered: () => request<{ invited: number }>("/people/members/invite-unregistered", { method: "POST" }),
     readInvite: (token: string) => request<{ fullName: string; email: string; expired: boolean }>(`/public/invites/${encodeURIComponent(token)}`),
     acceptInvite: (token: string, password: string) => request<{ email: string }>(`/public/invites/${encodeURIComponent(token)}`, { body: { password } }),
+  },
+  /** Finance (TKP review, Dec 2026): money giving, givers and contribution statements. */
+  finance: {
+    overview: (p: { from: string; to: string }, signal?: AbortSignal) => request<FinanceOverview>("/finance/overview", { query: p, signal }),
+    contributions: (q: ContributionsQuery, signal?: AbortSignal) => request<{ items: Contribution[]; total: number; canManage: boolean; people: { id: string; name: string; memberNo: string | null }[] }>("/finance/contributions", { query: q, signal }),
+    record: (body: ContributionForm) => request<Contribution>("/finance/contributions", { body }),
+    update: (id: string, body: ContributionForm) => request<Contribution>(`/finance/contributions/${id}`, { method: "PUT", body }),
+    void: (id: string, reason: string) => request<Contribution>(`/finance/contributions/${id}/void`, { body: { reason } }),
+    givers: (p: { from: string; to: string }, signal?: AbortSignal) => request<{ items: Giver[]; period: FinancePeriod }>("/finance/givers", { query: p, signal }),
+    statements: (body: FinanceStatementsQuery) => request<FinanceStatementsResponse>("/finance/statements", { body }),
+    sendStatements: (body: FinanceStatementsQuery) => request<StatementSendResult>("/finance/statements/send", { body }),
   },
   /** Give an Item and My Donations (PRD Dec 2026 §8.4). */
   give: {

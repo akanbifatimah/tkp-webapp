@@ -54,7 +54,7 @@ describe("where Burden Bearers and Pastoral Care sit", () => {
   });
 
   it("notifications for new gifts open the new pages", () => {
-    expect(db.mgt.notifications.filter((n) => n.link.startsWith("/mgt/burden") || n.link.startsWith("/mgt/pastoral"))).toEqual([]);
+    expect(db.mgt.notifications.filter((n) => (n.link ?? "").startsWith("/mgt/burden") || (n.link ?? "").startsWith("/mgt/pastoral"))).toEqual([]);
   });
 });
 

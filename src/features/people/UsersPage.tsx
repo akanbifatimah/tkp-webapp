@@ -10,7 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { Field, inputClass, selectClass } from "@/features/admin/parts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { PERMISSION_LABEL, type Permission } from "@/lib/permissions";
+import { MGT_MODULE_LABEL, PERMISSION_LABEL, type Permission } from "@/lib/permissions";
 import { formatStamp } from "@/lib/time";
 import { errMessage, fieldError, useDepartments, usePeopleMutation, useRoleCards, useUsersList } from "./people-queries";
 import { INVITE_DAYS, type PeopleUser, type PersonMatch, type RoleCard, type TemplateForm, type UserForm } from "./people-types";
@@ -145,7 +145,7 @@ function UserView({ user, cards, onClose, onEdit }: { user: PeopleUser | null; c
               ["Department", user.departmentName ?? "None"],
               ["Job title", user.jobTitle || "None"],
               ["Start date", user.startDate ? dateOnly(user.startDate) : "None"],
-              ["TKP 360 modules", user.mgtModules.length ? user.mgtModules.join(", ") : "None"],
+              ["TKP 360 modules", user.mgtModules.length ? user.mgtModules.map((m) => MGT_MODULE_LABEL[m]).join(", ") : "None"],
               ["Open tasks", String(user.openTasks)],
               ["Invitation", user.invite ? `${user.invite.status}, sent ${formatStamp(user.invite.sentAt)}` : "None"],
               ["Last sign-in", user.lastSignInAt ? formatStamp(user.lastSignInAt) : "Never"],

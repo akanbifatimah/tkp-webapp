@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
   Building2,
-  Gift,
   MapPinned,
   UsersRound,
   CalendarRange,
@@ -19,6 +18,7 @@ import {
   Sparkles,
   Sprout,
   Users,
+  Wallet,
 } from "lucide-react";
 import type { Permission } from "./permissions";
 
@@ -202,16 +202,13 @@ export const NAV: NavGroup[] = [
       { label: "Sub-admins", to: "/mgt/subadmins", permission: "mgt.subadmins" },
     ],
   },
+  // Finance (TKP review, Dec 2026): money giving. Giving itself (items, tithes, offerings) is in the TKP Hub app.
   {
-    id: "give",
-    label: "Give an Item",
-    icon: Gift,
-    to: "/give",
-    permission: "give.item",
-    tabs: [
-      { label: "Give an Item", to: "/give", permission: "give.item", end: true },
-      { label: "My Donations", to: "/give/mine", permission: "give.item" },
-    ],
+    id: "finance",
+    label: "Finance",
+    icon: Wallet,
+    to: "/finance",
+    permission: "finance.view",
   },
   // User management (PRD Dec 2026 §1–3)
   {

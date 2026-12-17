@@ -135,6 +135,8 @@ export const STAFF: StaffRecord[] = [
   s("u55", "Seyi Oduya", ["mgt_subadmin"], null, { jobTitle: "Pastoral Care Secretary", departmentId: "d-pastoral", mgtModules: ["pastoral", "incidents"], mgtModulesSince: daysAgo(22), mgtModulesBy: "u51" }),
   s("u56", "Kola Ibrahim", ["staff"], null, { jobTitle: "Media Assistant", departmentId: "d-media", password: "", lastSignInAt: null, createdAt: daysAgo(2), invite: { status: "sent", sentAt: daysAgo(2), expiresAt: daysAgo(-5), confirmedAt: null, sentBy: "u50" }, inviteToken: "demo-invite-kola" }),
   s("u57", "Femi Ayodele", ["staff"], null, { jobTitle: "Driver", departmentId: "d-facilities", password: "", lastSignInAt: null, createdAt: daysAgo(11), invite: { status: "expired", sentAt: daysAgo(11), expiresAt: daysAgo(4), confirmedAt: null, sentBy: "u50" }, inviteToken: "demo-invite-femi" }),
+  // Finance (TKP review, Dec 2026): the church accountant, who records cash and checks and sends statements
+  s("u58", "Funke Adeoye", ["finance_team"], null, { jobTitle: "Church Accountant", departmentId: "d-office", startDate: "2020-02-03" }),
   // A team role without a follow-up team (AC-04 message)
   s("u15", "Isaac Ward", ["integration_team"], null),
   // Signed in with a temporary password: must choose their own first (API-A7)

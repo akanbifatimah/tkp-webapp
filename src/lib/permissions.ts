@@ -39,6 +39,8 @@ export const ROLES = [
   "hod",
   "staff",
   "mgt_subadmin",
+  // Finance (TKP review, Dec 2026): the church accountant and whoever counts the offering
+  "finance_team",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -67,6 +69,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   hod: "Head of Department",
   staff: "Staff",
   mgt_subadmin: "TKP 360 Sub-admin",
+  finance_team: "Finance Team",
 };
 
 /** Follow-up team membership, separate from role (doc 02). */
@@ -172,6 +175,10 @@ export const PERMISSIONS = [
   "give.item",
   // Go › Burden Bearers (TKP review, Dec 2026): Super Admin and Church Admin add, remove and deactivate the team
   "burden.team",
+  // Finance (TKP review, Dec 2026): totals only; who gives and how much; record gifts and send statements
+  "finance.view",
+  "finance.donors",
+  "finance.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -219,6 +226,8 @@ const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create",
 const PEOPLE_ADMIN: Permission[] = ["people.users", "people.roles", "people.departments", "people.departments.view", "people.members"];
 /** §4 "Full" Management 360. The anonymous donor's identity is the Super Admin's alone (§5, §8.4). */
 const MGT_ALL: Permission[] = ["mgt.view", "mgt.all", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.calendar", "mgt.tasks", "mgt.subadmins", "mgt.announce"];
+/** Finance: totals, givers, and recording gifts and sending statements. */
+const FINANCE_ALL: Permission[] = ["finance.view", "finance.donors", "finance.manage"];
 const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.view", "go.view", "transform.view"];
 
 /**
@@ -229,11 +238,12 @@ const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.v
 const EXPORT: Permission[] = ["welcome.export"];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  tech_admin: [...PEOPLE_ADMIN, "people.admins", ...MGT_ALL, "burden.team", "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
+  tech_admin: [...PEOPLE_ADMIN, "people.admins", ...MGT_ALL, "burden.team", ...FINANCE_ALL, "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   tech_team: ["people.departments.view", ...WELCOME_ALL, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.audit", "qr.view", "welcome.duplicates.view", "reports.view", "learn.view", "learn.all", "prayer.view", "projects.view", "projects.all", "events.view", "events.all"],
   // §4: reads everything in Management 360, assigns tasks and approves.
-  lead_pastor: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.reports", "mgt.announce", "people.departments.view", "give.item", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW, "events.view", "event.view_summary"],
-  church_admin: [...PEOPLE_ADMIN, ...MGT_ALL, "burden.team", "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
+  // Finance: totals only, never who gave what.
+  lead_pastor: ["finance.view", "mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.reports", "mgt.announce", "people.departments.view", "give.item", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW, "events.view", "event.view_summary"],
+  church_admin: [...PEOPLE_ADMIN, ...MGT_ALL, "burden.team", ...FINANCE_ALL, "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   church_office_admin: [...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", "reports.view"],
   church_office: [...WELCOME_ALL, ...CONNECT_TABS, "belong.view"],
   // PRD IL-5 / IL-6: the integration lead keeps the cell and ZIP map.
@@ -258,27 +268,50 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   staff: ["mgt.view", "mgt.incidents.report", "give.item"],
   // §8.8: the modules come from what the TKP 360 Admin ticks for each sub-admin.
   mgt_subadmin: ["mgt.view", "give.item"],
+  finance_team: [...FINANCE_ALL, "give.item"],
 };
 ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.tech_admin, "mgt.donor.identity", "mgt.statements"];
 
 /* ------------------------------------------------------- TKP 360 sub-admins */
 
-/** §8.8: the modules a TKP 360 Admin can give a sub-admin. */
-export const MGT_MODULES = ["burden", "pastoral", "assets", "incidents", "reports"] as const;
+/**
+ * §8.8: the modules a TKP 360 Admin can give a sub-admin: every Management 360
+ * page (TKP review, Dec 2026), in menu order, then Burden Bearers and Pastoral
+ * Care, which moved to Go and Care but are still handed out here.
+ * Overview and the announcements board are open to everyone in Management 360.
+ */
+export const MGT_MODULES = ["tasks", "calendar", "assets", "incidents", "announcements", "reports", "burden", "pastoral"] as const;
 export type MgtModule = (typeof MGT_MODULES)[number];
 export const MGT_MODULE_LABEL: Record<MgtModule, string> = {
+  tasks: "Tasks",
+  calendar: "TKP 360 Calendar",
+  assets: "Asset Register",
+  incidents: "Incidents",
+  announcements: "Announcements",
+  reports: "Operations Reports",
   burden: "Burden Bearers",
   pastoral: "Pastoral Care",
-  assets: "Assets",
-  incidents: "Incidents",
-  reports: "Operations Reports",
+};
+/** What each module lets them do, shown under its name when choosing. */
+export const MGT_MODULE_HINT: Record<MgtModule, string> = {
+  tasks: "Create and assign tasks; approve them in their department",
+  calendar: "The TKP 360 admin calendar",
+  assets: "The Asset Register, transfers and asset checks",
+  incidents: "Triage, assign and close incidents",
+  announcements: "Post announcements to staff",
+  reports: "Run and schedule operations reports",
+  burden: "Now under Go: gifts, stock, give-outs and stores",
+  pastoral: "Now under Care: gifts for our pastors",
 };
 export const MGT_MODULE_PERMISSIONS: Record<MgtModule, readonly Permission[]> = {
-  burden: ["mgt.burden"],
-  pastoral: ["mgt.pastoral"],
+  tasks: ["mgt.tasks"],
+  calendar: ["mgt.calendar"],
   assets: ["mgt.assets"],
   incidents: ["mgt.incidents", "mgt.incidents.report"],
+  announcements: ["mgt.announce"],
   reports: ["mgt.reports"],
+  burden: ["mgt.burden"],
+  pastoral: ["mgt.pastoral"],
 };
 
 /**
@@ -360,6 +393,7 @@ export function landingPath(role: Role): string {
   if (can(role, "welcome.overview.view")) return "/welcome";
   if (can(role, "member.home")) return "/home";
   if (can(role, "mgt.view")) return "/mgt";
+  if (can(role, "finance.view")) return "/finance";
   if (can(role, "learn.view") || can(role, "grow.view")) return "/grow";
   if (can(role, "serve.view")) return "/serve";
   if (can(role, "care.view")) return "/care";
@@ -407,7 +441,8 @@ export const ROLE_SUMMARY: Record<Role, string> = {
   coo: "Hands out and tracks tasks for anyone (replaces Task Assigner). Runs Management 360 as the TKP 360 Admin: its calendar, incidents and sub-admins, and sees Burden Bearers (Go) and Pastoral Care (Care).",
   hod: "Head of a department: their department's tasks, members and incidents only. Adds existing people to their department; can't change roles or departments.",
   staff: "A worker flagged by an admin: their own tasks, and reports incidents.",
-  mgt_subadmin: "Helps run Management 360 in the modules the TKP 360 Admin gives them (Burden Bearers, Pastoral Care, Assets, Incidents, Reports). No other administration.",
+  mgt_subadmin: "Helps run Management 360 in the modules the TKP 360 Admin gives them (Tasks, Calendar, Asset Register, Incidents, Announcements, Operations Reports, Burden Bearers, Pastoral Care). No other administration.",
+  finance_team: "Runs Finance: sees every contribution and who gave it, records cash and checks, and sends contribution statements. No other administration.",
 };
 
 /** Where each permission key sits, for the read-only Roles page. */
@@ -491,4 +526,7 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "mgt.statements": { area: "Management 360", label: "Giving statements and tax receipts (Super Admin only)" },
   "give.item": { area: "Giving", label: "Give an Item and My Donations" },
   "burden.team": { area: "Go", label: "Add, remove and deactivate Burden Bearers team members" },
+  "finance.view": { area: "Finance", label: "Giving totals by fund and month (no names)" },
+  "finance.donors": { area: "Finance", label: "Who gives and how much; each member's giving" },
+  "finance.manage": { area: "Finance", label: "Record cash and checks, void with a reason, send statements" },
 };

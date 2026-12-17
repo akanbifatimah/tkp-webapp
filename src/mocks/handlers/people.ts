@@ -3,6 +3,7 @@ import type { Result } from "../connect-api";
 import { authenticate, latency, path } from "../http";
 import * as mgt from "../mgt-api";
 import * as burden from "../mgt-burden-api";
+import * as finance from "../finance-api";
 import * as more from "../mgt-more-api";
 import * as people from "../people-api";
 import type { StaffRecord } from "../seed/staff";
@@ -146,4 +147,21 @@ export const mgtHandlers = [
   http.get(path("/mgt/subadmins"), signedIn((u) => people.listSubAdmins(u))),
   http.post(path("/mgt/subadmins"), signedIn((u, c) => people.addSubAdmin(u, b(c)))),
   http.put(path("/mgt/subadmins/:id"), signedIn((u, c) => people.updateSubAdmin(u, c.params.id!, b(c)))),
+];
+
+/** Finance (TKP review, Dec 2026): money giving, givers, statements; and My giving in the app. */
+const period = (c: Ctx) => ({ from: q(c, "from"), to: q(c, "to") });
+export const financeHandlers = [
+  http.get(path("/finance/overview"), signedIn((u, c) => finance.overview(u, period(c)))),
+  http.get(path("/finance/contributions"), signedIn((u, c) => finance.listContributions(u, { ...period(c), fund: q(c, "fund") as never, method: q(c, "method") as never, memberId: q(c, "memberId") || undefined, status: q(c, "status") as never }))),
+  http.post(path("/finance/contributions"), signedIn((u, c) => finance.recordContribution(u, b(c)))),
+  http.put(path("/finance/contributions/:id"), signedIn((u, c) => finance.updateContribution(u, c.params.id!, b(c)))),
+  http.post(path("/finance/contributions/:id/void"), signedIn((u, c) => finance.voidContribution(u, c.params.id!, b(c)))),
+  http.get(path("/finance/givers"), signedIn((u, c) => finance.listGivers(u, period(c)))),
+  http.post(path("/finance/statements"), signedIn((u, c) => finance.statements(u, b(c)))),
+  http.post(path("/finance/statements/send"), signedIn((u, c) => finance.sendStatements(u, b(c)))),
+  http.get(path("/finance/me"), signedIn((u, c) => finance.myGiving(u, { year: Number(q(c, "year")) || undefined }))),
+  http.get(path("/finance/me/statement"), signedIn((u, c) => finance.myStatement(u, period(c)))),
+  http.post(path("/finance/give"), signedIn((u, c) => finance.give(u, b(c)))),
+  http.post(path("/finance/me/recurring/:id/stop"), signedIn((u, c) => finance.stopRecurring(u, c.params.id!))),
 ];
