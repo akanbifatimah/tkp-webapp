@@ -127,6 +127,7 @@ const CLOCK_TABS = ["/hop", "/hop/live", "/hop/approvals", "/hop/hours"];
  */
 function DemoClock({ tz, at, setAt, startsAt }: { tz: string; at: string | undefined; setAt: (v: string | undefined) => void; startsAt: string }) {
   const presets: [string, number][] = [
+    ["Clock-in opens", -30],
     ["First evening", 75],
     ["A double booking", 30 * 60 + 20],
     ["No Duty Manager", 140 * 60 + 10],
@@ -153,15 +154,11 @@ function DemoClock({ tz, at, setAt, startsAt }: { tz: string; at: string | undef
           </button>
         ) : null}
       </div>
-      <p className="text-xs text-muted">
-        {at ? (
-          <>
-            <span className="font-bold text-ink">Showing 168 as if it&apos;s {zoneDay(at, tz)}, {zoneTime(at, tz)}.</span> Only for demos: it moves the time on My schedule, Now and next, Approvals and Hours. Members never see it.
-          </>
-        ) : (
-          "Only for demos: nothing is live until the event starts, so pick a moment to see My schedule, Now and next, Approvals and Hours as they'll be then."
-        )}
-      </p>
+      {at ? (
+        <p className="text-xs font-bold text-ink">
+          Showing {zoneDay(at, tz)}, {zoneTime(at, tz)}
+        </p>
+      ) : null}
     </div>
   );
 }
