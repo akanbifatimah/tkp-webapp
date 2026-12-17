@@ -60,14 +60,18 @@ export const CATEGORY_GROUPS: { label: string; hint: string; categories: GiveCat
   { label: "Durable items", hint: "Go to the church's Asset Register", categories: ["equipment", "vehicle", "furniture", "building", "instruments", "electronics", "durable_other"] },
 ];
 
-export type OfferStatus = "offered" | "question" | "accepted" | "declined" | "received";
+export type OfferStatus = "offered" | "question" | "accepted" | "declined" | "received" | "withdrawn";
 export const OFFER_STATUS_LABEL: Record<OfferStatus, string> = {
   offered: "Waiting for review",
   question: "Question asked",
   accepted: "Accepted",
   declined: "Declined",
   received: "Received",
+  withdrawn: "Withdrawn by the giver",
 };
+/** The giver can change a gift until the team decides on it, and withdraw it until it's received (TKP review, Dec 2026). */
+export const canEditOffer = (s: OfferStatus) => s === "offered" || s === "question";
+export const canWithdrawOffer = (s: OfferStatus) => s === "offered" || s === "question" || s === "accepted";
 
 export type Condition = "new" | "good" | "used";
 export const CONDITION_LABEL: Record<Condition, string> = { new: "New", good: "Good", used: "Used" };
@@ -95,6 +99,8 @@ export type Offer = {
   question: string | null;
   answer: string | null;
   declineReason: string | null;
+  /** The giver's reason, when they withdrew it. */
+  withdrawReason?: string | null;
   reviewedBy: string | null;
   /** Recorded by Burden Bearers when someone brought it in (not offered through Give an Item). */
   walkIn: boolean;

@@ -87,6 +87,8 @@ export const mgtHandlers = [
   http.post(path("/give"), signedIn((u, c) => mgt.giveItem(u, b(c)))),
   http.get(path("/give/mine"), signedIn((u) => mgt.myOffers(u))),
   http.post(path("/give/:id/answer"), signedIn((u, c) => mgt.answerOffer(u, c.params.id!, b(c)))),
+  http.put(path("/give/:id"), signedIn((u, c) => mgt.updateOffer(u, c.params.id!, b(c)))),
+  http.post(path("/give/:id/withdraw"), signedIn((u, c) => mgt.withdrawOffer(u, c.params.id!, b(c)))),
   http.get(path("/mgt/offers"), signedIn((u, c) => mgt.listOffers(u, { destination: q(c, "destination") as never, status: q(c, "status") as never }))),
   http.post(path("/mgt/offers/:id/review"), signedIn((u, c) => mgt.reviewOffer(u, c.params.id!, b(c)))),
   // Burden Bearers (§8.3) and assets
@@ -162,6 +164,7 @@ export const financeHandlers = [
   http.post(path("/finance/statements/send"), signedIn((u, c) => finance.sendStatements(u, b(c)))),
   http.get(path("/finance/me"), signedIn((u, c) => finance.myGiving(u, { year: Number(q(c, "year")) || undefined }))),
   http.get(path("/finance/me/statement"), signedIn((u, c) => finance.myStatement(u, period(c)))),
+  http.post(path("/finance/me/statement/email"), signedIn((u, c) => finance.emailMyStatement(u, b(c)))),
   http.post(path("/finance/give"), signedIn((u, c) => finance.give(u, b(c)))),
   http.post(path("/finance/me/recurring/:id/stop"), signedIn((u, c) => finance.stopRecurring(u, c.params.id!))),
 ];

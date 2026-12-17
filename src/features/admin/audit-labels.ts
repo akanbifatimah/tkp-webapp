@@ -248,6 +248,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "give.offer.ask": "Asked a giver a question",
   "give.offer.receive": "Marked a gift received",
   "give.offer.walk_in": "Recorded a walk-in gift",
+  "give.offer.edit": "Changed their gift",
+  "give.offer.withdraw": "Withdrew their gift",
   "burden.distribute": "Logged a give-out",
   "burden.stock.add": "Added stock",
   "burden.stock.adjust": "Adjusted stock",
@@ -267,6 +269,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.contribution.edit": "Changed a recorded gift",
   "finance.contribution.void": "Voided a gift",
   "finance.statements.send": "Emailed contribution statements",
+  "finance.statements.self": "Emailed themselves their statement",
   // People Directory lists
   "events.tag.create": "Added a directory tag",
   "events.tag.rename": "Renamed a directory tag",

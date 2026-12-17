@@ -120,3 +120,18 @@ describe("stock changes and walk-in gifts", () => {
     expect(body(reviewOffer(user(RONKE), o.id, { action: "receive", location: "Welfare store" })).status).toBe("received");
   });
 });
+
+describe("the giver edits or withdraws a gift", () => {
+  it("edits while waiting, can't move it to another team, withdraws until received", async () => {
+    const { giveItem, updateOffer, withdrawOffer } = await import("./mgt-api");
+    const o = body(giveItem(user(CALEB), { category: "clothes", item: "Winter coats", quantity: 3, unit: "coats", condition: "good", description: "", expiresOn: "", anonymous: false, forPastor: "", message: "" }));
+    expect(body(updateOffer(user(CALEB), o.id, { quantity: 5 })).quantity).toBe(5);
+    expect(code(updateOffer(user(CALEB), o.id, { category: "furniture" }))).toBe("VALIDATION_FAILED");
+    expect(code(updateOffer(user(RONKE), o.id, { quantity: 1 }))).toBe("NOT_FOUND");
+    expect(body(withdrawOffer(user(CALEB), o.id, { reason: "Gave them to a neighbour" })).status).toBe("withdrawn");
+    expect(code(updateOffer(user(CALEB), o.id, { quantity: 2 }))).toBe("DECIDED");
+    const received = db.mgt.offers.find((x) => x.status === "received" && x.donorId)!;
+    expect(code(withdrawOffer(findUser(received.donorId!), received.id, {}))).toBe("RECEIVED");
+  });
+});
+const findUser = (id: string) => db.staff.find((s) => s.id === id)!;

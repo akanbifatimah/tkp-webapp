@@ -366,3 +366,13 @@ export function myStatement(u: StaffRecord, q: { from?: string; to?: string }): 
   if (!isPeriod(p)) return p;
   return ok(statementFor(u.id, p));
 }
+
+/** Emails a member their own statement (production: a PDF through Brevo). */
+export function emailMyStatement(u: StaffRecord, q: { from?: string; to?: string }): Result<{ sentTo: string }> {
+  const p = periodOf(q);
+  if (!isPeriod(p)) return p;
+  if (!u.email) return no(409, "NO_EMAIL", "There's no email address on your account. Add one in Settings.");
+  store().sends.push({ id: crypto.randomUUID(), memberId: u.id, period: p, byId: u.id, at: new Date().toISOString() });
+  audit(u.id, "finance.statements.self", null, { after: { period: `${p.from} to ${p.to}` } });
+  return ok({ sentTo: u.email });
+}

@@ -17,7 +17,7 @@ import {
   type TaskStatus,
 } from "./mgt-types";
 
-const OFFER_TONE: Record<OfferStatus, ChipTone> = { offered: "warn", question: "gold", accepted: "phase", declined: "neutral", received: "ok" };
+const OFFER_TONE: Record<OfferStatus, ChipTone> = { offered: "warn", question: "gold", accepted: "phase", declined: "neutral", received: "ok", withdrawn: "neutral" };
 export const OfferStatusChip = ({ status }: { status: OfferStatus }) => <Chip tone={OFFER_TONE[status]}>{OFFER_STATUS_LABEL[status]}</Chip>;
 
 const SEVERITY_TONE: Record<Severity, ChipTone> = { low: "neutral", medium: "gold", high: "warn", critical: "crit" };
@@ -47,6 +47,7 @@ export function offerDetails(o: Offer): DetailItem[] {
     ...(o.question ? ([["Question asked", o.question]] as DetailItem[]) : []),
     ...(o.answer ? ([["Their answer", o.answer]] as DetailItem[]) : []),
     ...(o.declineReason ? ([["Why it was declined", o.declineReason]] as DetailItem[]) : []),
+    ...(o.withdrawReason ? ([["Why they withdrew it", o.withdrawReason]] as DetailItem[]) : []),
     ["How it came", o.walkIn ? "Brought to the church (recorded by Burden Bearers)" : "Offered through Give an Item"],
     [o.walkIn ? "Recorded by" : "Reviewed by", o.reviewedBy ?? "Not yet"],
     [o.walkIn ? "Recorded" : "Offered", formatStamp(o.createdAt)],

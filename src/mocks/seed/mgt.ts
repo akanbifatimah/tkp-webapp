@@ -56,6 +56,7 @@ export type OfferRecord = {
   reviewedById: string | null;
   createdAt: string;
   receivedAt: string | null;
+  withdrawReason?: string | null;
   /** A walk-in gift Burden Bearers recorded at the church (not offered through Give an Item). */
   walkIn?: boolean;
 };

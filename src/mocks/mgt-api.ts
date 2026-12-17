@@ -76,6 +76,7 @@ export function toOffer(o: OfferRecord, u: StaffRecord): Offer {
     question: o.question,
     answer: o.answer,
     declineReason: o.declineReason,
+    withdrawReason: o.withdrawReason ?? null,
     reviewedBy: nameOf(o.reviewedById),
     walkIn: !!o.walkIn,
     createdAt: o.createdAt,
@@ -148,6 +149,52 @@ export function answerOffer(u: StaffRecord, id: string, b: { answer?: string }):
   return ok(toOffer(o, u));
 }
 
+/** PUT /give/{id}: the giver changes their gift while the team hasn't decided yet. The category can't move it to another team. */
+export function updateOffer(u: StaffRecord, id: string, f: Partial<OfferForm>): Result<Offer> {
+  const o = store().offers.find((x) => x.id === id && x.donorId === u.id);
+  if (!o) return no(404, "NOT_FOUND", "That gift isn't yours or no longer exists.");
+  if (o.status !== "offered" && o.status !== "question") return no(409, "DECIDED", "The team has already decided on this gift, so it can't be changed. You can still withdraw it until it's received.");
+  const category = (f.category ?? o.category) as GiveCategory;
+  if (DESTINATION_OF[category] !== DESTINATION_OF[o.category]) return no(422, "VALIDATION_FAILED", "Choose a kind of gift that goes to the same team, or withdraw this one and give again.", { category: ["Choose a kind of gift that goes to the same team"] });
+  const fields: Record<string, string[]> = {};
+  const item = (f.item ?? o.item).trim();
+  if (item.length < 2) fields.item = ["Say what you're giving"];
+  const quantity = Number(f.quantity ?? o.quantity);
+  if (!Number.isFinite(quantity) || quantity < 1 || quantity > 100_000) fields.quantity = ["Enter how many (at least 1)"];
+  const expiresOn = category === "food" ? (f.expiresOn ?? o.expiresOn ?? "") : "";
+  if (category === "food" && !expiresOn) fields.expiresOn = ["Food needs a best-before or expiry date"];
+  if (expiresOn && Date.parse(expiresOn) < Date.parse(today())) fields.expiresOn = ["That date has already passed"];
+  if (Object.keys(fields).length) return no(422, "VALIDATION_FAILED", Object.values(fields)[0]![0]!, fields);
+  const before = { item: o.item, quantity: o.quantity };
+  Object.assign(o, {
+    category,
+    item,
+    quantity,
+    description: (f.description ?? o.description).trim().slice(0, 600),
+    unit: (f.unit ?? o.unit).trim() || "items",
+    condition: f.condition ?? o.condition,
+    expiresOn: category === "food" ? expiresOn : null,
+    anonymous: f.anonymous ?? o.anonymous,
+    forPastor: category === "pastoral" ? (f.forPastor || o.forPastor || "Any of our pastors") : null,
+    message: (f.message ?? o.message).trim().slice(0, 500),
+  });
+  notify(DEST_PERMISSION[DESTINATION_OF[o.category]], "donation", `Gift changed: ${o.ref}`, `${o.anonymous ? "The giver" : u.fullName} changed it to ${o.quantity} ${o.unit}: ${o.item}.`, DEST_LINK[DESTINATION_OF[o.category]]);
+  audit(u.id, "give.offer.edit", o.id, { before, after: { item: o.item, quantity: o.quantity } });
+  return ok(toOffer(o, u));
+}
+
+/** POST /give/{id}/withdraw: the giver takes the gift back until it's received. The team is told. */
+export function withdrawOffer(u: StaffRecord, id: string, b: { reason?: string }): Result<Offer> {
+  const o = store().offers.find((x) => x.id === id && x.donorId === u.id);
+  if (!o) return no(404, "NOT_FOUND", "That gift isn't yours or no longer exists.");
+  if (o.status === "received") return no(409, "RECEIVED", "The church has already received this gift, so it can't be withdrawn.");
+  if (o.status === "declined" || o.status === "withdrawn") return no(409, "CLOSED", "This gift is already closed.");
+  Object.assign(o, { status: "withdrawn", withdrawReason: (b.reason ?? "").trim().slice(0, 300) || null });
+  notify(DEST_PERMISSION[DESTINATION_OF[o.category]], "donation", `Gift withdrawn: ${o.ref}`, `${o.anonymous ? "The giver" : u.fullName} withdrew ${o.item}.`, DEST_LINK[DESTINATION_OF[o.category]]);
+  audit(u.id, "give.offer.withdraw", o.id, { after: { ref: o.ref, reason: o.withdrawReason } });
+  return ok(toOffer(o, u));
+}
+
 /* ============================================================ review */
 
 export function listOffers(u: StaffRecord, q: OffersQuery): Result<OffersList> {
@@ -182,7 +229,7 @@ export function reviewOffer(u: StaffRecord, id: string, b: Review): Result<Offer
   } else if (b.action === "decline") {
     const reason = (b.reason ?? "").trim();
     if (!reason) return no(422, "VALIDATION_FAILED", "Say why, so the giver understands.", { reason: ["Say why, so the giver understands"] });
-    if (o.status === "received") return no(409, "STATE", "This gift has already been received.");
+    if (o.status === "received" || o.status === "withdrawn") return no(409, "STATE", o.status === "withdrawn" ? "The giver withdrew this gift." : "This gift has already been received.");
     Object.assign(o, { status: "declined", declineReason: reason, reviewedById: u.id });
     if (o.donorId) notify(o.donorId, "donation", `About your gift (${o.ref})`, reason, "/give/mine");
   } else if (b.action === "accept") {
