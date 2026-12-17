@@ -48,3 +48,12 @@ Statement wording (US, cash gifts to a church): dates and amounts, and "No goods
 ## TKP 360 sub-admin modules
 
 `tasks`, `calendar`, `assets`, `incidents`, `announcements`, `reports`, `burden`, `pastoral` (was five). `announcements` grants `mgt.announce`; `tasks` grants `mgt.tasks`; `calendar` grants `mgt.calendar`.
+
+## Places (rooms and grounds)
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /mgt/places` | `mgt.view` | `{ items: string[] }`: where assets are kept and incidents happen. Starts with the eight church places. |
+| `POST /mgt/places` | `mgt.view` | `{ name }` (2–60 characters, unique ignoring case) → `{ items, name }`. Used by "Add place" on Move an asset, Report an incident and receiving a durable gift. |
+
+Receiving a durable gift now needs a place (`422` without one).
