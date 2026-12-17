@@ -56,6 +56,7 @@ export function MySchedulePage() {
       <Notice>
         {me.nextDuty ? `Your next duty: ${zoneWhen(me.nextDuty.startsAt, tz)}.` : "You have no more duties this year."} Roles: {me.roles.map((r) => HOP_ROLE_LABEL[r]).join(", ")}.
       </Notice>
+      {has("hop.clock") ? <MyHours blocks={me.blocks} /> : null}
       <DataTable
         title="My duties"
         rows={me.blocks}
@@ -83,40 +84,86 @@ export function MySchedulePage() {
   );
 }
 
+/**
+ * My hours: the running total for people who clock in (band, backup, Duty
+ * Managers, Protocol), so they can follow their hours through approval.
+ */
+function MyHours({ blocks }: { blocks: MyBlock[] }) {
+  const logs = blocks.flatMap((b) => (b.log ? [b.log] : []));
+  const sum = (s: string) => logs.filter((l) => l.status === s).reduce((n, l) => n + (l.minutes ?? 0), 0);
+  const scheduled = blocks.filter((b) => CLOCKS.has(b.role)).reduce((n, b) => n + (Date.parse(b.endsAt) - Date.parse(b.startsAt)) / 60_000, 0);
+  const rejected = logs.filter((l) => l.status === "rejected").length;
+  const tiles: [string, string, string][] = [
+    ["Approved", hoursText(sum("approved")), "A Duty Manager has approved these."],
+    ["Waiting for approval", hoursText(sum("pending")), "A Duty Manager approves them."],
+    ["To correct", rejected ? `${rejected} ${rejected === 1 ? "duty" : "duties"}` : "None", rejected ? "Use Correct and resubmit on the duty." : "Nothing was rejected."],
+    ["Scheduled this year", hoursText(scheduled), "Your duties that need clocking in."],
+  ];
+  return (
+    <section aria-labelledby="my-hours" className="rounded-3xl bg-white p-5 ring-1 ring-line">
+      <h2 id="my-hours" className="font-display text-xl font-semibold text-maroon-900">My hours</h2>
+      <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {tiles.map(([label, value, hint]) => (
+          <div key={label} className="rounded-2xl bg-cream-50 p-4 ring-1 ring-line">
+            <dt className="text-xs font-extrabold tracking-wider text-muted uppercase">{label}</dt>
+            <dd className="mt-1 font-display text-2xl font-semibold text-ink">{value}</dd>
+            <dd className="mt-1 text-xs text-muted">{hint}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * One answer for the whole duty, as on the phone (tkp-hub-mobile DutyCard): a
+ * 12-hour duty is one Confirm, not twelve. It answers every slot still waiting
+ * that hasn't started; each slot keeps its own answer underneath.
+ */
 function BlockDialog({ b, onClose }: { b: MyBlock; onClose: () => void }) {
   const { event, at } = useHop();
   const tz = event.timeZone;
   const toast = useToast();
-  const [declining, setDeclining] = useState<string | null>(null);
+  const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
-  const m = useHopMutation((v: { aid: string; answer: "confirm" | "decline" }) => api.hop.answer(v.aid, { ...v, reason, at }));
-  const send = (aid: string, answer: "confirm" | "decline") =>
-    m.mutate({ aid, answer }, { onSuccess: () => { toast.show(answer === "confirm" ? "Confirmed. Thank you." : "Declined. The Choir Director has been told."); onClose(); } });
+  const now = at ? Date.parse(at) : Date.now();
+  const open = b.slots.filter((s) => s.answer === "pending" && Date.parse(s.startsAt) > now);
+  const m = useHopMutation(async (answer: "confirm" | "decline") => {
+    for (const s of open) await api.hop.answer(s.assignmentId, { answer, reason, at });
+  });
+  const send = (answer: "confirm" | "decline") =>
+    m.mutate(answer, { onSuccess: () => { toast.show(answer === "confirm" ? "Confirmed. Thank you." : "Declined. The Choir Director has been told."); onClose(); } });
+  const span = open.length === b.slots.length ? "this duty" : `the ${open.length} ${open.length === 1 ? "slot" : "slots"} still waiting`;
   return (
     <Dialog open onClose={onClose} title={`${HOP_ROLE_LABEL[b.role]} · ${slotWhen(b, tz)}`}>
       <div className="space-y-4">
+        {open.length ? (
+          <section className="rounded-2xl bg-cream-50 p-4 ring-1 ring-line">
+            {declining ? (
+              <div className="space-y-3">
+                <Field label="Why can't you make it?" htmlFor="why">
+                  <input id="why" value={reason} onChange={(x) => setReason(x.target.value)} className={inputClass()} maxLength={300} />
+                </Field>
+                <p className="text-sm text-muted">This declines {span}. You can&apos;t change a decline here; the Choir Director will find someone else.</p>
+                <div className="flex gap-2">
+                  <Button variant="ghost" onClick={() => setDeclining(false)} data-autofocus>Cancel</Button>
+                  <Button variant="danger" disabled={!reason.trim()} loading={m.isPending} onClick={() => send("decline")}>Decline {span}</Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm font-bold text-ink">Can you make {span}?</p>
+                <div className="mt-3 flex gap-2">
+                  <Button size="sm" loading={m.isPending} onClick={() => send("confirm")}>Confirm</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setDeclining(true)}>Can&apos;t make it</Button>
+                </div>
+              </>
+            )}
+          </section>
+        ) : null}
         {b.slots.map((s) => (
           <DetailSection key={s.slotId} title={slotWhen(s, tz)}>
             <DetailList items={[["Position", s.positionLabel], ["Minister", s.minister], ["Your answer", <AnswerChip key="a" a={s.answer} />]]} />
-            {s.answer === "pending" ? (
-              declining === s.assignmentId ? (
-                <div className="mt-3 space-y-3">
-                  <Field label="Why can't you make it?" htmlFor="why">
-                    <input id="why" value={reason} onChange={(x) => setReason(x.target.value)} className={inputClass()} maxLength={300} />
-                  </Field>
-                  <p className="text-sm text-muted">You can&apos;t change a decline here; the Choir Director will find someone else.</p>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" onClick={() => setDeclining(null)} data-autofocus>Cancel</Button>
-                    <Button variant="danger" disabled={!reason.trim()} loading={m.isPending} onClick={() => send(s.assignmentId, "decline")}>Decline this slot</Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm" loading={m.isPending} onClick={() => send(s.assignmentId, "confirm")}>Confirm</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setDeclining(s.assignmentId)}>Can&apos;t make it</Button>
-                </div>
-              )
-            ) : null}
           </DetailSection>
         ))}
         {b.log ? (

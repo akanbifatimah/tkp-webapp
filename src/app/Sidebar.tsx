@@ -5,6 +5,8 @@ import { NavLink, useLocation } from "react-router";
 import { Logo } from "@/components/ui/Logo";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useAuth, useConfirmedSignOut } from "@/features/auth/auth";
+import { useHopMe } from "@/features/hop/hop-queries";
+import { HOP_ROLE_LABEL } from "@/features/hop/hop-types";
 import { cn } from "@/lib/cn";
 import { env } from "@/lib/env";
 import { visibleNav, type NavGroup } from "@/lib/nav";
@@ -211,6 +213,9 @@ export function Sidebar({
 function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { member, activeRole, setActiveRole } = useAuth();
   const signOut = useConfirmedSignOut();
+  // Roles on the 168HOP roster aren't account roles (they change every year), so they show apart.
+  const hop = useHopMe(undefined, !!member?.roles.includes("hop_member")).data;
+  const hopRoles = hop?.roles.length ? `168HOP: ${hop.roles.map((r) => HOP_ROLE_LABEL[r]).join(", ")}` : null;
   if (!member || !activeRole) return null;
   const initials = member.fullName
     .split(/\s+/)
@@ -230,7 +235,7 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
   if (collapsed) {
     return (
       <div className="m-2.5 flex flex-col items-center gap-1 rounded-2xl border border-white/10 bg-black/20 py-3">
-        <RailTooltip label={`${member.fullName} · ${ROLE_LABEL[activeRole]}`} enabled>
+        <RailTooltip label={[member.fullName, ROLE_LABEL[activeRole], hopRoles].filter(Boolean).join(" · ")} enabled>
           <span className="block" tabIndex={0}>
             {avatar}
           </span>
@@ -283,6 +288,11 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
             ))}
           </select>
         </label>
+      ) : null}
+      {hopRoles ? (
+        <p className="mt-2 truncate text-xs font-semibold text-gold-300" title={`On the ${hop!.event?.name ?? "168 Hours of Praise"} roster`}>
+          {hopRoles}
+        </p>
       ) : null}
     </div>
   );

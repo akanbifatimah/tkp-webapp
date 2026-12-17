@@ -111,7 +111,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         <div className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="What to import">
             {(["people", "schedule"] as const).map((k) => (
-              <label key={k} className={cn("cursor-pointer rounded-2xl p-4 ring-1", kind === k ? "bg-maroon-50 ring-maroon-600" : "bg-white ring-line")}>
+              <label key={k} className={cn("cursor-pointer rounded-2xl p-4 ring-1", kind === k ? "bg-maroon-100 ring-maroon-600" : "bg-white ring-line")}>
                 <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
                 <span className="block font-bold text-ink capitalize">{k}</span>
                 <span className="mt-1 block text-sm text-muted">{KIND_TEXT[k]}</span>

@@ -1,7 +1,7 @@
 import { createContext, use, type ReactNode } from "react";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { selectClass } from "@/features/admin/parts";
-import { zoneDay, zoneSlot, zoneTime } from "@/features/events/event-time";
+import { toZoneLocal, zoneDay, zoneEnd, zoneSlot, zoneTime } from "@/features/events/event-time";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import {
@@ -40,7 +40,19 @@ export function useHop() {
 export const errText = (e: unknown) => (e instanceof ApiError ? e.message : "That didn't work. Try again.");
 export const fieldErr = (e: unknown, k: string) => (e instanceof ApiError ? e.fields?.[k]?.[0] : undefined);
 
-export const slotWhen = (s: { startsAt: string; endsAt: string }, tz: string) => `${zoneDay(s.startsAt, tz)} · ${zoneSlot(s.startsAt, s.endsAt, tz)}`;
+/**
+ * "Thu, Dec 24 · 7:00 pm – 8:00 pm". A duty that runs into another day names
+ * both days, and a long one gives its length:
+ * "Sat, Dec 26 · 7:00 pm – Sun, Dec 27 · 7:00 pm (24 h)".
+ */
+export function slotWhen(s: { startsAt: string; endsAt: string }, tz: string) {
+  const hours = (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 3_600_000;
+  const length = hours > 3 ? ` (${Number.isInteger(hours) ? hours : hours.toFixed(1)} h)` : "";
+  // An end at midnight belongs to the day it closes: "11:00 pm – midnight".
+  const endDay = toZoneLocal(new Date(Date.parse(s.endsAt) - 1), tz).slice(0, 10);
+  if (endDay === toZoneLocal(s.startsAt, tz).slice(0, 10)) return `${zoneDay(s.startsAt, tz)} · ${zoneSlot(s.startsAt, s.endsAt, tz)}${length}`;
+  return `${zoneDay(s.startsAt, tz)} · ${zoneTime(s.startsAt, tz)} – ${zoneDay(s.endsAt, tz)} · ${zoneEnd(s.endsAt, tz)}${length}`;
+}
 export const timeOrDash = (iso: string | null, tz: string) => (iso ? zoneTime(iso, tz) : "—");
 
 export function hoursText(min: number | null) {

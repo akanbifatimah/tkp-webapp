@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -51,9 +51,10 @@ function SignInCard({ next, changed, idle }: { next: string | null; changed: boo
   const [mode, setMode] = useState<"sign-in" | "forgot" | "mfa">("sign-in");
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
   const navigate = useNavigate();
+  const demoTo = useRef<string | null>(null);
   const land = (member: Member) => {
     const role = member.roles[0];
-    navigate(next ?? (role ? landingPath(role) : "/no-access"), { replace: true });
+    navigate(demoTo.current ?? next ?? (role ? landingPath(role) : "/no-access"), { replace: true });
   };
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -63,6 +64,7 @@ function SignInCard({ next, changed, idle }: { next: string | null; changed: boo
             changed={changed}
             idle={idle}
             onForgot={() => setMode("forgot")}
+            onDemoTarget={(to) => (demoTo.current = to)}
             onSignedIn={land}
             onMfa={(c) => {
               setChallenge(c);
@@ -89,12 +91,15 @@ function SignInForm({
   onForgot,
   onSignedIn,
   onMfa,
+  onDemoTarget,
 }: {
   changed: boolean;
   idle: boolean;
   onForgot: () => void;
   onSignedIn: (member: Member) => void;
   onMfa: (challenge: MfaChallenge) => void;
+  /** Demo only: where a one-click role sign-in lands. */
+  onDemoTarget: (to: string) => void;
 }) {
   const { signIn } = useAuth();
   const settings = useQuery({ queryKey: ["settings", "public"], queryFn: api.settings.public, staleTime: 60_000, enabled: idle });
@@ -201,6 +206,12 @@ function SignInForm({
           onPick={(email, password) => {
             setValue("email", email, { shouldValidate: true });
             setValue("password", password, { shouldValidate: true });
+          }}
+          onSignIn={(email, password, to) => {
+            setValue("email", email, { shouldValidate: true });
+            setValue("password", password, { shouldValidate: true });
+            onDemoTarget(to);
+            void onSubmit();
           }}
         />
       ) : null}

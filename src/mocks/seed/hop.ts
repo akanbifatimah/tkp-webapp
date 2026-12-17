@@ -156,6 +156,15 @@ const PROTOCOL = ["m16", "m10", "m22"];
 const email = (full: string) => `${full.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")}@example.com`;
 const e164 = (n: number) => `+1281555${String(1000 + n).slice(-4)}`;
 
+/**
+ * For the sign-in page's demo list (mock mode): each account's roles on the
+ * 2026 roster, and the 168HOP-only accounts, which aren't in `STAFF`.
+ */
+export const HOP_DEMO = {
+  roles: new Map(MEMBERS.filter((m) => m[1]).map((m) => [m[1]!, { roles: m[4], positions: m[5].map((k) => DEFAULT_POSITIONS.find((p) => p.key === k)?.label ?? k) }])),
+  accounts: NEW_ACCOUNTS.map(([id, fullName]) => ({ id, fullName, email: email(fullName) })),
+};
+
 /** Adds the 168HOP-only accounts to `staff`, gives existing users the hop_member role, and returns the 2026 event. */
 export function seedHop(staff: StaffRecord[]): HopEventRecord[] {
   for (const [id, fullName] of NEW_ACCOUNTS)

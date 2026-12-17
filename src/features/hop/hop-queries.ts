@@ -26,7 +26,7 @@ const opt = { placeholderData: <T,>(prev: T | undefined) => prev };
 
 export const useHopEvents = () => useQuery({ queryKey: hopKeys.events, queryFn: ({ signal }) => api.hop.events(signal) });
 export const useHopEvent = (id: string | undefined) => useQuery({ queryKey: hopKeys.event(id ?? ""), queryFn: ({ signal }) => api.hop.event(id!, signal), enabled: !!id });
-export const useHopMe = (at?: string) => useQuery({ queryKey: hopKeys.me(at), queryFn: ({ signal }) => api.hop.me(at, signal), ...opt });
+export const useHopMe = (at?: string, enabled = true) => useQuery({ queryKey: hopKeys.me(at), queryFn: ({ signal }) => api.hop.me(at, signal), enabled, ...opt });
 export const useHopMembers = (id: string, q: { q?: string; role?: string; invite?: string; active?: boolean } = {}) =>
   useQuery({ queryKey: hopKeys.members(id, q), queryFn: ({ signal }) => api.hop.members(id, q, signal), ...opt });
 export const useHopDeliveries = (id: string, status: string, enabled = true) =>

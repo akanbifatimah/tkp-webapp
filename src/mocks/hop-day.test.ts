@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromZoneLocal } from "@/features/events/event-time";
+import { slotWhen } from "@/features/hop/hop-ui";
 import type { Result } from "./connect-api";
 import { db } from "./db";
 import { adjustLog, approveLogs, exportHours, listLogs, rejectLog, timeReport } from "./hop-hours";
@@ -45,6 +46,14 @@ describe("my schedule", () => {
     body(answerAssignment(user(TUNDE), mine[1]!.id, { answer: "decline", reason: "Family emergency.", at }, NOW));
     const alerted = e.deliveries.slice(0, e.deliveries.length - before).filter((d) => d.kind === "declined").map((d) => d.memberId);
     expect(alerted).toEqual(expect.arrayContaining(["m01", "m08"]));
+  });
+});
+
+describe("slot times", () => {
+  it("names both days when a duty runs past midnight, and gives a long one's length", () => {
+    expect(slotWhen({ startsAt: local("2026-12-24T19:00"), endsAt: local("2026-12-24T20:00") }, TZ)).toBe("Thu, Dec 24 · 7:00 pm – 8:00 pm");
+    expect(slotWhen({ startsAt: local("2026-12-24T23:00"), endsAt: local("2026-12-25T00:00") }, TZ)).toBe("Thu, Dec 24 · 11:00 pm – midnight");
+    expect(slotWhen({ startsAt: local("2026-12-26T19:00"), endsAt: local("2026-12-27T19:00") }, TZ)).toBe("Sat, Dec 26 · 7:00 pm – Sun, Dec 27 · 7:00 pm (24 h)");
   });
 });
 
