@@ -2,6 +2,7 @@ import type { LogRow } from "@/features/connect/types";
 import { seedGrow, type AssessmentRecord, type AttendanceRecord, type CertificateRecord, type CourseRecord, type EnrolmentRecord, type ExcusalRecord, type JoinLog, type ReminderRecord, type SubmissionRecord, type LearnPerson, type SessionRecord } from "./seed/grow";
 import { seedProjects, type ProjectRecord } from "./seed/projects";
 import { seedPeople, type PersonRecord } from "./seed/event-people";
+import { DEFAULT_TITLES, PERSON_TAG_LABEL } from "@/features/events/event-types";
 import type { DismissedPeopleRow, PersonMergeRow } from "./people-dupes";
 import { seedConfirmations, type ConfirmationRecord } from "./seed/confirmations";
 import type { OutboxRecord } from "./publish-api";
@@ -181,6 +182,9 @@ export const db = {
   eventTemplates: seedTemplates() as TemplateRecord[],
   /** The programme directory (EV-7): ministers, groups, musicians. Contacts are field-encrypted on a real backend. */
   eventPeople: seedPeople() as PersonRecord[],
+  /** The directory's managed lists: tags (built-in keys can be renamed, not deleted) and titles. */
+  directoryTags: Object.entries(PERSON_TAG_LABEL).map(([key, label]) => ({ key, label })) as { key: string; label: string }[],
+  directoryTitles: [...DEFAULT_TITLES],
   /** Programme imports (M10 step 4, EV-23 to EV-29): drafts and committed batches with their undo snapshots, and saved column mappings per team. */
   programmeImports: [] as ProgrammeImportRecord[],
   importMappings: [] as MappingRecord[],

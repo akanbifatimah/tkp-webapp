@@ -316,21 +316,42 @@ export type BulkResult = { programme: ProgrammeResponse; changed: number; skippe
 
 /* ------------------------------------------------------------ directory (EV-7) */
 
-export type PersonTag = "minister" | "musician" | "singer" | "choir_director" | "duty_manager" | "group";
-export const PERSON_TAG_LABEL: Record<PersonTag, string> = {
+/**
+ * Directory tags are a managed list (People Directory › Manage tags). The built-in
+ * keys drive behaviour (a "group" can be a youth choir; choir directors and duty
+ * managers fill cover shifts) and can be renamed but not deleted.
+ */
+export type PersonTag = string;
+export const BUILT_IN_TAGS = ["minister", "musician", "singer", "choir_director", "duty_manager", "group"] as const;
+/** The starting labels; the live list (with any new tags) comes from GET /events/people/lists. */
+export const PERSON_TAG_LABEL: Record<string, string> = {
   minister: "Minister",
   musician: "Musician",
   singer: "Singer",
   choir_director: "Choir director",
   duty_manager: "Duty manager",
   group: "Group or choir",
+  protocol: "Protocol",
+  band: "Band",
+  choir_backup: "Choir backup",
 };
+/** The starting titles (People Directory › Manage titles). A person can have more than one ("Pastor Dr"). */
+export const DEFAULT_TITLES = ["Pastor", "Minister", "Evangelist", "Rev", "Bishop", "Dr", "Prof", "Deacon", "Deaconess", "Mr", "Mrs", "Mr and Mrs", "Miss", "Ms", "Bro", "Sis"];
+export type DirectoryTag = { key: string; label: string; builtIn: boolean; people: number };
+export type DirectoryTitle = { label: string; people: number };
+/** GET /events/people/lists */
+export type DirectoryLists = { tags: DirectoryTag[]; titles: DirectoryTitle[]; canManage: boolean };
+/** Label for a tag key, from the live list when there is one. */
+export const tagLabel = (key: string, lists?: DirectoryLists) => lists?.tags.find((t) => t.key === key)?.label ?? PERSON_TAG_LABEL[key] ?? key;
+
 /** F-4: consent per channel, with when and how it was given. */
 export type Consent = { given: boolean; at: string | null; source: string | null };
 export type DirectoryPerson = {
   id: string;
   name: string;
+  /** The titles joined for display ("Pastor Dr"). */
   title: string;
+  titles: string[];
   organisation: string;
   country: string;
   notes: string;
@@ -349,7 +370,9 @@ export type DirectoryPerson = {
 export type DirectoryResponse = { items: DirectoryPerson[]; total: number; can: { edit: boolean; reveal: boolean } };
 export type PersonInput = {
   name: string;
-  title: string;
+  /** Older clients send one title as text; `titles` wins when both come. */
+  title?: string;
+  titles: string[];
   organisation: string;
   email: string;
   phone: string;

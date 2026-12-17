@@ -2,12 +2,13 @@ import { zoneDay, zoneSlot } from "@/features/events/event-time";
 import {
   CHANNEL_LABEL,
   PARTICIPANT_ROLE_LABEL,
-  PERSON_TAG_LABEL,
+  BUILT_IN_TAGS,
   SLOT_STATUS_LABEL,
   SLOT_TYPE_LABEL,
   type BulkResult,
   type Channel,
   type DirectoryPerson,
+  type DirectoryLists,
   type DirectoryResponse,
   type ParticipantInput,
   type PersonInput,
@@ -349,11 +350,29 @@ export const nationalPhone = (v: string) => (/^\+1\d{10}$/.test(v) ? `(${v.slice
 
 const upcoming = (pid: string, now: number) => db.events.reduce((n, e) => n + e.slots.filter((s) => Date.parse(s.endsAt) > now && s.participants.some((x) => x.personId === pid)).length, 0);
 
+/** Splits an old one-line title ("Pastor Mrs") into the managed titles, longest first ("Mr and Mrs" before "Mr"). */
+const TITLE_ALIAS: Record<string, string> = { pst: "Pastor", "rev.": "Rev", "dr.": "Dr", "prof.": "Prof", evang: "Evangelist" };
+export function splitTitle(title: string): string[] {
+  const known = [...db.directoryTitles].sort((a, b) => b.length - a.length);
+  const out: string[] = [];
+  let rest = title.trim();
+  while (rest) {
+    const hit = known.find((t) => rest.toLowerCase() === t.toLowerCase() || rest.toLowerCase().startsWith(`${t.toLowerCase()} `));
+    const word = hit ?? rest.split(/\s+/)[0]!;
+    const alias = TITLE_ALIAS[word.toLowerCase()];
+    out.push(hit ?? (alias && db.directoryTitles.includes(alias) ? alias : word));
+    rest = rest.slice(word.length).trim();
+  }
+  return out;
+}
+const titlesOf = (p: PersonRecord) => p.titles ?? splitTitle(p.title);
+
 function toPerson(p: PersonRecord, now: number): DirectoryPerson {
   return {
     id: p.id,
     name: p.name,
     title: p.title,
+    titles: titlesOf(p),
     organisation: p.organisation,
     country: p.country,
     notes: p.notes,
@@ -403,16 +422,29 @@ function checkPerson(b: Partial<PersonInput>) {
   const f: Record<string, string[]> = {};
   const name = (b.name ?? "").trim();
   if (name.length < 2 || name.length > 80) f.name = ["Enter their name (2 to 80 characters)."];
-  if ((b.title ?? "").length > 30) f.title = ["Keep the title to 30 characters."];
+  const titles = titlesFrom(b);
+  if (titles.some((t) => !db.directoryTitles.some((x) => x.toLowerCase() === t.toLowerCase()))) f.title = ["Choose from the titles listed, or add the title first."];
+  if (titles.join(" ").length > 60) f.title = ["Choose fewer titles (60 characters at most)."];
   if ((b.organisation ?? "").length > 120) f.organisation = ["Keep it to 120 characters."];
   const email = (b.email ?? "").trim().toLowerCase();
   if (email && !EMAIL.test(email)) f.email = ["Enter an email address like name@example.com."];
   const phone = normalisePhone(b.phone ?? "");
   if (!phone) f.phone = ["Enter a phone number with its area code, or with + and the country code."];
-  if ((b.tags ?? []).some((t) => !(t in PERSON_TAG_LABEL))) f.tags = ["Choose from the tags listed."];
+  if ((b.tags ?? []).some((t) => !db.directoryTags.some((x) => x.key === t))) f.tags = ["Choose from the tags listed."];
   if ((b.notes ?? "").length > 500) f.notes = ["Keep the notes to 500 characters."];
   if (b.consent && Object.keys(b.consent).some((c) => !(c in CHANNEL_LABEL))) f.consent = ["Choose from the channels listed."];
-  return { f, email, phone, name };
+  return { f, email, phone, name, titles };
+}
+
+/** `titles` wins; an older client's one-line `title` is split into the managed titles. Kept in the list's order. */
+function titlesFrom(b: Partial<PersonInput>): string[] {
+  const raw = b.titles ?? (b.title ? splitTitle(b.title) : []);
+  const canon = raw.map((t) => db.directoryTitles.find((x) => x.toLowerCase() === t.trim().toLowerCase()) ?? t.trim()).filter(Boolean);
+  const order = (t: string) => {
+    const i = db.directoryTitles.indexOf(t);
+    return i < 0 ? 999 : i;
+  };
+  return [...new Set(canon)].sort((x, y) => order(x) - order(y));
 }
 
 /** A-1: duplicates are found by email or phone, never by name alone. */
@@ -432,14 +464,15 @@ const consentFrom = (u: StaffRecord, want: Partial<Record<Channel, boolean>> | u
 
 export function createPerson(u: StaffRecord, b: Partial<PersonInput>, now = Date.now()): Result<{ person: DirectoryPerson; assumedUs: boolean }> {
   if (!directoryAccess(u, now).edit) return no(403, "FORBIDDEN", FORBIDDEN);
-  const { f, email, phone, name } = checkPerson(b);
+  const { f, email, phone, name, titles } = checkPerson(b);
   if (Object.keys(f).length) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", f);
   const dup = duplicateOf(email, phone!.phone, null);
   if (dup) return no(409, "DUPLICATE", `${personName(dup)} already has this ${dup.email === email && email ? "email" : "phone number"} in the directory. Use that entry instead.`);
   const p: PersonRecord = {
     id: `pp-${crypto.randomUUID().slice(0, 8)}`,
     name,
-    title: (b.title ?? "").trim(),
+    title: titles.join(" "),
+    titles,
     organisation: (b.organisation ?? "").trim(),
     email,
     phone: phone!.phone,
@@ -467,14 +500,15 @@ export function updatePerson(u: StaffRecord, pid: string, b: Partial<PersonInput
   // Contacts aren't sent back to the screen; leaving them blank keeps them (use "remove" to clear).
   const keepEmail = b.email === undefined || b.email === "";
   const keepPhone = b.phone === undefined || b.phone === "";
-  const { f, email, phone, name } = checkPerson({ ...b, email: keepEmail ? p.email : b.email, phone: keepPhone ? p.phone : b.phone });
+  const { f, email, phone, name, titles } = checkPerson({ ...b, email: keepEmail ? p.email : b.email, phone: keepPhone ? p.phone : b.phone });
   if (Object.keys(f).length) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", f);
   const dup = duplicateOf(email, phone!.phone, p.id);
   if (dup) return no(409, "DUPLICATE", `${personName(dup)} already has this ${dup.email === email && email ? "email" : "phone number"} in the directory.`);
   const before = { name: personName(p), active: p.active, tags: p.tags.join(", ") };
   Object.assign(p, {
     name,
-    title: (b.title ?? "").trim(),
+    title: titles.join(" "),
+    titles,
     organisation: (b.organisation ?? "").trim(),
     email,
     phone: phone!.phone,
@@ -497,4 +531,90 @@ export function revealPerson(u: StaffRecord, pid: string, now = Date.now()): Res
   if (!p) return no(404, "NOT_FOUND", "That person is no longer in the directory.");
   audit(u.id, "events.contacts.reveal", p.id, { after: { name: personName(p) } });
   return ok({ email: p.email || null, phone: p.phone ? nationalPhone(p.phone) : null });
+}
+
+/* ------------------------------------------------- managed tags and titles */
+
+const tagCount = (key: string) => db.eventPeople.filter((p) => !p.mergedInto && p.tags.includes(key)).length;
+const titleCount = (t: string) => db.eventPeople.filter((p) => !p.mergedInto && titlesOf(p).includes(t)).length;
+
+/** GET /events/people/lists: the tags and titles the person form offers, with how many people use each. */
+export function directoryLists(u: StaffRecord, now = Date.now()): Result<DirectoryLists> {
+  const a = directoryAccess(u, now);
+  if (!a.view) return no(403, "FORBIDDEN", FORBIDDEN);
+  return ok({
+    tags: db.directoryTags.map((t) => ({ ...t, builtIn: (BUILT_IN_TAGS as readonly string[]).includes(t.key), people: tagCount(t.key) })),
+    titles: db.directoryTitles.map((label) => ({ label, people: titleCount(label) })),
+    canManage: a.edit,
+  });
+}
+
+const cleanLabel = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
+
+export function addTag(u: StaffRecord, b: { label?: string }, now = Date.now()): Result<DirectoryLists> {
+  if (!directoryAccess(u, now).edit) return no(403, "FORBIDDEN", FORBIDDEN);
+  const label = cleanLabel(b.label);
+  if (label.length < 2 || label.length > 30) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", { label: ["Name the tag (2 to 30 characters)."] });
+  if (db.directoryTags.some((t) => t.label.toLowerCase() === label.toLowerCase())) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", { label: [`There's already a tag called ${label}.`] });
+  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "tag";
+  let key = base;
+  for (let i = 2; db.directoryTags.some((t) => t.key === key); i++) key = `${base}_${i}`;
+  db.directoryTags.push({ key, label });
+  audit(u.id, "events.tag.create", key, { after: { label } });
+  return directoryLists(u, now);
+}
+
+export function renameTag(u: StaffRecord, key: string, b: { label?: string }, now = Date.now()): Result<DirectoryLists> {
+  if (!directoryAccess(u, now).edit) return no(403, "FORBIDDEN", FORBIDDEN);
+  const t = db.directoryTags.find((x) => x.key === key);
+  if (!t) return no(404, "NOT_FOUND", "That tag is no longer there.");
+  const label = cleanLabel(b.label);
+  if (label.length < 2 || label.length > 30) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", { label: ["Name the tag (2 to 30 characters)."] });
+  if (db.directoryTags.some((x) => x.key !== key && x.label.toLowerCase() === label.toLowerCase())) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", { label: [`There's already a tag called ${label}.`] });
+  const before = t.label;
+  t.label = label;
+  audit(u.id, "events.tag.rename", key, { before: { label: before }, after: { label } });
+  return directoryLists(u, now);
+}
+
+/** Deleting a tag takes it off everyone who has it. The built-in tags can't be deleted. */
+export function deleteTag(u: StaffRecord, key: string, now = Date.now()): Result<DirectoryLists> {
+  if (!directoryAccess(u, now).edit) return no(403, "FORBIDDEN", FORBIDDEN);
+  const t = db.directoryTags.find((x) => x.key === key);
+  if (!t) return no(404, "NOT_FOUND", "That tag is no longer there.");
+  if ((BUILT_IN_TAGS as readonly string[]).includes(key)) return no(409, "BUILT_IN", `${t.label} is used by programmes and cover shifts, so it can be renamed but not deleted.`);
+  const n = tagCount(key);
+  for (const p of db.eventPeople) if (p.tags.includes(key)) (p.tags = p.tags.filter((x) => x !== key)), (p.rowVer += 1);
+  db.directoryTags = db.directoryTags.filter((x) => x.key !== key);
+  audit(u.id, "events.tag.delete", key, { before: { label: t.label, people: n } });
+  return directoryLists(u, now);
+}
+
+export function addTitle(u: StaffRecord, b: { label?: string }, now = Date.now()): Result<DirectoryLists> {
+  if (!directoryAccess(u, now).edit) return no(403, "FORBIDDEN", FORBIDDEN);
+  const label = cleanLabel(b.label);
+  if (label.length < 2 || label.length > 20) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", { label: ["Enter the title (2 to 20 characters)."] });
+  if (db.directoryTitles.some((t) => t.toLowerCase() === label.toLowerCase())) return no(422, "VALIDATION_FAILED", "Check the highlighted fields.", { label: [`${label} is already on the list.`] });
+  db.directoryTitles.push(label);
+  audit(u.id, "events.title.create", label, { after: { label } });
+  return directoryLists(u, now);
+}
+
+/** Removing a title takes it off the list and off everyone who has it. */
+export function deleteTitle(u: StaffRecord, label: string, now = Date.now()): Result<DirectoryLists> {
+  if (!directoryAccess(u, now).edit) return no(403, "FORBIDDEN", FORBIDDEN);
+  const t = db.directoryTitles.find((x) => x === label);
+  if (!t) return no(404, "NOT_FOUND", "That title is no longer on the list.");
+  const n = titleCount(t);
+  for (const p of db.eventPeople) {
+    const ts = titlesOf(p);
+    if (ts.includes(t)) {
+      p.titles = ts.filter((x) => x !== t);
+      p.title = p.titles.join(" ");
+      p.rowVer += 1;
+    }
+  }
+  db.directoryTitles = db.directoryTitles.filter((x) => x !== t);
+  audit(u.id, "events.title.delete", t, { before: { label: t, people: n } });
+  return directoryLists(u, now);
 }

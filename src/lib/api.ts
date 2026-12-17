@@ -104,6 +104,7 @@ import type {
   DirectoryResponse,
   ParticipantInput,
   PersonInput,
+  DirectoryLists,
   DirectoryPerson,
   ProgrammeResponse,
   Revealed,
@@ -478,6 +479,13 @@ export const api = {
     addPerson: (body: PersonInput) => request<{ person: DirectoryPerson; assumedUs: boolean }>("/events/people", { body }),
     editPerson: (pid: string, body: PersonInput & { rowVer: number }) => request<{ person: DirectoryPerson; assumedUs: boolean }>(`/events/people/${pid}`, { method: "PUT", body }),
     reveal: (pid: string) => request<Revealed>(`/events/people/${pid}/reveal`, { body: {} }),
+    /** The directory's managed tags and titles. */
+    lists: (signal?: AbortSignal) => request<DirectoryLists>("/events/people/lists", { signal }),
+    addTag: (label: string) => request<DirectoryLists>("/events/people/tags", { body: { label } }),
+    renameTag: (key: string, label: string) => request<DirectoryLists>(`/events/people/tags/${encodeURIComponent(key)}`, { method: "PUT", body: { label } }),
+    deleteTag: (key: string) => request<DirectoryLists>(`/events/people/tags/${encodeURIComponent(key)}`, { method: "DELETE" }),
+    addTitle: (label: string) => request<DirectoryLists>("/events/people/titles", { body: { label } }),
+    deleteTitle: (label: string) => request<DirectoryLists>(`/events/people/titles/${encodeURIComponent(label)}`, { method: "DELETE" }),
     /* Bands, line-ups, backup singers and cover shifts (M10 step 3, docs/API.md §22). */
     music: (id: string, signal?: AbortSignal) => request<MusicResponse>(`/events/${id}/music`, { signal }),
     addBand: (id: string, body: BandInput) => request<{ bands: Band[] }>(`/events/${id}/bands`, { body }),

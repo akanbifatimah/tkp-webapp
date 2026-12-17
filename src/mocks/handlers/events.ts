@@ -23,7 +23,7 @@ import {
 } from "../event-api";
 import { authenticate, latency, path } from "../http";
 import { copyLineup, createBand, createShift, deleteBand, deleteShift, getCover, getMusic, linkName, revealShift, setBandBulk, setLineup, updateBand, updateShift } from "../music-api";
-import { bulkSlots, createPerson, getProgramme, listPeople, mergeSlot, patchSlot, revealPerson, setParticipants, splitSlot, updatePerson } from "../programme-api";
+import { bulkSlots, createPerson, getProgramme, listPeople, mergeSlot, patchSlot, revealPerson, setParticipants, splitSlot, updatePerson, addTag, addTitle, deleteTag, deleteTitle, directoryLists, renameTag } from "../programme-api";
 import { extensionOf, readUpload, type RawSheet } from "../import-parse";
 import { dismissPair, listDuplicates, mergePeople, restorePair, unmergePeople } from "../people-dupes";
 import { analyseImport, commitImport, discardImport, getImport, listImports, patchImport, undoImport } from "../programme-import";
@@ -68,6 +68,13 @@ export const eventHandlers = [
       return listPeople(u, { q: p.get("q") ?? "", tag: p.get("tag") ?? "", inactive: p.get("inactive") === "true" });
     }),
   ),
+  // The directory's managed tags and titles
+  http.get(path(`${R}/people/lists`), route((u) => directoryLists(u))),
+  http.post(path(`${R}/people/tags`), route(async (u, r) => addTag(u, await body(r)))),
+  http.put(path(`${R}/people/tags/:key`), route(async (u, r, c) => renameTag(u, id(c, "key"), await body(r)))),
+  http.delete(path(`${R}/people/tags/:key`), route((u, _r, c) => deleteTag(u, id(c, "key")))),
+  http.post(path(`${R}/people/titles`), route(async (u, r) => addTitle(u, await body(r)))),
+  http.delete(path(`${R}/people/titles/:label`), route((u, _r, c) => deleteTitle(u, decodeURIComponent(id(c, "label"))))),
   // Directory duplicates (EV-40)
   http.get(path(`${R}/people/duplicates`), route((u) => listDuplicates(u))),
   http.post(path(`${R}/people/merge`), route(async (u, r) => mergePeople(u, await body(r)))),

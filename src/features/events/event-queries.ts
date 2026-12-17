@@ -78,6 +78,10 @@ export const useProgramme = (id: string | undefined) => useQuery({ queryKey: pro
 export const usePeople = (q: { q: string; tag: string; inactive: boolean }, enabled = true) =>
   useQuery({ queryKey: ["events", "people", q], queryFn: ({ signal }) => api.events.people(q, signal), placeholderData: (prev) => prev, enabled });
 
+export const listsKey = ["events", "people", "lists"] as const;
+/** The directory's managed tags and titles. */
+export const useDirectoryLists = () => useQuery({ queryKey: listsKey, queryFn: ({ signal }) => api.events.lists(signal), staleTime: 60_000 });
+
 /* ------------------------------------------------------------ music and cover (M10 step 3) */
 
 export const musicKey = (id: string) => ["events", "music", id] as const;

@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Eye, GitMerge, Pencil, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, Eye, GitMerge, Pencil, Tags, UserPlus, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -13,7 +13,9 @@ import { cn } from "@/lib/cn";
 import { fadeUp, stagger } from "@/lib/motion";
 import { CheckRow, errText } from "./event-parts";
 import { useDuplicates, usePeople } from "./event-queries";
-import { CHANNEL_LABEL, PERSON_TAG_LABEL, type Channel, type DirectoryPerson, type PersonTag, type Revealed } from "./event-types";
+import { ManageListsDialog } from "./directory-lists";
+import { useDirectoryLists } from "./event-queries";
+import { CHANNEL_LABEL, tagLabel, type Channel, type DirectoryPerson, type PersonTag, type Revealed } from "./event-types";
 import { PersonDialog } from "./PersonDialog";
 
 /**
@@ -25,6 +27,8 @@ export function DirectoryPage() {
   const [inactive, setInactive] = useState(false);
   const [edit, setEdit] = useState<DirectoryPerson | "new" | null>(null);
   const [shown, setShown] = useState<Record<string, Revealed>>({});
+  const [manage, setManage] = useState(false);
+  const lists = useDirectoryLists().data;
   const toast = useToast();
   const navigate = useNavigate();
   const dups = useDuplicates();
@@ -52,11 +56,11 @@ export function DirectoryPage() {
       id: "tags",
       header: "Tags",
       hideBelow: "md",
-      value: (p) => p.tags.map((t) => PERSON_TAG_LABEL[t]).join(", "),
+      value: (p) => p.tags.map((t) => tagLabel(t, lists)).join(", "),
       cell: (p) => (
         <span className="flex flex-wrap gap-1">
           {p.tags.map((t: PersonTag) => (
-            <Chip key={t}>{PERSON_TAG_LABEL[t]}</Chip>
+            <Chip key={t}>{tagLabel(t, lists)}</Chip>
           ))}
           {p.youth ? <Chip tone="phase">Youth: group name only</Chip> : null}
         </span>
@@ -124,6 +128,11 @@ export function DirectoryPage() {
               Duplicates{dups.data?.groups.length ? ` (${dups.data.groups.length})` : ""}
             </Button>
             {d?.can.edit ? (
+              <Button variant="ghost" icon={<Tags className="size-4" />} onClick={() => setManage(true)}>
+                Manage tags and titles
+              </Button>
+            ) : null}
+            {d?.can.edit ? (
               <Button icon={<UserPlus className="size-4" />} onClick={() => setEdit("new")}>
                 Add person
               </Button>
@@ -148,9 +157,9 @@ export function DirectoryPage() {
                 <span className="sr-only">Tag</span>
                 <select value={tag} onChange={(e) => setTag(e.target.value)} className={cn(selectClass(!!tag), "h-10 w-auto")}>
                   <option value="">Everyone</option>
-                  {Object.entries(PERSON_TAG_LABEL).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
+                  {(lists?.tags ?? []).map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
                     </option>
                   ))}
                 </select>
@@ -174,6 +183,7 @@ export function DirectoryPage() {
         />
       )}
       <PersonDialog open={!!edit} onClose={() => setEdit(null)} person={edit === "new" ? null : edit} />
+      <ManageListsDialog open={manage} onClose={() => setManage(false)} />
     </motion.div>
   );
 }

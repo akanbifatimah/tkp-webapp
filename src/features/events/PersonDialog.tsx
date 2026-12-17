@@ -7,7 +7,9 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckRow, errText } from "./event-parts";
-import { CHANNEL_LABEL, PERSON_TAG_LABEL, type Channel, type DirectoryPerson, type PersonInput, type PersonTag } from "./event-types";
+import { AddInline, ChipToggles, useAddToList } from "./directory-lists";
+import { useDirectoryLists } from "./event-queries";
+import { CHANNEL_LABEL, DEFAULT_TITLES, PERSON_TAG_LABEL, type Channel, type DirectoryPerson, type PersonInput, type PersonTag } from "./event-types";
 
 /**
  * Add or change someone in the programme directory (EV-7). Ministers don't
@@ -39,7 +41,7 @@ function Form({ onClose, person, onSaved, defaultTags }: { onClose: () => void; 
   const [error, setError] = useState<string | null>(null);
   const [v, setV] = useState<PersonInput>(() => ({
     name: person?.name ?? "",
-    title: person?.title ?? "",
+    titles: person?.titles ?? [],
     organisation: person?.organisation ?? "RCCG The King's Palace",
     email: "",
     phone: "",
@@ -56,6 +58,13 @@ function Form({ onClose, person, onSaved, defaultTags }: { onClose: () => void; 
   }));
   const set = (p: Partial<PersonInput>) => setV((x) => ({ ...x, ...p }));
   const err = (k: string) => fields[k]?.[0];
+  const lists = useDirectoryLists();
+  const add = useAddToList();
+  const canAdd = lists.data?.canManage ?? false;
+  const titleItems = (lists.data?.titles.map((t) => t.label) ?? DEFAULT_TITLES).map((t) => ({ key: t, label: t }));
+  const tagItems = lists.data?.tags.map((t) => ({ key: t.key, label: t.label })) ?? Object.entries(PERSON_TAG_LABEL).map(([key, label]) => ({ key, label }));
+  // Keep chosen titles in the list's order, so "Pastor Dr" never reads "Dr Pastor".
+  const ordered = (ts: string[]) => titleItems.map((t) => t.key).filter((t) => ts.includes(t));
 
   const submit = async () => {
     setBusy(true);
@@ -100,19 +109,32 @@ function Form({ onClose, person, onSaved, defaultTags }: { onClose: () => void; 
             {error}
           </p>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">
-          <Field label="Title" htmlFor="pd-title" error={err("title")}>
-            <input id="pd-title" value={v.title} onChange={(e) => set({ title: e.target.value })} className={inputClass(!!err("title"))} placeholder="Pastor" maxLength={30} list="pd-titles" />
-            <datalist id="pd-titles">
-              {["Pastor", "Minister", "Rev", "Dr", "Prof", "Bishop", "Deacon", "Deaconess", "Bro", "Sis"].map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Name" htmlFor="pd-name" error={err("name")}>
-            <input id="pd-name" value={v.name} onChange={(e) => set({ name: e.target.value })} className={inputClass(!!err("name"))} maxLength={80} />
-          </Field>
-        </div>
+        <Field label="Name" htmlFor="pd-name" error={err("name")}>
+          <input id="pd-name" value={v.name} onChange={(e) => set({ name: e.target.value })} className={inputClass(!!err("name"))} maxLength={80} />
+        </Field>
+        <fieldset>
+          <legend className="mb-1 text-sm font-bold text-ink">Title</legend>
+          <p className="mb-2 text-xs text-muted">Choose one or more{v.titles.length ? `: shown as "${[...ordered(v.titles), v.name.trim() || "Name"].join(" ")}"` : "."}</p>
+          <div className="flex flex-wrap items-start gap-2">
+            <ChipToggles label="Title" items={titleItems} selected={v.titles} onChange={(titles) => set({ titles: ordered(titles) })} />
+            {canAdd ? (
+              <AddInline
+                noun="title"
+                max={20}
+                onAdd={async (l) => {
+                  const r = await add.title(l);
+                  const made = r.titles.find((t) => t.label.toLowerCase() === l.trim().toLowerCase())?.label;
+                  if (made) setV((x) => ({ ...x, titles: r.titles.map((t) => t.label).filter((t) => [...x.titles, made].includes(t)) }));
+                }}
+              />
+            ) : null}
+          </div>
+          {err("title") ? (
+            <p role="alert" className="mt-1.5 text-xs font-bold text-crit">
+              {err("title")}
+            </p>
+          ) : null}
+        </fieldset>
         <Field label="Church or organisation" htmlFor="pd-org" error={err("organisation")}>
           <input id="pd-org" value={v.organisation} onChange={(e) => set({ organisation: e.target.value })} className={inputClass(!!err("organisation"))} maxLength={120} />
         </Field>
@@ -131,22 +153,25 @@ function Form({ onClose, person, onSaved, defaultTags }: { onClose: () => void; 
         </div>
         <fieldset>
           <legend className="mb-2 text-sm font-bold text-ink">Tags</legend>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(PERSON_TAG_LABEL) as PersonTag[]).map((t) => {
-              const on = v.tags.includes(t);
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => set({ tags: on ? v.tags.filter((x) => x !== t) : [...v.tags, t] })}
-                  className={cn("h-8 rounded-full border px-3 text-xs font-bold", on ? "border-maroon-700 bg-maroon-700 text-cream-50" : "border-line bg-white text-muted hover:text-ink")}
-                >
-                  {PERSON_TAG_LABEL[t]}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-start gap-2">
+            <ChipToggles label="Tag" items={tagItems} selected={v.tags} onChange={(tags) => set({ tags })} />
+            {canAdd ? (
+              <AddInline
+                noun="tag"
+                max={30}
+                onAdd={async (l) => {
+                  const r = await add.tag(l);
+                  const made = r.tags.find((t) => t.label.toLowerCase() === l.trim().toLowerCase())?.key;
+                  if (made) setV((x) => ({ ...x, tags: [...x.tags, made] }));
+                }}
+              />
+            ) : null}
           </div>
+          {err("tags") ? (
+            <p role="alert" className="mt-1.5 text-xs font-bold text-crit">
+              {err("tags")}
+            </p>
+          ) : null}
         </fieldset>
         {v.tags.includes("group") ? <CheckRow checked={v.youth} onChange={(youth) => set({ youth })} label="A youth group (under-18s)" hint="The public programme shows the group's name only." /> : null}
         <fieldset>

@@ -10,7 +10,9 @@ import type { BandRecord, LineupRecord, NameRecord, ShiftRecord, SlotRecord } fr
 export type PersonRecord = {
   id: string;
   name: string;
+  /** The titles joined for display; `titles` holds them one by one (older records only have `title`). */
   title: string;
+  titles?: string[];
   organisation: string;
   /** Lower-case. */
   email: string;
