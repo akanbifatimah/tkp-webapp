@@ -135,3 +135,15 @@ describe("the giver edits or withdraws a gift", () => {
   });
 });
 const findUser = (id: string) => db.staff.find((s) => s.id === id)!;
+
+describe("places (assets and incidents)", () => {
+  it("anyone in Management 360 adds a missing place; no duplicates; a durable gift needs one", async () => {
+    const { addPlace, listPlaces } = await import("./mgt-more-api");
+    const before = body(listPlaces(user(HOD))).items.length;
+    expect(body(addPlace(user(HOD), { name: "Youth hall" })).items).toHaveLength(before + 1);
+    expect(code(addPlace(user(HOD), { name: "youth HALL" }))).toBe("VALIDATION_FAILED");
+    expect(code(addPlace(user(CALEB), { name: "Anywhere" }))).toBe("FORBIDDEN");
+    const o = db.mgt.offers.find((x) => x.status === "accepted" && ["equipment", "furniture", "electronics", "instruments", "vehicle", "building", "durable_other"].includes(x.category));
+    if (o) expect(code(reviewOffer(user(COO), o.id, { action: "receive", location: "" }))).toBe("VALIDATION_FAILED");
+  });
+});

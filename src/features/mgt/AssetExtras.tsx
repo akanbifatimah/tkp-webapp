@@ -14,8 +14,8 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatStamp } from "@/lib/time";
 import { useAssets, useAudits, useMgtMutation, useTransfers } from "./mgt-queries";
-import { CHECK_LABEL, FACILITIES, TRANSFER_STATUS_LABEL, type Asset, type AssetAudit, type AuditCheck, type CheckResult, type Transfer, type TransferForm, type TransferStatus } from "./mgt-types";
-import { textareaClass } from "./parts";
+import { CHECK_LABEL, TRANSFER_STATUS_LABEL, type Asset, type AssetAudit, type AuditCheck, type CheckResult, type Transfer, type TransferForm, type TransferStatus } from "./mgt-types";
+import { textareaClass, PlaceSelect } from "./parts";
 
 /**
  * Asset Register, §8.3: moving an asset to another department or place (the
@@ -80,13 +80,8 @@ export function TransferDialog({ asset, assets, onClose }: { asset: Asset | null
             ))}
           </select>
         </Field>
-        <Field label="To where" htmlFor="tr-loc" error={err("toLocation")}>
-          <input id="tr-loc" list="tr-places" value={f.toLocation} onChange={(e) => setF({ ...f, toLocation: e.target.value })} className={inputClass(!!err("toLocation"))} />
-          <datalist id="tr-places">
-            {FACILITIES.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
+        <Field label="To where" htmlFor="tr-loc" error={err("toLocation")} className="sm:col-span-2">
+          <PlaceSelect id="tr-loc" value={f.toLocation} onChange={(v) => setF({ ...f, toLocation: v })} />
         </Field>
         <Field label="Why is it moving?" htmlFor="tr-why" error={err("reason")} className="sm:col-span-2" hint="The receiving HOD or an assets admin approves it.">
           <textarea id="tr-why" rows={3} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={textareaClass} />
@@ -316,7 +311,7 @@ export function AuditTab() {
           />
         </div>
       ) : null}
-      <Dialog open={!!viewingPast} onClose={() => setViewingPast(null)} title={viewingPast?.name ?? ""} className="max-w-3xl">
+      <Dialog open={!!viewingPast} onClose={() => setViewingPast(null)} title={viewingPast?.name ?? ""} className="max-w-5xl">
         {viewingPast ? (
           <div className="p-5 sm:p-6">
             <DataTable rows={viewingPast.checks} columns={columns(false)} rowKey={(c) => c.assetId} itemLabel={["asset", "assets"]} bare exportName="past-asset-check" printTitle={viewingPast.name} />

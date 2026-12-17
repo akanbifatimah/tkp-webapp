@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Check, Eye, HandHeart, MessageCircleQuestion, PackageCheck, PackageOpen, Plus, X } from "lucide-react";
+import { ArrowRightLeft, Check, Eye, HandHeart, MessageCircleQuestion, PackageCheck, PackageOpen, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -14,7 +14,8 @@ import { api } from "@/lib/api";
 import { AuditTab, TransferDialog, TransfersTab } from "./AssetExtras";
 import { useAssets, useAudits, useMgtMutation, useOffers, useStores, useTransfers } from "./mgt-queries";
 import { CATEGORY_LABEL, CONDITION_LABEL, DESTINATION_LABEL, type Asset, type Destination, type Offer, type Store } from "./mgt-types";
-import { OfferStatusChip, offerDetails, textareaClass } from "./parts";
+import { OfferStatusChip, PlaceSelect, SelectWithAdd, offerDetails, textareaClass } from "./parts";
+import { useQueryClient } from "@tanstack/react-query";
 
 /**
  * Management 360 §8.3–8.4: the three places a gift can go. Each reviews its
@@ -112,7 +113,7 @@ function ReviewDialog({ offer, action, onClose }: { offer: Offer; action: "ask" 
   const stores = useStores();
   const openStores = (stores.data?.items ?? []).filter((x) => x.active);
   const [text, setText] = useState("");
-  const [location, setLocation] = useState(offer.destination === "assets" ? "Main hall store" : offer.category === "food" ? "Kitchen pantry" : "Welfare store");
+  const [location, setLocation] = useState(offer.destination === "assets" ? "" : offer.category === "food" ? "Kitchen pantry" : "Welfare store");
   const [departmentId, setDepartmentId] = useState<string | null>(null);
   const [fundingSource, setFundingSource] = useState("Donation");
   const [maintainedBy, setMaintainedBy] = useState("");
@@ -153,11 +154,11 @@ function ReviewDialog({ offer, action, onClose }: { offer: Offer; action: "ask" 
           <p className="text-sm text-ink">The gift is logged as received and the giver is thanked.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={offer.destination === "assets" ? "Where it's kept" : "Store"} htmlFor="r-loc" error={offer.destination === "burden" ? undefined : err("location")} className={offer.destination === "burden" ? "sm:col-span-2" : undefined}>
+            <Field label={offer.destination === "assets" ? "Where it's kept" : "Store"} htmlFor="r-loc" error={offer.destination === "burden" ? undefined : err("location")} className="sm:col-span-2">
               {offer.destination === "burden" ? (
                 <StoreSelect id="r-loc" value={location} onChange={setLocation} stores={openStores} error={err("location")} />
               ) : (
-                <input id="r-loc" value={location} onChange={(e) => setLocation(e.target.value)} className={inputClass()} />
+                <PlaceSelect id="r-loc" value={location} onChange={setLocation} error={err("location")} />
               )}
             </Field>
             {offer.destination === "assets" ? (
@@ -285,71 +286,22 @@ function AssetsTab() {
 
 /* ------------------------------------------------------- store picker */
 
-/** The open stores, with "+ Add store" to make a new one without leaving the form. */
+/** The open stores, with "Add store" to make a new one without leaving the form. */
 export function StoreSelect({ id, value, onChange, stores, error }: { id: string; value: string; onChange: (v: string) => void; stores: Store[]; error?: string }) {
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const toast = useToast();
-  const create = useMgtMutation((n: string) => api.mgt.createStore({ name: n, description: "" }));
-  const nameErr = fieldError(create.error, "name");
-  const known = stores.some((x) => x.name === value);
+  const qc = useQueryClient();
   return (
-    <div className="space-y-2">
-      {adding ? (
-        <div className="space-y-1.5">
-          <div className="flex gap-2">
-            <input
-              id={id}
-              data-autofocus
-              value={name}
-              maxLength={60}
-              placeholder="New store name"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") (e.preventDefault(), name.trim() && create.mutate(name.trim(), { onSuccess: (r) => (onChange(r.store.name), setAdding(false), setName(""), toast.show(`${r.store.name} added`)) }));
-              }}
-              className={inputClass(!!nameErr)}
-            />
-            <Button
-              size="sm"
-              className="h-11"
-              disabled={!name.trim()}
-              disabledReason="Type the store's name"
-              loading={create.isPending}
-              onClick={() => create.mutate(name.trim(), { onSuccess: (r) => (onChange(r.store.name), setAdding(false), setName(""), toast.show(`${r.store.name} added`)) })}
-            >
-              Add store
-            </Button>
-            <Button size="sm" variant="ghost" className="h-11" onClick={() => (setAdding(false), setName(""))}>
-              Cancel
-            </Button>
-          </div>
-          {nameErr ? (
-            <p role="alert" className="text-xs font-bold text-crit">
-              {nameErr}
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <div className="flex gap-2">
-          <select id={id} value={known ? value : ""} onChange={(e) => onChange(e.target.value)} className={selectClass(known)}>
-            <option value="">Choose a store</option>
-            {stores.map((x) => (
-              <option key={x.id} value={x.name}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-          <Button size="sm" variant="ghost" className="h-11 shrink-0" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
-            Add store
-          </Button>
-        </div>
-      )}
-      {error ? (
-        <p role="alert" className="text-xs font-bold text-crit">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <SelectWithAdd
+      id={id}
+      value={value}
+      onChange={onChange}
+      options={stores.map((x) => x.name)}
+      noun="store"
+      error={error}
+      onCreate={async (name) => {
+        const r = await api.mgt.createStore({ name, description: "" });
+        void qc.invalidateQueries({ queryKey: ["mgt"] });
+        return r.store.name;
+      }}
+    />
   );
 }

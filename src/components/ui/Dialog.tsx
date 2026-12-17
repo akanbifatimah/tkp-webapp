@@ -102,7 +102,9 @@ export function Dialog({
             exit={{ opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.15 } }}
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
             className={cn(
-              "relative flex max-h-[min(92svh,56rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-cream-100 shadow-panel",
+              "relative flex max-h-[min(92svh,56rem)] w-full flex-col overflow-hidden rounded-3xl bg-cream-100 shadow-panel",
+              // `cn` doesn't merge Tailwind classes, so a width passed in replaces the default rather than fighting it.
+              !/(^|\s)max-w-/.test(className ?? "") && "max-w-2xl",
               className,
             )}
           >

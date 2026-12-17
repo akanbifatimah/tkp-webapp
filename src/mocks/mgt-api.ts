@@ -238,6 +238,7 @@ export function reviewOffer(u: StaffRecord, id: string, b: Review): Result<Offer
     if (o.donorId) notify(o.donorId, "donation", "Thank you: your gift was accepted", `${o.item}. We'll let you know where to bring it.`, "/give/mine");
   } else if (b.action === "receive") {
     if (o.status !== "accepted") return no(409, "STATE", "Accept the gift before marking it received.");
+    if (dest === "assets" && !(b.location ?? "").trim()) return no(422, "VALIDATION_FAILED", "Choose where it's kept.", { location: ["Choose where it's kept"] });
     if (dest === "burden" && b.location && !store().stores.some((x) => x.active && x.name === b.location)) return no(422, "VALIDATION_FAILED", "Choose one of the stores.", { location: ["Choose one of the stores"] });
     Object.assign(o, { status: "received", receivedAt: new Date().toISOString(), reviewedById: u.id });
     if (dest === "burden") {

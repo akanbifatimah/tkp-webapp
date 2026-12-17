@@ -1,5 +1,6 @@
 import type { Audience, CheckResult, Condition, EntryKind, Frequency, GiveCategory, ReportKind, TransferStatus, IncidentCategory, IncidentNote, IncidentStatus, OfferStatus, Repeat, Severity, StockReason, TaskStatus } from "@/features/mgt/mgt-types";
 import type { DepartmentStatus, Notification } from "@/features/people/people-types";
+import { FACILITIES } from "@/features/mgt/mgt-types";
 import type { Permission } from "@/lib/permissions";
 
 /**
@@ -433,6 +434,8 @@ export function seedMgt() {
     stock: stock(),
     distributions: distributions(),
     stores: stores(),
+    /** The church's places (rooms and grounds), for assets and incidents. Anyone in Management 360 can add one. */
+    places: [...FACILITIES],
     burdenTeam: burdenTeam(),
     stockChanges: stockChanges(),
     assets: assets(),

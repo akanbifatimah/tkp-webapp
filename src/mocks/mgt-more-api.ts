@@ -555,3 +555,23 @@ export function sendStatements(u: StaffRecord, b: { year?: number; donorIds?: st
   audit(u.id, "mgt.statements.send", null, { after: { year: list.body.year, donors: targets.length } });
   return ok({ sent: targets.length });
 }
+
+/* ================================================================== places */
+
+/** GET /mgt/places: the rooms and grounds assets and incidents can be at (TKP review, Dec 2026). */
+export function listPlaces(u: StaffRecord): Result<{ items: string[] }> {
+  if (!allowed(u, "mgt.view")) return no(403, "FORBIDDEN", FORBIDDEN);
+  return ok({ items: store().places });
+}
+
+/** POST /mgt/places: anyone in Management 360 adds a place the list is missing. */
+export function addPlace(u: StaffRecord, b: { name?: string }): Result<{ items: string[]; name: string }> {
+  if (!allowed(u, "mgt.view")) return no(403, "FORBIDDEN", FORBIDDEN);
+  const name = String(b.name ?? "").trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 60) return no(422, "VALIDATION_FAILED", "Name the place (2 to 60 characters).", { name: ["Name the place (2 to 60 characters)"] });
+  const same = store().places.find((x) => x.toLowerCase() === name.toLowerCase());
+  if (same) return no(422, "VALIDATION_FAILED", `${same} is already on the list.`, { name: [`${same} is already on the list`] });
+  store().places.push(name);
+  audit(u.id, "mgt.place.create", null, { after: { name } });
+  return ok({ items: store().places, name }, 201);
+}

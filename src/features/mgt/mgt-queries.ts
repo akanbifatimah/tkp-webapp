@@ -10,6 +10,7 @@ export const mgtKeys = {
   mine: ["mgt", "give", "mine"] as const,
   stock: ["mgt", "stock"] as const,
   stores: ["mgt", "stores"] as const,
+  places: ["mgt", "places"] as const,
   team: ["mgt", "burden-team"] as const,
   assets: ["mgt", "assets"] as const,
   incidents: ["mgt", "incidents"] as const,
@@ -27,6 +28,7 @@ export const useOverview = () => useQuery({ queryKey: mgtKeys.overview, queryFn:
 export const useOffers = (q: OffersQuery) => useQuery({ queryKey: mgtKeys.offers(q), queryFn: ({ signal }) => api.mgt.offers(q, signal) });
 export const useMyOffers = () => useQuery({ queryKey: mgtKeys.mine, queryFn: ({ signal }) => api.give.mine(signal) });
 export const useStock = () => useQuery({ queryKey: mgtKeys.stock, queryFn: ({ signal }) => api.mgt.stock(signal) });
+export const usePlaces = () => useQuery({ queryKey: mgtKeys.places, queryFn: ({ signal }) => api.mgt.places(signal), staleTime: 60_000 });
 export const useStores = () => useQuery({ queryKey: mgtKeys.stores, queryFn: ({ signal }) => api.mgt.stores(signal) });
 export const useBurdenTeam = () => useQuery({ queryKey: mgtKeys.team, queryFn: ({ signal }) => api.mgt.team(signal) });
 export const useAssets = () => useQuery({ queryKey: mgtKeys.assets, queryFn: ({ signal }) => api.mgt.assets(signal) });

@@ -1,7 +1,16 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
+import { useToast } from "@/components/ui/Toast";
+import { inputClass, selectClass } from "@/features/admin/parts";
+import { errMessage, fieldError } from "@/features/people/people-queries";
 import type { DetailItem } from "@/components/ui/DataTable";
 import { dateOnly } from "@/features/people/parts";
+import { api } from "@/lib/api";
 import { formatStamp } from "@/lib/time";
+import { usePlaces } from "./mgt-queries";
 import {
   CATEGORY_LABEL,
   CONDITION_LABEL,
@@ -56,3 +65,125 @@ export function offerDetails(o: Offer): DetailItem[] {
 }
 
 export const textareaClass = "w-full rounded-xl border border-line bg-white p-3 text-sm";
+
+/**
+ * A list to pick from, with "Add" beside it so a missing entry can be made
+ * without leaving the form (stores, places). `onCreate` saves it and returns
+ * the name to select; its field error shows under the box.
+ */
+export function SelectWithAdd({
+  id,
+  value,
+  onChange,
+  options,
+  noun,
+  error,
+  onCreate,
+  placeholder,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+  noun: string;
+  error?: string;
+  onCreate: (name: string) => Promise<string>;
+  placeholder?: string;
+}) {
+  const toast = useToast();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [addErr, setAddErr] = useState<string | null>(null);
+  const known = options.includes(value);
+  const save = async () => {
+    if (!name.trim()) return;
+    setBusy(true);
+    setAddErr(null);
+    try {
+      const made = await onCreate(name.trim());
+      onChange(made);
+      setAdding(false);
+      setName("");
+      toast.show(`${made} added`);
+    } catch (e) {
+      setAddErr(fieldError(e, "name") ?? errMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {adding ? (
+        <div className="space-y-1.5">
+          <div className="flex gap-2">
+            <input
+              id={id}
+              autoFocus
+              value={name}
+              maxLength={60}
+              placeholder={`New ${noun}`}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.preventDefault(), void save());
+                if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), setAdding(false));
+              }}
+              className={inputClass(!!addErr)}
+            />
+            <Button size="sm" className="h-11 shrink-0" disabled={!name.trim()} disabledReason={`Type the ${noun}'s name`} loading={busy} onClick={() => void save()}>
+              Add
+            </Button>
+            <Button size="sm" variant="ghost" className="h-11 shrink-0" onClick={() => (setAdding(false), setName(""), setAddErr(null))}>
+              Cancel
+            </Button>
+          </div>
+          {addErr ? (
+            <p role="alert" className="text-xs font-bold text-crit">
+              {addErr}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <select id={id} value={known ? value : ""} onChange={(e) => onChange(e.target.value)} className={selectClass(known)}>
+            <option value="">{placeholder ?? `Choose a ${noun}`}</option>
+            {options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          <Button size="sm" variant="ghost" className="h-11 shrink-0" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+            Add {noun}
+          </Button>
+        </div>
+      )}
+      {error ? (
+        <p role="alert" className="text-xs font-bold text-crit">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The church's places (rooms and grounds), with "Add place" (TKP review, Dec 2026). */
+export function PlaceSelect({ id, value, onChange, error }: { id: string; value: string; onChange: (v: string) => void; error?: string }) {
+  const qc = useQueryClient();
+  const places = usePlaces();
+  return (
+    <SelectWithAdd
+      id={id}
+      value={value}
+      onChange={onChange}
+      options={places.data?.items ?? []}
+      noun="place"
+      error={error}
+      onCreate={async (name) => {
+        const r = await api.mgt.addPlace(name);
+        qc.setQueryData(["mgt", "places"], { items: r.items });
+        return r.name;
+      }}
+    />
+  );
+}

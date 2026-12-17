@@ -234,6 +234,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "mgt.subadmin.add": "Added a TKP 360 sub-admin",
   "mgt.subadmin.modules": "Changed a sub-admin's modules",
   "incident.report": "Reported an incident",
+  "mgt.place.create": "Added a place",
   "incident.update": "Updated an incident",
   "asset.transfer.request": "Asked to move an asset",
   "asset.transfer.approve": "Approved moving an asset",

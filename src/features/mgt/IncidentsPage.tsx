@@ -24,7 +24,7 @@ import {
   type IncidentsList,
   type Severity,
 } from "./mgt-types";
-import { IncidentChip, SeverityChip, textareaClass } from "./parts";
+import { IncidentChip, SeverityChip, textareaClass, PlaceSelect } from "./parts";
 
 /**
  * Incidents (Management 360 PRD §8.2). Any worker reports one, with photos;
@@ -265,12 +265,8 @@ function ReportDialog({ assets, onClose }: { assets: { id: string; name: string 
             ))}
           </select>
         </Field>
-        <Field label="Where" htmlFor="i-loc" error={err("location")}>
-          <select id="i-loc" value={f.location} onChange={(e) => set("location", e.target.value)} className={selectClass()}>
-            {FACILITIES.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
+        <Field label="Where" htmlFor="i-loc" error={err("location")} className="sm:col-span-2">
+          <PlaceSelect id="i-loc" value={f.location} onChange={(v) => set("location", v)} />
         </Field>
         <Field label="Asset involved (optional)" htmlFor="i-asset">
           <select id="i-asset" value={f.assetId ?? ""} onChange={(e) => set("assetId", e.target.value || null)} className={selectClass(!!f.assetId)}>
