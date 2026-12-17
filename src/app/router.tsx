@@ -49,7 +49,7 @@ const SecurityPage = lazy(() => import("@/features/account/SettingsPages").then(
 const MgtOverviewPage = lazy(() => import("@/features/mgt/OverviewPage").then((m) => ({ default: m.MgtOverviewPage })));
 const TasksPage = lazy(() => import("@/features/mgt/CalendarPages").then((m) => ({ default: m.TasksPage })));
 const MgtCalendarPage = lazy(() => import("@/features/mgt/CalendarPages").then((m) => ({ default: m.CalendarPage })));
-const BurdenPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.BurdenPage })));
+const BurdenPage = lazy(() => import("@/features/mgt/BurdenPages").then((m) => ({ default: m.BurdenPage })));
 const PastoralPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.PastoralPage })));
 const AssetsPage = lazy(() => import("@/features/mgt/OffersPages").then((m) => ({ default: m.AssetsPage })));
 const IncidentsPage = lazy(() => import("@/features/mgt/IncidentsPage").then((m) => ({ default: m.IncidentsPage })));
@@ -172,7 +172,6 @@ const laterRoutes: RouteObject[] = (
   [
     ["belong", "belong.view"],
     ["lead", "lead.view"],
-    ["go", "go.view"],
     ["transform", "transform.view"],
   ] as const
 ).map(([id, perm]) => ({ path: id, element: page(perm, <ModuleComing spec={COMING_LATER[id]!} />) }));
@@ -259,10 +258,11 @@ export const router = createBrowserRouter([
           { index: true, element: page("mgt.view", <MgtOverviewPage />) },
           { path: "tasks", element: page("mgt.view", <TasksPage />) },
           { path: "calendar", element: page("mgt.calendar", <MgtCalendarPage />) },
-          { path: "burden", element: page("mgt.burden", <BurdenPage tab="offers" />, "generic", ["mgt.all"]) },
-          { path: "burden/stock", element: page("mgt.burden", <BurdenPage tab="stock" />, "generic", ["mgt.all"]) },
-          { path: "burden/give-outs", element: page("mgt.burden", <BurdenPage tab="giveouts" />, "generic", ["mgt.all"]) },
-          { path: "pastoral", element: page("mgt.pastoral", <PastoralPage />, "generic", ["mgt.all"]) },
+          // Old addresses (links, notifications, tasks): Burden Bearers moved to Go, Pastoral Care to Care.
+          { path: "burden", element: <Navigate to="/go/burden" replace /> },
+          { path: "burden/stock", element: <Navigate to="/go/burden/stock" replace /> },
+          { path: "burden/give-outs", element: <Navigate to="/go/burden/give-outs" replace /> },
+          { path: "pastoral", element: <Navigate to="/care/pastoral" replace /> },
           { path: "assets", element: page("mgt.assets", <AssetsPage tab="register" />, "generic", ["mgt.all", "mgt.tasks"]) },
           { path: "assets/transfers", element: page("mgt.assets", <AssetsPage tab="transfers" />, "generic", ["mgt.all", "mgt.tasks"]) },
           { path: "assets/audit", element: page("mgt.assets", <AssetsPage tab="audit" />, "generic", ["mgt.all"]) },
@@ -390,10 +390,24 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        // Go: Burden Bearers (moved from Management 360; access is its own, not go.view), and outreach and missions to come.
+        path: "go",
+        children: [
+          { index: true, element: page("go.view", <ModuleComing spec={COMING_LATER.go!} />) },
+          { path: "burden", element: page("mgt.burden", <BurdenPage tab="offers" />, "generic", ["mgt.all", "burden.team"]) },
+          { path: "burden/stock", element: page("mgt.burden", <BurdenPage tab="stock" />, "generic", ["mgt.all", "burden.team"]) },
+          { path: "burden/give-outs", element: page("mgt.burden", <BurdenPage tab="giveouts" />, "generic", ["mgt.all", "burden.team"]) },
+          { path: "burden/stores", element: page("mgt.burden", <BurdenPage tab="stores" />, "generic", ["mgt.all", "burden.team"]) },
+          { path: "burden/team", element: page("mgt.burden", <BurdenPage tab="team" />, "generic", ["mgt.all", "burden.team"]) },
+        ],
+      },
+      {
         path: "care",
         children: [
           { index: true, element: page("care.view", <CareIndex />) },
           { path: "private", element: page("prayer.private", <PrivateRequestsPage />) },
+          // Pastoral Care: gifts for our pastors (moved from Management 360). Its own permission, not care.view.
+          { path: "pastoral", element: page("mgt.pastoral", <PastoralPage />, "generic", ["mgt.all"]) },
         ],
       },
       {

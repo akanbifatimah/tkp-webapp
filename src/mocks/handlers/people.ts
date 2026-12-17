@@ -2,6 +2,7 @@ import { http, type HttpResponseResolver } from "msw";
 import type { Result } from "../connect-api";
 import { authenticate, latency, path } from "../http";
 import * as mgt from "../mgt-api";
+import * as burden from "../mgt-burden-api";
 import * as more from "../mgt-more-api";
 import * as people from "../people-api";
 import type { StaffRecord } from "../seed/staff";
@@ -90,6 +91,21 @@ export const mgtHandlers = [
   // Burden Bearers (§8.3) and assets
   http.get(path("/mgt/stock"), signedIn((u) => mgt.getStock(u))),
   http.post(path("/mgt/stock/distributions"), signedIn((u, c) => mgt.addDistribution(u, b(c)))),
+  // Go › Burden Bearers (TKP review, Dec 2026): stores, stock changes, walk-in gifts and the team
+  http.post(path("/mgt/stock"), signedIn((u, c) => burden.addStock(u, b(c)))),
+  http.post(path("/mgt/stock/adjustments"), signedIn((u, c) => burden.adjustStock(u, b(c)))),
+  http.post(path("/mgt/stock/:id/move"), signedIn((u, c) => burden.moveStock(u, c.params.id!, b(c)))),
+  http.post(path("/mgt/burden/gifts"), signedIn((u, c) => burden.recordGift(u, b(c)))),
+  http.get(path("/mgt/stores"), signedIn((u) => burden.listStores(u))),
+  http.post(path("/mgt/stores"), signedIn((u, c) => burden.createStore(u, b(c)))),
+  http.put(path("/mgt/stores/:id"), signedIn((u, c) => burden.updateStore(u, c.params.id!, b(c)))),
+  http.post(path("/mgt/stores/:id/close"), signedIn((u, c) => burden.setStoreActive(u, c.params.id!, false))),
+  http.post(path("/mgt/stores/:id/reopen"), signedIn((u, c) => burden.setStoreActive(u, c.params.id!, true))),
+  http.get(path("/mgt/burden/team"), signedIn((u) => burden.getTeam(u))),
+  http.post(path("/mgt/burden/team"), signedIn((u, c) => burden.addTeamMember(u, b(c)))),
+  http.post(path("/mgt/burden/team/:id/deactivate"), signedIn((u, c) => burden.setTeamActive(u, c.params.id!, false))),
+  http.post(path("/mgt/burden/team/:id/reactivate"), signedIn((u, c) => burden.setTeamActive(u, c.params.id!, true))),
+  http.delete(path("/mgt/burden/team/:id"), signedIn((u, c) => burden.removeTeamMember(u, c.params.id!))),
   http.get(path("/mgt/assets"), signedIn((u) => mgt.listAssets(u))),
   // Incidents (§8.2)
   http.get(path("/mgt/incidents"), signedIn((u) => mgt.listIncidents(u))),

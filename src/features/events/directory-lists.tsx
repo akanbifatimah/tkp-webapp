@@ -47,7 +47,7 @@ export function AddInline({ noun, onAdd, max }: { noun: string; onAdd: (label: s
   };
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="flex h-8 items-center gap-1 rounded-full border border-dashed border-maroon-700/50 px-3 text-xs font-bold text-maroon-700 hover:bg-maroon-50">
+      <button type="button" onClick={() => setOpen(true)} className="flex h-8 items-center gap-1 rounded-full border border-dashed border-maroon-700/50 px-3 text-xs font-bold text-maroon-700 hover:bg-maroon-100">
         <Plus className="size-3.5" aria-hidden /> New {noun}
       </button>
     );

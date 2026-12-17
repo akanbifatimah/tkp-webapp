@@ -273,10 +273,11 @@ export function runReport(u: StaffRecord, b: { kind?: ReportKind; from?: string;
       ["Anonymous", String(list.filter((o) => o.anonymous).length)],
     ];
   } else if (kind === "stock") {
-    columns = ["Item", "Category", "Store", "Received", "Given out", "In stock", "Best before"];
-    rows = s.stock.map((l) => [l.item, CATEGORY_LABEL[l.category], l.location, `${l.received} ${l.unit}`, `${l.given} ${l.unit}`, `${l.received - l.given} ${l.unit}`, l.expiresOn ?? ""]);
-    const soon = s.stock.filter((l) => l.expiresOn && l.received > l.given && Date.parse(l.expiresOn) - Date.now() < 7 * DAY);
-    summary = [["Stock lines", String(s.stock.length)], ["Empty", String(s.stock.filter((l) => l.received === l.given).length)], ["Food to give out within 7 days", String(soon.length)]];
+    const bal = (l: (typeof s.stock)[number]) => l.received + (l.adjusted ?? 0) - l.given;
+    columns = ["Item", "Category", "Store", "Received", "Adjusted", "Given out", "In stock", "Best before"];
+    rows = s.stock.map((l) => [l.item, CATEGORY_LABEL[l.category], l.location, `${l.received} ${l.unit}`, `${l.adjusted ? (l.adjusted > 0 ? "+" : "") + l.adjusted : 0} ${l.unit}`, `${l.given} ${l.unit}`, `${bal(l)} ${l.unit}`, l.expiresOn ?? ""]);
+    const soon = s.stock.filter((l) => l.expiresOn && bal(l) > 0 && Date.parse(l.expiresOn) - Date.now() < 7 * DAY);
+    summary = [["Stock lines", String(s.stock.length)], ["Empty", String(s.stock.filter((l) => bal(l) <= 0).length)], ["Food to give out within 7 days", String(soon.length)]];
   } else if (kind === "giveouts") {
     const list = s.distributions.filter((d) => inRange(d.on, from, to));
     columns = ["Date", "Item", "Quantity", "Given to", "Programme", "Logged by"];

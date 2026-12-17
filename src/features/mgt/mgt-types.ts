@@ -96,6 +96,8 @@ export type Offer = {
   answer: string | null;
   declineReason: string | null;
   reviewedBy: string | null;
+  /** Recorded by Burden Bearers when someone brought it in (not offered through Give an Item). */
+  walkIn: boolean;
   createdAt: string;
   receivedAt: string | null;
   mine: boolean;
@@ -129,6 +131,8 @@ export type StockLine = {
   unit: string;
   received: number;
   given: number;
+  /** Corrections and write-offs (negative) or stock added by a count (positive), from Adjust stock. */
+  adjusted: number;
   balance: number;
   location: string;
   expiresOn: string | null;
@@ -141,9 +145,52 @@ export type StockLine = {
 
 export type Distribution = { id: string; stockLineId: string; item: string; unit: string; quantity: number; recipient: string; programme: string; on: string; by: string };
 export type DistributionForm = { stockLineId: string; quantity: number; recipient: string; programme: string; on: string };
-export type StockResponse = { lines: StockLine[]; distributions: Distribution[] };
+export type StockResponse = { lines: StockLine[]; distributions: Distribution[]; changes: StockChange[]; stores: Store[] };
 
+/** The stores the church started with; Burden Bearers › Stores adds and renames them. */
 export const STOCK_LOCATIONS = ["Welfare store", "Kitchen pantry", "Main hall store", "Children's church store"];
+
+/* ------------------------------------- Burden Bearers stores, team and stock changes */
+
+export type Store = { id: string; name: string; description: string; active: boolean; lines: number; createdAt: string };
+export type StoreForm = { name: string; description: string };
+
+/** Why stock went up or down outside gifts and give-outs. */
+export type StockReason = "purchase" | "count" | "correction" | "damaged" | "expired";
+export const STOCK_REASON_LABEL: Record<StockReason, string> = {
+  purchase: "Bought by the church",
+  count: "Found in a stock count",
+  correction: "Correcting a mistake",
+  damaged: "Damaged or spoiled",
+  expired: "Past its date, thrown away",
+};
+/** Reasons that add stock; the rest take it away (a correction can go either way). */
+export const ADDS_STOCK: StockReason[] = ["purchase", "count"];
+export const REMOVES_STOCK: StockReason[] = ["damaged", "expired"];
+export type StockChange = { id: string; stockLineId: string; item: string; unit: string; change: number; reason: StockReason; note: string; by: string; at: string };
+/** A new stock line (bought or found in a count). */
+export type NewStockForm = { category: GiveCategory; item: string; unit: string; quantity: number; location: string; expiresOn: string; reason: StockReason; note: string };
+/** Add to or take from an existing line, with a reason. */
+export type AdjustStockForm = { stockLineId: string; change: number; reason: StockReason; note: string };
+
+/** A walk-in gift recorded by Burden Bearers: it goes straight into stock as received. */
+export type WalkInForm = {
+  /** A TKP Hub person, when the giver has an account (it then shows in their My Donations). */
+  donorId: string | null;
+  donorName: string;
+  anonymous: boolean;
+  category: GiveCategory;
+  item: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  condition: Condition;
+  expiresOn: string;
+  location: string;
+};
+
+export type BurdenMember = { userId: string; fullName: string; email: string; jobTitle: string | null; active: boolean; addedAt: string; addedBy: string | null; giveOuts: number };
+export type BurdenTeam = { items: BurdenMember[]; canManage: boolean; candidates: { id: string; fullName: string; email: string }[] };
 
 /* ------------------------------------------------------ Asset Register intake */
 

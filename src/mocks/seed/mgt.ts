@@ -1,4 +1,4 @@
-import type { Audience, CheckResult, Condition, EntryKind, Frequency, GiveCategory, ReportKind, TransferStatus, IncidentCategory, IncidentNote, IncidentStatus, OfferStatus, Repeat, Severity, TaskStatus } from "@/features/mgt/mgt-types";
+import type { Audience, CheckResult, Condition, EntryKind, Frequency, GiveCategory, ReportKind, TransferStatus, IncidentCategory, IncidentNote, IncidentStatus, OfferStatus, Repeat, Severity, StockReason, TaskStatus } from "@/features/mgt/mgt-types";
 import type { DepartmentStatus, Notification } from "@/features/people/people-types";
 import type { Permission } from "@/lib/permissions";
 
@@ -56,6 +56,8 @@ export type OfferRecord = {
   reviewedById: string | null;
   createdAt: string;
   receivedAt: string | null;
+  /** A walk-in gift Burden Bearers recorded at the church (not offered through Give an Item). */
+  walkIn?: boolean;
 };
 
 export type StockRecord = {
@@ -65,6 +67,8 @@ export type StockRecord = {
   unit: string;
   received: number;
   given: number;
+  /** Net Adjust stock changes (corrections, write-offs, counts). */
+  adjusted?: number;
   location: string;
   expiresOn: string | null;
   fromOffer: string | null;
@@ -72,6 +76,10 @@ export type StockRecord = {
   /** The expiry task already raised for this line. */
   expiryTaskId: string | null;
 };
+
+export type StoreRecord = { id: string; name: string; description: string; active: boolean; createdAt: string; createdById: string | null };
+export type BurdenMemberRecord = { userId: string; active: boolean; addedAt: string; addedById: string | null };
+export type StockChangeRecord = { id: string; stockLineId: string; change: number; reason: StockReason; note: string; byId: string; at: string };
 
 export type DistributionRecord = { id: string; stockLineId: string; quantity: number; recipient: string; programme: string; on: string; byId: string };
 
@@ -269,9 +277,27 @@ const offers = (): OfferRecord[] => {
 const stock = (): StockRecord[] => [
   { id: "st-1", category: "food", item: "Tins of tomatoes", unit: "tins", received: 48, given: 20, location: "Kitchen pantry", expiresOn: day(4), fromOffer: "of-7", updatedAt: at(-2), expiryTaskId: null },
   { id: "st-2", category: "clothes", item: "School uniforms (ages 6–10)", unit: "sets", received: 15, given: 9, location: "Welfare store", expiresOn: null, fromOffer: "of-9", updatedAt: at(-5), expiryTaskId: null },
-  { id: "st-3", category: "food", item: "Bags of beans (5 kg)", unit: "bags", received: 20, given: 14, location: "Welfare store", expiresOn: day(60), fromOffer: null, updatedAt: at(-12), expiryTaskId: null },
-  { id: "st-4", category: "food", item: "Loaves of bread", unit: "loaves", received: 30, given: 26, location: "Kitchen pantry", expiresOn: day(2), fromOffer: null, updatedAt: at(-1), expiryTaskId: null },
+  { id: "st-3", category: "food", item: "Bags of beans (5 kg)", unit: "bags", received: 16, adjusted: 4, given: 14, location: "Welfare store", expiresOn: day(60), fromOffer: null, updatedAt: at(-12), expiryTaskId: null },
+  { id: "st-4", category: "food", item: "Loaves of bread", unit: "loaves", received: 32, adjusted: -2, given: 26, location: "Kitchen pantry", expiresOn: day(2), fromOffer: null, updatedAt: at(-1), expiryTaskId: null },
   { id: "st-5", category: "books", item: "Devotional booklets", unit: "booklets", received: 200, given: 140, location: "Main hall store", expiresOn: null, fromOffer: null, updatedAt: at(-20), expiryTaskId: null },
+];
+
+const stores = (): StoreRecord[] => [
+  { id: "sr-1", name: "Welfare store", description: "Clothes, uniforms and dry food for families on the welfare list.", active: true, createdAt: at(-400), createdById: null },
+  { id: "sr-2", name: "Kitchen pantry", description: "Food for the fellowship lunch and the Saturday food bank.", active: true, createdAt: at(-400), createdById: null },
+  { id: "sr-3", name: "Main hall store", description: "Books, booklets and bulky items.", active: true, createdAt: at(-400), createdById: null },
+  { id: "sr-4", name: "Children's church store", description: "Snacks, craft supplies and children's books.", active: true, createdAt: at(-200), createdById: null },
+];
+
+/** The burden bearing team: Ronke coordinates; Tunji helps on Saturdays. */
+const burdenTeam = (): BurdenMemberRecord[] => [
+  { userId: "u54", active: true, addedAt: at(-40), addedById: "u50" },
+  { userId: "u53", active: true, addedAt: at(-21), addedById: "u04" },
+];
+
+const stockChanges = (): StockChangeRecord[] => [
+  { id: "sc-1", stockLineId: "st-3", change: 4, reason: "purchase", note: "Bought for the food bank (receipt with the office).", byId: "u54", at: at(-12) },
+  { id: "sc-2", stockLineId: "st-4", change: -2, reason: "damaged", note: "Two loaves had gone mouldy.", byId: "u54", at: at(-1) },
 ];
 
 const distributions = (): DistributionRecord[] => [
@@ -352,10 +378,10 @@ const auditDeadline = (): EntryRecord => ({
 });
 
 const notifications = (): NotificationRecord[] => [
-  { id: "nt-1", to: "mgt.burden", kind: "donation", title: "New gift for Burden Bearers", body: "Caleb Johnson offered 6 bags of rice (10 kg).", link: "/mgt/burden", at: at(-1, 9), readBy: [] },
+  { id: "nt-1", to: "mgt.burden", kind: "donation", title: "New gift for Burden Bearers", body: "Caleb Johnson offered 6 bags of rice (10 kg).", link: "/go/burden", at: at(-1, 9), readBy: [] },
   { id: "nt-2", to: "mgt.assets", kind: "donation", title: "Durable gift waiting", body: "Sola Adeniran offered a Yamaha keyboard.", link: "/mgt/assets", at: at(-5, 13), readBy: [] },
   { id: "nt-3", to: "mgt.incidents", kind: "incident", title: "Incident reported: Bass amp stopped working", body: "Breakage / Damage · Medium · Main auditorium", link: "/mgt/incidents", at: at(-1, 19), readBy: [] },
-  { id: "nt-4", to: "mgt.burden", kind: "stock", title: "Food expiring soon", body: "Loaves of bread expire in 2 days (4 left). A task was added.", link: "/mgt/burden", at: at(0, 7), readBy: [] },
+  { id: "nt-4", to: "mgt.burden", kind: "stock", title: "Food expiring soon", body: "Loaves of bread expire in 2 days (4 left). A task was added.", link: "/go/burden", at: at(0, 7), readBy: [] },
   { id: "nt-5", to: "people.users", kind: "invite", title: "Invitation expired", body: "Femi Ayodele didn't confirm in 7 days. Resend it from Users.", link: "/people/users?tab=invites", at: at(-4, 10), readBy: [] },
   { id: "nt-6", to: "u53", kind: "task", title: "New task for you", body: "Service the church bus before the Christmas outreach.", link: "/mgt/tasks", at: at(-1, 8), readBy: [] },
   { id: "nt-7", to: "u13", kind: "donation", title: "Thank you for your gift", body: "Burden Bearers accepted your bags of rice. Bring them to the welfare store on Sunday.", link: "/give/mine", at: at(-1, 10), readBy: [] },
@@ -405,6 +431,9 @@ export function seedMgt() {
     offers: offers(),
     stock: stock(),
     distributions: distributions(),
+    stores: stores(),
+    burdenTeam: burdenTeam(),
+    stockChanges: stockChanges(),
     assets: assets(),
     incidents: incidents(),
     entries: [...entries(), auditDeadline()],

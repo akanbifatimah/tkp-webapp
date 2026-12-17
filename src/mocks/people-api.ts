@@ -29,12 +29,11 @@ import {
   ADMIN_ROLES,
   MGT_MODULES,
   PERMISSIONS,
-  PERMISSION_LABEL,
   ROLES,
   ROLE_LABEL,
   ROLE_PERMISSIONS,
   ROLE_SUMMARY,
-  TEMPLATE_AREAS,
+  templateGrantable,
   extraPermissions,
   permissionsFor,
   type MgtModule,
@@ -71,6 +70,8 @@ export function effectivePermissions(u: StaffRecord): Set<Permission> {
   const modules = u.roles.includes("mgt_subadmin") ? (u.mgtModules ?? []) : [];
   for (const p of extraPermissions(tpl, modules)) set.add(p);
   if (headOf(u).length) for (const p of ROLE_PERMISSIONS.hod) set.add(p);
+  // Go › Burden Bearers › Team: an active team member works Burden Bearers.
+  if (store().burdenTeam.some((m) => m.userId === u.id && m.active)) set.add("mgt.burden");
   return set;
 }
 export const allowed = (u: StaffRecord, p: Permission) => effectivePermissions(u).has(p);
@@ -389,13 +390,13 @@ export function listRoles(u: StaffRecord): Result<{ items: RoleCard[]; grantable
     builtIn: false,
     userCount: db.staff.filter((s) => s.isActive && s.templateIds?.includes(t.id)).length,
   }));
-  const grantable = PERMISSIONS.filter((p) => (TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) && p !== "people.admins" && p !== "mgt.donor.identity" && p !== "mgt.statements");
+  const grantable = PERMISSIONS.filter(templateGrantable);
   return ok({ items: [...custom, ...builtIn], grantable });
 }
 
 function validateTemplate(f: Partial<TemplateForm>, selfId: string | null): Result<TemplateForm> {
   const name = (f.name ?? "").trim();
-  const allowedKeys = new Set(PERMISSIONS.filter((p) => (TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) && p !== "people.admins" && p !== "mgt.donor.identity" && p !== "mgt.statements"));
+  const allowedKeys = new Set(PERMISSIONS.filter(templateGrantable));
   const permissions = [...new Set(f.permissions ?? [])].filter((p) => allowedKeys.has(p));
   const fields: Record<string, string[]> = {};
   if (name.length < 2) fields.name = ["Name the role"];

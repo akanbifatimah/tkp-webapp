@@ -170,6 +170,8 @@ export const PERMISSIONS = [
   "mgt.statements",
   // Give an Item and My Donations (every signed-in person)
   "give.item",
+  // Go › Burden Bearers (TKP review, Dec 2026): Super Admin and Church Admin add, remove and deactivate the team
+  "burden.team",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -227,11 +229,11 @@ const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.v
 const EXPORT: Permission[] = ["welcome.export"];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  tech_admin: [...PEOPLE_ADMIN, "people.admins", ...MGT_ALL, "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
+  tech_admin: [...PEOPLE_ADMIN, "people.admins", ...MGT_ALL, "burden.team", "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.users", "admin.audit", "admin.settings", "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, ...LEARN_OWNER, ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   tech_team: ["people.departments.view", ...WELCOME_ALL, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "admin.audit", "qr.view", "welcome.duplicates.view", "reports.view", "learn.view", "learn.all", "prayer.view", "projects.view", "projects.all", "events.view", "events.all"],
   // §4: reads everything in Management 360, assigns tasks and approves.
   lead_pastor: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.reports", "mgt.announce", "people.departments.view", "give.item", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "qr.view", ...REPORTS_SHARE, ...PROJECT_REVIEW, "events.view", "event.view_summary"],
-  church_admin: [...PEOPLE_ADMIN, ...MGT_ALL, "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
+  church_admin: [...PEOPLE_ADMIN, ...MGT_ALL, "burden.team", "give.item", "dashboard.view", ...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", ...LATER_ALL, "config.cells", "config.services", ...QR_MANAGE, ...DUP_MERGE, "welcome.import", "welcome.import.followups", ...REPORTS_SHARE, "learn.view", "learn.all", "learn.export", ...PRAYER_ADMIN, ...PROJECT_REVIEW, ...EVENTS_ADMIN],
   church_office_admin: [...WELCOME_ALL, ...EXPORT, ...CONNECT_TABS, "belong.view", "reports.view"],
   church_office: [...WELCOME_ALL, ...CONNECT_TABS, "belong.view"],
   // PRD IL-5 / IL-6: the integration lead keeps the cell and ZIP map.
@@ -293,6 +295,10 @@ export function extraPermissions(templates: readonly { permissions: readonly Per
 
 /** What a role template may grant: the areas whose checks read these extra permissions. */
 export const TEMPLATE_AREAS = ["People", "Management 360", "Giving"] as const;
+/** Burden Bearers (now under Go) and Pastoral Care (now under Care) can still be granted by a template. */
+const TEMPLATE_EXTRA: readonly Permission[] = ["mgt.burden", "mgt.pastoral"];
+const NEVER_BY_TEMPLATE: readonly Permission[] = ["people.admins", "mgt.donor.identity", "mgt.statements"];
+export const templateGrantable = (p: Permission) => !NEVER_BY_TEMPLATE.includes(p) && ((TEMPLATE_AREAS as readonly string[]).includes(PERMISSION_LABEL[p].area) || TEMPLATE_EXTRA.includes(p));
 
 /* ------------------------------------------------------------- Connect policy */
 
@@ -398,7 +404,7 @@ export const ROLE_SUMMARY: Record<Role, string> = {
   event_team: "Sees the events they're on the team for. What they can change comes from their role on each event: programme or music coordinator, duty manager or viewer.",
   hop_member: "On a 168 Hours of Praise roster. Sees the 168HOP module; what they can do there comes from their roles on the roster (Choir Director, Duty Manager, Band and so on).",
   super_admin: "The church office head (primary account). Everything, including the other admins, and the only one who sees who an anonymous donor is.",
-  coo: "Hands out and tracks tasks for anyone (replaces Task Assigner). Runs Management 360 as the TKP 360 Admin: its calendar, donations, incidents and sub-admins.",
+  coo: "Hands out and tracks tasks for anyone (replaces Task Assigner). Runs Management 360 as the TKP 360 Admin: its calendar, incidents and sub-admins, and sees Burden Bearers (Go) and Pastoral Care (Care).",
   hod: "Head of a department: their department's tasks, members and incidents only. Adds existing people to their department; can't change roles or departments.",
   staff: "A worker flagged by an admin: their own tasks, and reports incidents.",
   mgt_subadmin: "Helps run Management 360 in the modules the TKP 360 Admin gives them (Burden Bearers, Pastoral Care, Assets, Incidents, Reports). No other administration.",
@@ -471,8 +477,8 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "people.members": { area: "People", label: "Add members, one by one or by CSV" },
   "mgt.view": { area: "Management 360", label: "Open Management 360" },
   "mgt.all": { area: "Management 360", label: "See every area and every department" },
-  "mgt.burden": { area: "Management 360", label: "Burden Bearers: review offers, stock and give-outs" },
-  "mgt.pastoral": { area: "Management 360", label: "Pastoral Care: donations for pastors" },
+  "mgt.burden": { area: "Go", label: "Burden Bearers: gifts offered, stock, give-outs and stores" },
+  "mgt.pastoral": { area: "Care", label: "Pastoral Care: gifts for our pastors" },
   "mgt.assets": { area: "Management 360", label: "Asset Register: durable donations" },
   "mgt.incidents": { area: "Management 360", label: "Triage, assign and close incidents" },
   "mgt.incidents.report": { area: "Management 360", label: "Report incidents and follow their own" },
@@ -484,4 +490,5 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "mgt.donor.identity": { area: "Management 360", label: "See who an anonymous donor is (Super Admin only)" },
   "mgt.statements": { area: "Management 360", label: "Giving statements and tax receipts (Super Admin only)" },
   "give.item": { area: "Giving", label: "Give an Item and My Donations" },
+  "burden.team": { area: "Go", label: "Add, remove and deactivate Burden Bearers team members" },
 };

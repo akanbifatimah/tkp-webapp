@@ -2,7 +2,7 @@ import { env } from "./env";
 import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, SummaryResponse } from "@/features/events/live-types";
 import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
 import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
-import type { Announcement, AnnouncementForm, AnnouncementsResponse, AssetAudit, AuditsResponse, CheckResult, ReportKind, ReportResult, ReportSchedule, ScheduleForm, MgtSchedulesResponse, StatementsResponse, Transfer, TransferForm, Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse } from "@/features/mgt/mgt-types";
+import type { Announcement, AnnouncementForm, AnnouncementsResponse, AssetAudit, AuditsResponse, CheckResult, ReportKind, ReportResult, ReportSchedule, ScheduleForm, MgtSchedulesResponse, StatementsResponse, Transfer, TransferForm, Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse, NewStockForm, AdjustStockForm, WalkInForm, Store, StoreForm, BurdenTeam } from "@/features/mgt/mgt-types";
 import type {
   Department as PeopleDepartment,
   DepartmentDetail,
@@ -357,6 +357,19 @@ export const api = {
       request<Offer>(`/mgt/offers/${id}/review`, { body }),
     stock: (signal?: AbortSignal) => request<StockResponse>("/mgt/stock", { signal }),
     distribute: (body: DistributionForm) => request<StockResponse>("/mgt/stock/distributions", { body }),
+    /** Go › Burden Bearers (TKP review, Dec 2026). */
+    addStock: (body: NewStockForm) => request<StockResponse>("/mgt/stock", { body }),
+    adjustStock: (body: AdjustStockForm) => request<StockResponse>("/mgt/stock/adjustments", { body }),
+    moveStock: (id: string, location: string) => request<StockResponse>(`/mgt/stock/${id}/move`, { body: { location } }),
+    recordGift: (body: WalkInForm) => request<Offer>("/mgt/burden/gifts", { body }),
+    stores: (signal?: AbortSignal) => request<{ items: Store[] }>("/mgt/stores", { signal }),
+    createStore: (body: StoreForm) => request<{ store: Store; items: Store[] }>("/mgt/stores", { body }),
+    updateStore: (id: string, body: StoreForm) => request<{ items: Store[] }>(`/mgt/stores/${id}`, { method: "PUT", body }),
+    setStoreOpen: (id: string, open: boolean) => request<{ items: Store[] }>(`/mgt/stores/${id}/${open ? "reopen" : "close"}`, { method: "POST" }),
+    team: (signal?: AbortSignal) => request<BurdenTeam>("/mgt/burden/team", { signal }),
+    addTeamMember: (userId: string) => request<BurdenTeam>("/mgt/burden/team", { body: { userId } }),
+    setTeamActive: (userId: string, active: boolean) => request<BurdenTeam>(`/mgt/burden/team/${userId}/${active ? "reactivate" : "deactivate"}`, { method: "POST" }),
+    removeTeamMember: (userId: string) => request<BurdenTeam>(`/mgt/burden/team/${userId}`, { method: "DELETE" }),
     assets: (signal?: AbortSignal) => request<{ items: Asset[] }>("/mgt/assets", { signal }),
     incidents: (signal?: AbortSignal) => request<IncidentsList>("/mgt/incidents", { signal }),
     report: (body: IncidentForm) => request<Incident>("/mgt/incidents", { body }),

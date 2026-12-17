@@ -37,7 +37,7 @@ export type NavGroup = {
   /** Group landing path. For groups with `anyTab`, the first visible tab. */
   to: string;
   permission: Permission;
-  /** Show the group when any of its tabs is allowed (Admin: Tech Team sees only the audit log). */
+  /** Show the group when any of its tabs is allowed (Admin: Tech Team sees only the audit log), and open its first allowed tab. */
   anyTab?: boolean;
   tabs?: NavTab[];
   /** Not built yet: opens the module's "coming" page. */
@@ -143,15 +143,18 @@ export const NAV: NavGroup[] = [
   },
   {
     // M9: Prayer Wall moderation. Members (care.view only) still see the "coming" page.
+    // Pastoral Care moved here from Management 360 (TKP review, Dec 2026); it has its own permission.
     id: "care",
     step: 5,
     label: "Care",
     icon: HeartHandshake,
     to: "/care",
     permission: "care.view",
+    anyTab: true,
     tabs: [
       { label: "Prayer Wall", to: "/care", permission: "prayer.view", end: true },
       { label: "Private Requests", to: "/care/private", permission: "prayer.private" },
+      { label: "Pastoral Care", to: "/care/pastoral", permission: "mgt.pastoral", anyOf: ["mgt.all"] },
     ],
   },
   {
@@ -165,7 +168,20 @@ export const NAV: NavGroup[] = [
     tabs: [{ label: "Projects", to: "/serve", permission: "projects.view", end: true }],
   },
   { id: "lead", step: 7, label: "Lead", icon: Crown, to: "/lead", permission: "lead.view", planned: true },
-  { id: "go", step: 8, label: "Go", icon: Compass, to: "/go", permission: "go.view", planned: true },
+  {
+    // Burden Bearers moved here from Management 360 (TKP review, Dec 2026), alongside outreach and missions.
+    id: "go",
+    step: 8,
+    label: "Go",
+    icon: Compass,
+    to: "/go",
+    permission: "go.view",
+    anyTab: true,
+    tabs: [
+      { label: "Burden Bearers", to: "/go/burden", permission: "mgt.burden", anyOf: ["mgt.all", "burden.team"] },
+      { label: "Outreach and Missions", to: "/go", permission: "go.view", end: true },
+    ],
+  },
   { id: "transform", step: 9, label: "Transform", icon: BookOpen, to: "/transform", permission: "transform.view", planned: true },
   // TKP Management 360 (PRD Dec 2026): only for staff an admin has added.
   {
@@ -178,8 +194,6 @@ export const NAV: NavGroup[] = [
       { label: "Overview", to: "/mgt", permission: "mgt.view", end: true },
       { label: "Tasks", to: "/mgt/tasks", permission: "mgt.view" },
       { label: "TKP 360 Calendar", to: "/mgt/calendar", permission: "mgt.calendar" },
-      { label: "Burden Bearers", to: "/mgt/burden", permission: "mgt.burden", anyOf: ["mgt.all"] },
-      { label: "Pastoral Care", to: "/mgt/pastoral", permission: "mgt.pastoral", anyOf: ["mgt.all"] },
       { label: "Asset Register", to: "/mgt/assets", permission: "mgt.assets", anyOf: ["mgt.all", "mgt.tasks"] },
       { label: "Incidents", to: "/mgt/incidents", permission: "mgt.incidents.report", anyOf: ["mgt.incidents", "mgt.all"] },
       { label: "Announcements", to: "/mgt/announcements", permission: "mgt.view" },
@@ -245,7 +259,8 @@ export function visibleNav(has: (p: Permission) => boolean): NavGroup[] {
   const out: NavGroup[] = [];
   for (const g of NAV) {
     const tabs = g.tabs?.filter((t) => has(t.permission) || !!t.anyOf?.some(has));
-    if (has(g.permission)) out.push({ ...g, tabs });
+    // With `anyTab`, the group opens its first page this person may see (Go: Burden Bearers before the coming page).
+    if (has(g.permission)) out.push({ ...g, to: g.anyTab && tabs?.length ? tabs[0]!.to : g.to, tabs });
     else if (g.anyTab && tabs?.length) out.push({ ...g, to: tabs[0]!.to, tabs });
   }
   return out;

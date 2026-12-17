@@ -1,9 +1,8 @@
-import { AlertTriangle, CalendarDays, Gift, HandHeart, ListTodo, Megaphone, Package, ShieldAlert } from "lucide-react";
+import { CalendarDays, Gift, HandHeart, ListTodo, Megaphone, Package, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Card, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useAuth } from "@/features/auth/auth";
-import { dateOnly } from "@/features/people/parts";
 import { formatDayTime } from "@/lib/time";
 import { Board } from "./AnnouncementsPage";
 import { useAnnouncements, useOverview } from "./mgt-queries";
@@ -11,7 +10,7 @@ import { DESTINATION_LABEL, type Destination } from "./mgt-types";
 import { TaskChip } from "./parts";
 
 /** Management 360 home: what's waiting for this person, in the areas they hold. */
-const AREA_LINK: Record<Destination, string> = { burden: "/mgt/burden", pastoral: "/mgt/pastoral", assets: "/mgt/assets/intake" };
+const AREA_LINK: Record<Destination, string> = { burden: "/go/burden", pastoral: "/care/pastoral", assets: "/mgt/assets/intake" };
 const AREA_ICON: Record<Destination, ReactNode> = { burden: <HandHeart className="size-5" />, pastoral: <Gift className="size-5" />, assets: <Package className="size-5" /> };
 
 function Tile({ to, icon, label, value }: { to: string; icon: ReactNode; label: string; value: number }) {
@@ -39,27 +38,13 @@ export function MgtOverviewPage() {
     <div className="space-y-6">
       <PageHeader title="Management 360" />
       <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {d.areas.map((a) => (
+        {/* Burden Bearers (Go) and Pastoral Care (Care) left Management 360 in Dec 2026; only the Asset Register intake stays. */}
+        {d.areas.filter((a) => a === "assets").map((a) => (
           <Tile key={a} to={AREA_LINK[a]} icon={AREA_ICON[a]} label={`${DESTINATION_LABEL[a]}: gifts to review`} value={d.waiting[a]} />
         ))}
         {canIncidents ? <Tile to="/mgt/incidents" icon={<ShieldAlert className="size-5" />} label="Open incidents" value={d.openIncidents} /> : null}
         <Tile to="/mgt/tasks" icon={<ListTodo className="size-5" />} label="My open tasks" value={d.myTasks.length} />
       </div>
-
-      {d.expiring.length ? (
-        <Card className="flex items-start gap-3 border-warn/40 bg-warn-soft">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn" />
-          <div className="text-sm text-ink">
-            <p className="font-bold">Food to give out soon</p>
-            <p>
-              {d.expiring.map((l) => `${l.item} (${l.balance} ${l.unit}, best before ${dateOnly(l.expiresOn)})`).join(" · ")}.{" "}
-              <Link to="/mgt/burden/stock" className="font-bold text-maroon-700 underline">
-                Open stock
-              </Link>
-            </p>
-          </div>
-        </Card>
-      ) : null}
 
       {news.data?.feed.length ? (
         <section className="space-y-3">

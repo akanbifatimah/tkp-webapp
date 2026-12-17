@@ -47,8 +47,9 @@ export function offerDetails(o: Offer): DetailItem[] {
     ...(o.question ? ([["Question asked", o.question]] as DetailItem[]) : []),
     ...(o.answer ? ([["Their answer", o.answer]] as DetailItem[]) : []),
     ...(o.declineReason ? ([["Why it was declined", o.declineReason]] as DetailItem[]) : []),
-    ["Reviewed by", o.reviewedBy ?? "Not yet"],
-    ["Offered", formatStamp(o.createdAt)],
+    ["How it came", o.walkIn ? "Brought to the church (recorded by Burden Bearers)" : "Offered through Give an Item"],
+    [o.walkIn ? "Recorded by" : "Reviewed by", o.reviewedBy ?? "Not yet"],
+    [o.walkIn ? "Recorded" : "Offered", formatStamp(o.createdAt)],
     ["Received", o.receivedAt ? formatStamp(o.receivedAt) : "Not yet"],
   ];
 }

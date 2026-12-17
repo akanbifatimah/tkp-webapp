@@ -28,6 +28,7 @@ import { audit, db } from "./db";
 import { allowed, deptName, findStaff, headOf, nameOf, no, notify, ok } from "./people-api";
 import type { AssetRecord, EntryRecord, IncidentRecord, OfferRecord, StockRecord } from "./seed/mgt";
 import type { StaffRecord } from "./seed/staff";
+import { storesList } from "./mgt-burden-api";
 
 /**
  * TKP Management 360 (PRD Dec 2026 §5, §8.2–8.5): Give an Item and its routing,
@@ -44,6 +45,8 @@ const daysUntil = (iso: string) => Math.ceil((Date.parse(`${iso}T23:59:59`) - Da
 /* ---------------------------------------------------------- who sees what */
 
 const DEST_PERMISSION = { pastoral: "mgt.pastoral", burden: "mgt.burden", assets: "mgt.assets" } as const;
+/** Where each area's gifts are reviewed: Burden Bearers is under Go, Pastoral Care under Care (TKP review, Dec 2026). */
+export const DEST_LINK: Record<Destination, string> = { burden: "/go/burden", pastoral: "/care/pastoral", assets: "/mgt/assets/intake" };
 
 /** §8.4: Super Admin, Church Admin and TKP 360 Admin see all three; a sub-admin only the modules granted. */
 export function destinationsFor(u: StaffRecord): Destination[] {
@@ -51,7 +54,7 @@ export function destinationsFor(u: StaffRecord): Destination[] {
 }
 const canSeeDonor = (u: StaffRecord) => allowed(u, "mgt.donor.identity");
 
-function toOffer(o: OfferRecord, u: StaffRecord): Offer {
+export function toOffer(o: OfferRecord, u: StaffRecord): Offer {
   const hidden = o.anonymous && !canSeeDonor(u) && o.donorId !== u.id;
   return {
     id: o.id,
@@ -74,6 +77,7 @@ function toOffer(o: OfferRecord, u: StaffRecord): Offer {
     answer: o.answer,
     declineReason: o.declineReason,
     reviewedBy: nameOf(o.reviewedById),
+    walkIn: !!o.walkIn,
     createdAt: o.createdAt,
     receivedAt: o.receivedAt,
     mine: !!u.id && o.donorId === u.id,
@@ -121,7 +125,7 @@ export function giveItem(u: StaffRecord, f: Partial<OfferForm>): Result<Offer> {
   store().offers.unshift(o);
   const dest = DESTINATION_OF[category];
   const who = o.anonymous ? "An anonymous giver" : u.fullName;
-  notify(DEST_PERMISSION[dest], "donation", `New gift for ${dest === "assets" ? "the Asset Register" : dest === "burden" ? "Burden Bearers" : "Pastoral Care"}`, `${who} offered ${o.quantity} ${o.unit}: ${o.item}.`, `/mgt/${dest}`);
+  notify(DEST_PERMISSION[dest], "donation", `New gift for ${dest === "assets" ? "the Asset Register" : dest === "burden" ? "Burden Bearers" : "Pastoral Care"}`, `${who} offered ${o.quantity} ${o.unit}: ${o.item}.`, DEST_LINK[dest]);
   audit(u.id, "give.offer", o.id, { after: { ref: o.ref, category, quantity, anonymous: o.anonymous } });
   return ok(toOffer(o, u), 201);
 }
@@ -140,7 +144,7 @@ export function answerOffer(u: StaffRecord, id: string, b: { answer?: string }):
   const answer = (b.answer ?? "").trim();
   if (!answer) return no(422, "VALIDATION_FAILED", "Write your answer.", { answer: ["Write your answer"] });
   Object.assign(o, { answer, status: "offered" });
-  notify(DEST_PERMISSION[DESTINATION_OF[o.category]], "donation", `Answer on ${o.ref}`, answer, `/mgt/${DESTINATION_OF[o.category]}`);
+  notify(DEST_PERMISSION[DESTINATION_OF[o.category]], "donation", `Answer on ${o.ref}`, answer, DEST_LINK[DESTINATION_OF[o.category]]);
   return ok(toOffer(o, u));
 }
 
@@ -187,6 +191,7 @@ export function reviewOffer(u: StaffRecord, id: string, b: Review): Result<Offer
     if (o.donorId) notify(o.donorId, "donation", "Thank you: your gift was accepted", `${o.item}. We'll let you know where to bring it.`, "/give/mine");
   } else if (b.action === "receive") {
     if (o.status !== "accepted") return no(409, "STATE", "Accept the gift before marking it received.");
+    if (dest === "burden" && b.location && !store().stores.some((x) => x.active && x.name === b.location)) return no(422, "VALIDATION_FAILED", "Choose one of the stores.", { location: ["Choose one of the stores"] });
     Object.assign(o, { status: "received", receivedAt: new Date().toISOString(), reviewedById: u.id });
     if (dest === "burden") {
       store().stock.unshift({
@@ -227,9 +232,10 @@ export function reviewOffer(u: StaffRecord, id: string, b: Review): Result<Offer
 
 /* ===================================================== Burden Bearers */
 
-const toLine = (s: StockRecord): StockLine => {
+export const balanceOf = (s: StockRecord) => s.received + (s.adjusted ?? 0) - s.given;
+export const toLine = (s: StockRecord): StockLine => {
   const left = s.expiresOn ? daysUntil(s.expiresOn) : null;
-  const balance = s.received - s.given;
+  const balance = balanceOf(s);
   return {
     id: s.id,
     category: s.category,
@@ -237,6 +243,7 @@ const toLine = (s: StockRecord): StockLine => {
     unit: s.unit,
     received: s.received,
     given: s.given,
+    adjusted: s.adjusted ?? 0,
     balance,
     location: s.location,
     expiresOn: s.expiresOn,
@@ -282,7 +289,8 @@ export function getStock(u: StaffRecord): Result<StockResponse> {
   const distributions = store()
     .distributions.map((d) => ({ id: d.id, stockLineId: d.stockLineId, item: byLine.get(d.stockLineId)?.item ?? "—", unit: byLine.get(d.stockLineId)?.unit ?? "", quantity: d.quantity, recipient: d.recipient, programme: d.programme, on: d.on, by: nameOf(d.byId) ?? "—" }))
     .sort((a, b) => b.on.localeCompare(a.on));
-  return ok({ lines, distributions });
+  const changes = store().stockChanges.map((c) => ({ id: c.id, stockLineId: c.stockLineId, item: byLine.get(c.stockLineId)?.item ?? "—", unit: byLine.get(c.stockLineId)?.unit ?? "", change: c.change, reason: c.reason, note: c.note, by: nameOf(c.byId) ?? "—", at: c.at }));
+  return ok({ lines, distributions, changes, stores: storesList() });
 }
 
 export function addDistribution(u: StaffRecord, f: Partial<DistributionForm>): Result<StockResponse> {
@@ -292,7 +300,7 @@ export function addDistribution(u: StaffRecord, f: Partial<DistributionForm>): R
   if (!s) fields.stockLineId = ["Choose the stock line"];
   const quantity = Number(f.quantity);
   if (!Number.isInteger(quantity) || quantity < 1) fields.quantity = ["Enter how many were given"];
-  else if (s && quantity > s.received - s.given) fields.quantity = [`Only ${s.received - s.given} ${s.unit} left`];
+  else if (s && quantity > balanceOf(s)) fields.quantity = [`Only ${balanceOf(s)} ${s.unit} left`];
   if (!(f.recipient ?? "").trim()) fields.recipient = ["Say who received it (a person or programme)"];
   if (Object.keys(fields).length) return no(422, "VALIDATION_FAILED", Object.values(fields)[0]![0]!, fields);
   s!.given += quantity;
