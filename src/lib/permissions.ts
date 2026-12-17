@@ -269,7 +269,7 @@ export const MGT_MODULE_LABEL: Record<MgtModule, string> = {
   pastoral: "Pastoral Care",
   assets: "Assets",
   incidents: "Incidents",
-  reports: "Reports",
+  reports: "Operations Reports",
 };
 export const MGT_MODULE_PERMISSIONS: Record<MgtModule, readonly Permission[]> = {
   burden: ["mgt.burden"],
@@ -476,7 +476,7 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "mgt.assets": { area: "Management 360", label: "Asset Register: durable donations" },
   "mgt.incidents": { area: "Management 360", label: "Triage, assign and close incidents" },
   "mgt.incidents.report": { area: "Management 360", label: "Report incidents and follow their own" },
-  "mgt.reports": { area: "Management 360", label: "Reports" },
+  "mgt.reports": { area: "Management 360", label: "Operations Reports" },
   "mgt.calendar": { area: "Management 360", label: "TKP 360 admin calendar" },
   "mgt.tasks": { area: "Management 360", label: "Create and assign tasks; approve completions" },
   "mgt.subadmins": { area: "Management 360", label: "Add TKP 360 sub-admins and choose their modules" },

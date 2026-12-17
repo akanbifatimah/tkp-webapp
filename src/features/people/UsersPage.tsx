@@ -14,7 +14,7 @@ import { PERMISSION_LABEL, type Permission } from "@/lib/permissions";
 import { formatStamp } from "@/lib/time";
 import { errMessage, fieldError, useDepartments, usePeopleMutation, useRoleCards, useUsersList } from "./people-queries";
 import { INVITE_DAYS, type PeopleUser, type PersonMatch, type RoleCard, type TemplateForm, type UserForm } from "./people-types";
-import { AccountChip, CopyLink, InviteChip, PillTabs, RoleList, RolePicker, dateOnly, roleNames } from "./parts";
+import { AccountChip, InviteChip, PillTabs, RoleList, RolePicker, dateOnly, roleNames } from "./parts";
 
 /**
  * User Management › Users (Management 360 PRD §1, PM sample screens). Staff,
@@ -301,8 +301,6 @@ function InviteSent({ sent, onClose }: { sent: { name: string; link: string } | 
         <p className="text-sm text-ink">
           {sent?.name} has an email with a link to confirm their account and choose a password. The link lasts {INVITE_DAYS} days.
         </p>
-        <p className="text-xs font-bold tracking-wide text-muted uppercase">Demo: the link in the email</p>
-        {sent ? <CopyLink link={sent.link} /> : null}
       </div>
     </Dialog>
   );

@@ -102,7 +102,7 @@ function View({ e }: { e: EventDetail }) {
         ) : (
           <Tile label="Hours" value={e.startsAt && e.endsAt ? Math.round((Date.parse(e.endsAt) - Date.parse(e.startsAt)) / 3_600_000) : 0} icon={<Clock />} accent="maroon" hint={e.startsAt && e.endsAt ? spanLabel(e.startsAt, e.endsAt) : "No dates yet"} />
         )}
-        <Tile label="Days" value={e.type === "programmed" ? e.days.length : e.startsAt ? 1 : 0} icon={<CalendarDays />} accent="gold" hint={e.startsAt ? `From ${zoneWhen(e.startsAt, e.timeZone)}` : "No dates yet"} />
+        <Tile label="Calendar days" value={e.type === "programmed" ? e.days.length : e.startsAt ? 1 : 0} icon={<CalendarDays />} accent="gold" hint={e.startsAt ? `From ${zoneWhen(e.startsAt, e.timeZone)}` : "No dates yet"} />
         <Tile label="Event team" value={e.teamCount} icon={<Users />} accent="teal" hint={e.grants ? (team.some((g) => g.role === "owner") ? "With an owner" : "No owner yet") : "Names aren't shown with totals-only access"} />
         <Tile
           label="Ready to publish"

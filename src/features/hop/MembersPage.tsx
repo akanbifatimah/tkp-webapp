@@ -1,4 +1,4 @@
-import { Eye, FileUp, Link2, Mail, Pencil, Plus, ScrollText, Send, UserCheck, UserX } from "lucide-react";
+import { Eye, EyeOff, FileUp, Link2, Mail, Pencil, Plus, ScanEye, ScrollText, Send, UserCheck, UserX } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -16,7 +16,8 @@ import { errText, FilterSelect, InviteChip, roleList, useHop } from "./hop-ui";
 import { ImportDialog } from "./ImportDialog";
 import { MemberDialog, ResolveDialog } from "./MemberDialog";
 
-type InviteResult = { memberId: string; status: InviteStatus; error: string | null; demoPassword?: string };
+type InviteResult = { memberId: string; status: InviteStatus; error: string | null };
+type Shown = { email: string; phone: string };
 
 /**
  * The roster's people (brief steps 1 to 5): add one by one or import the People
@@ -37,6 +38,8 @@ export function MembersPage() {
   const [importing, setImporting] = useState(false);
   const [log, setLog] = useState(false);
   const [results, setResults] = useState<InviteResult[] | null>(null);
+  // Emails and phone numbers come masked; each Reveal is written to the access log.
+  const [shown, setShown] = useState<Record<string, Shown>>({});
   const send = useHopMutation((b: { memberIds?: string[]; all?: boolean }) => api.hop.invite(event.id, b));
   const active = useHopMutation((v: { m: HopMemberRow; on: boolean }) => api.hop.setActive(event.id, v.m.id, v.on));
   if (q.isError) return <ErrorBanner>{errText(q.error)}</ErrorBanner>;
@@ -55,12 +58,32 @@ export function MembersPage() {
     }
     active.mutate({ m, on: !m.active }, { onSuccess: (r) => toast.show(m.active ? `Deactivated. ${r.freedSlots} places are now open.` : "Reactivated."), onError: (e) => toast.show(errText(e), { tone: "crit" }) });
   };
+  const reveal = async (m: HopMemberRow, via = "Members"): Promise<Shown | null> => {
+    if (shown[m.id]) return shown[m.id]!;
+    try {
+      const v = await api.hop.revealMember(event.id, m.id, via);
+      setShown((s) => ({ ...s, [m.id]: v }));
+      return v;
+    } catch (e) {
+      toast.show(errText(e), { tone: "crit" });
+      return null;
+    }
+  };
+  const hide = (m: HopMemberRow) => setShown(({ [m.id]: _gone, ...rest }) => rest);
+  const openEdit = async (m: HopMemberRow) => {
+    // Editing needs the real email and phone, so it counts as a reveal.
+    const v = m.masked ? await reveal(m, "Edit") : m.contact;
+    if (v) setEdit({ ...m, contact: v });
+  };
+  const email = (m: HopMemberRow) => shown[m.id]?.email ?? m.contact?.email ?? "";
+  const phone = (m: HopMemberRow) => shown[m.id]?.phone ?? m.contact?.phone ?? "";
   const columns: Column<HopMemberRow>[] = [
     { id: "name", header: "Name", value: (m) => m.fullName, cell: (m) => <span className="block leading-tight"><span className="block font-bold text-ink">{m.fullName}</span><span className="text-xs text-muted">{m.shortName}{m.active ? "" : " · deactivated"}</span></span> },
     { id: "roles", header: "Roles", value: (m) => roleList(m.roles), cell: (m) => roleList(m.roles) },
     { id: "invite", header: "Invite", value: (m) => INVITE_LABEL[m.invite.status], cell: (m) => <span className="flex flex-wrap gap-1"><InviteChip s={m.invite.status} />{m.flag ? <Chip tone="crit">Phone matches another account</Chip> : null}</span> },
-    { id: "email", header: "Email", hideBelow: "lg", value: (m) => m.contact?.email ?? "", cell: (m) => m.contact?.email ?? "—" },
-    { id: "phone", header: "Phone", hideBelow: "xl", value: (m) => m.contact?.phone ?? "", cell: (m) => m.contact?.phone ?? "—" },
+    // Print and Export CSV always use the masked values, even after a reveal.
+    { id: "email", header: "Email", hideBelow: "lg", searchable: false, value: (m) => m.contact?.email ?? "", cell: (m) => email(m) || "—" },
+    { id: "phone", header: "Phone", hideBelow: "xl", searchable: false, className: "whitespace-nowrap", value: (m) => m.contact?.phone ?? "", cell: (m) => phone(m) || "—" },
     { id: "app", header: "App", hideBelow: "md", value: (m) => m.hasApp, cell: (m) => (m.hasApp ? "Yes" : "No") },
   ];
   return (
@@ -72,7 +95,7 @@ export function MembersPage() {
         rowKey={(m) => m.id}
         numbered
         itemLabel={["person", "people"]}
-        searchPlaceholder="Search by name, email or phone"
+        searchPlaceholder="Search by name or role"
         exportName={`${event.name} - members`}
         actions={
           <>
@@ -93,10 +116,18 @@ export function MembersPage() {
             </label>
           </>
         }
+        note="Emails and phone numbers are masked. Revealing one is written to the access log."
         rowActions={(m) => (
           <>
             <RowAction label="View" icon={<Eye />} onClick={() => setView(m)} />
-            <RowAction label="Edit" icon={<Pencil />} onClick={() => setEdit(m)} />
+            {m.masked && m.contact ? (
+              shown[m.id] ? (
+                <RowAction label={`Hide ${m.fullName}'s contact details`} icon={<EyeOff />} onClick={() => hide(m)} />
+              ) : (
+                <RowAction label={`Reveal ${m.fullName}'s contact details`} icon={<ScanEye />} onClick={() => void reveal(m)} />
+              )
+            ) : null}
+            <RowAction label="Edit" icon={<Pencil />} onClick={() => void openEdit(m)} />
             {m.flag ? <RowAction label="Resolve the phone match" icon={<Link2 />} tone="primary" onClick={() => setResolve(m)} /> : null}
             <RowAction label={m.invite.status === "not_sent" ? "Send invite" : "Resend invite"} icon={<Mail />} disabled={!m.active} disabledReason="Deactivated" onClick={() => void doSend({ memberIds: [m.id] }, `an invite to ${m.fullName}`)} />
             <RowAction label={m.active ? "Deactivate" : "Reactivate"} icon={m.active ? <UserX /> : <UserCheck />} tone={m.active ? "danger" : "neutral"} onClick={() => void onActive(m)} />
@@ -105,12 +136,24 @@ export function MembersPage() {
         empty={<EmptyState title="Nobody yet">Add the Choir Director first, then import the People CSV.</EmptyState>}
       />
       {view ? (
-        <Dialog open onClose={() => setView(null)} title={view.fullName} subtitle={roleList(view.roles)}>
+        <Dialog
+          open
+          onClose={() => setView(null)}
+          title={view.fullName}
+          subtitle={roleList(view.roles)}
+          footer={
+            view.masked && view.contact && !shown[view.id] ? (
+              <Button variant="ghost" icon={<ScanEye />} onClick={() => void reveal(view)}>
+                Reveal email and phone
+              </Button>
+            ) : undefined
+          }
+        >
           <DetailList
             items={[
               ["Short name", view.shortName],
-              ["Email", view.contact?.email],
-              ["Phone", view.contact?.phone],
+              ["Email", email(view) || null],
+              ["Phone", phone(view) || null],
               ["Positions", view.positionIds.map((p) => event.positions.find((x) => x.id === p)?.label ?? p).join(", ")],
               ["Invite", <InviteChip key="i" s={view.invite.status} />],
               ["Invite sent", view.invite.sentAt ? formatStamp(view.invite.sentAt) : null],
@@ -134,7 +177,6 @@ export function MembersPage() {
                 <span className="flex-1 font-bold text-ink">{name(r.memberId)}</span>
                 <InviteChip s={r.status} />
                 {r.error ? <span className="w-full text-crit">{r.error}</span> : null}
-                {r.demoPassword ? <span className="w-full text-muted">Demo only, the emailed temporary password: <code className="font-bold text-ink">{r.demoPassword}</code></span> : null}
               </li>
             ))}
           </ul>

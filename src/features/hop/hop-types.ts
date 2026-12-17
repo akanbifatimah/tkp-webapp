@@ -115,7 +115,9 @@ export type HopMemberRow = {
   userId: string | null;
   shortName: string;
   fullName: string;
+  /** In the Members list the email and phone come masked (`masked: true`); Reveal fetches them and is logged. */
   contact: Contact;
+  masked?: boolean;
   roles: HopRole[];
   positionIds: string[];
   active: boolean;

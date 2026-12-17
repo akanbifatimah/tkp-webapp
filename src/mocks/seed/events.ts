@@ -266,7 +266,10 @@ export function seedEvents(): EventRecord[] {
       department: "Music",
       contact: hopContact,
       timeZone: CENTRAL,
-      visibility: "draft",
+      // Published on 3 Dec, the same day as the 168 Hours of Praise module's roster (seed/hop.ts), so every role reads one status.
+      visibility: "public",
+      publishedAt: "2026-12-03T16:00:00.000Z",
+      publishedById: "u04",
       seriesId: "ser-168",
       startsAt: h26.start,
       endsAt: h26.end,
@@ -287,7 +290,7 @@ export function seedEvents(): EventRecord[] {
       ],
       setupStep: 6,
       setupDone: true,
-      everPublished: false,
+      everPublished: true,
       templateId: HOP_TEMPLATE_ID,
       createdById: "u04",
       createdAt: "2026-11-02T15:30:00.000Z",
@@ -297,6 +300,7 @@ export function seedEvents(): EventRecord[] {
         { at: "2026-11-02T15:42:00.000Z", byId: "u04", action: "Generated 168 slots", note: null },
         { at: "2026-11-02T16:00:00.000Z", byId: "u04", action: "Added Bisi Coker as Event owner", note: null },
         { at: "2026-11-20T18:00:00.000Z", byId: "u28", action: "Finished the setup", note: null },
+        { at: "2026-12-03T16:00:00.000Z", byId: "u04", action: "Published to the public calendar", note: null },
       ],
     },
     {

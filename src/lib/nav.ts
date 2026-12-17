@@ -183,7 +183,7 @@ export const NAV: NavGroup[] = [
       { label: "Asset Register", to: "/mgt/assets", permission: "mgt.assets", anyOf: ["mgt.all", "mgt.tasks"] },
       { label: "Incidents", to: "/mgt/incidents", permission: "mgt.incidents.report", anyOf: ["mgt.incidents", "mgt.all"] },
       { label: "Announcements", to: "/mgt/announcements", permission: "mgt.view" },
-      { label: "Reports", to: "/mgt/reports", permission: "mgt.reports" },
+      { label: "Operations Reports", to: "/mgt/reports", permission: "mgt.reports" },
       { label: "Giving Statements", to: "/mgt/statements", permission: "mgt.statements" },
       { label: "Sub-admins", to: "/mgt/subadmins", permission: "mgt.subadmins" },
     ],

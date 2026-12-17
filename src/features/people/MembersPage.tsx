@@ -11,7 +11,7 @@ import { Field, inputClass, selectClass } from "@/features/admin/parts";
 import { api } from "@/lib/api";
 import { errMessage, fieldError, useDepartments, useMembers, usePeopleMutation } from "./people-queries";
 import { IMPORT_OUTCOME_LABEL, MEMBER_CSV_COLUMNS, REGISTRATION_LABEL, type ImportPreview, type ImportRow, type MemberForm, type MemberRow } from "./people-types";
-import { CopyLink, RegistrationChip, dateOnly, downloadText } from "./parts";
+import { RegistrationChip, dateOnly, downloadText } from "./parts";
 
 /**
  * User Management › Members (Management 360 PRD §3). Admins add church members
@@ -138,11 +138,7 @@ function AddMemberDialog({ onClose }: { onClose: () => void }) {
             Their member number is <b>{done.no}</b>.
           </p>
           {done.link ? (
-            <>
-              <p className="text-sm text-ink">They have an email inviting them to join TKP Hub.</p>
-              <p className="text-xs font-bold tracking-wide text-muted uppercase">Demo: the link in the email</p>
-              <CopyLink link={done.link} />
-            </>
+            <p className="text-sm text-ink">They have an email inviting them to join TKP Hub.</p>
           ) : (
             <p className="text-sm text-muted">They show as Not yet registered until you invite them.</p>
           )}

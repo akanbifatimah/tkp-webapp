@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { fromZoneLocal, toZoneLocal } from "@/features/events/event-time";
 import type { Result } from "./connect-api";
 import { db } from "./db";
@@ -16,6 +16,11 @@ import {
   splitSlot,
   updatePerson,
 } from "./programme-api";
+
+// The seed publishes 168HOP 2026 (it matches the 168 module); these tests start from the draft.
+beforeAll(() => {
+  Object.assign(db.events.find((e) => e.id === "evt-hop26")!, { visibility: "draft", everPublished: false, publishedAt: null, publishedById: null });
+});
 
 /** M10 step 2: the programme grid, people in slots, checks and the directory. docs/API.md §21. */
 const user = (id: string) => db.staff.find((s) => s.id === id)!;

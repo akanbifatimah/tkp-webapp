@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { fromZoneLocal, toZoneLocal } from "@/features/events/event-time";
 import type { BasicsInput } from "@/features/events/event-types";
 import { sampleWorkbookSheets, templateSheets } from "@/features/events/import-samples";
@@ -9,6 +9,11 @@ import { copyEdition, createEvent, listEditions } from "./event-api";
 import { dismissPair, listDuplicates, mergePeople, unmergePeople } from "./people-dupes";
 import { patchSlot } from "./programme-api";
 import { analyseImport, commitImport, discardImport, getImport, listImports, patchImport, undoImport } from "./programme-import";
+
+// The seed publishes 168HOP 2026 (it matches the 168 module); these tests start from the draft.
+beforeAll(() => {
+  Object.assign(db.events.find((e) => e.id === "evt-hop26")!, { visibility: "draft", everPublished: false, publishedAt: null, publishedById: null });
+});
 
 /** M10 step 4: programme imports, the template, copying an edition and directory duplicates. docs/API.md §23. */
 const user = (id: string) => db.staff.find((s) => s.id === id)!;

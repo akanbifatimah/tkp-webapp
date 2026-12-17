@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { fromZoneLocal, toZoneLocal } from "@/features/events/event-time";
 import type { Result } from "./connect-api";
 import { answerLink, askConfirmations, getConfirmations, readLink, recordReply, sendReminders } from "./confirm-api";
@@ -8,6 +8,11 @@ import { createFeed, eventIcs, feedIcs, getExports, publicIcs, revokeFeed, runEx
 import { patchSlot, setParticipants } from "./programme-api";
 import { analyseImport } from "./programme-import";
 import { cancelSchedule, decideApproval, getPublicProgramme, previewPublic, publishEvent, tickPublishing, unpublishEvent } from "./publish-api";
+
+// The seed publishes 168HOP 2026 (it matches the 168 module); these tests start from the draft.
+beforeAll(() => {
+  Object.assign(db.events.find((e) => e.id === "evt-hop26")!, { visibility: "draft", everPublished: false, publishedAt: null, publishedById: null });
+});
 
 /** M10 step 5: publishing, the public programme, confirmations, change control and exports. docs/API.md §24. */
 const user = (id: string) => db.staff.find((s) => s.id === id)!;

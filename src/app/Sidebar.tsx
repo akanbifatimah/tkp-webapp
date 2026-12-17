@@ -80,13 +80,13 @@ export function Sidebar({
                   onClick={onNavigate}
                   aria-label={collapsed ? g.label : undefined}
                   className={cn(
-                    "relative flex h-11 items-center rounded-2xl text-[14px] font-bold transition-colors",
+                    "relative flex min-h-11 items-center rounded-2xl py-1.5 text-[14px] leading-tight font-bold transition-colors",
                     collapsed ? "justify-center" : "gap-3 pr-10 pl-3.5",
                     active ? "text-maroon-800" : "text-cream-100/80 hover:bg-white/8 hover:text-cream-50",
                   )}
                 >
                   <Icon className={cn("size-4.5 shrink-0", active ? "text-maroon-700" : "text-gold-300/80")} aria-hidden />
-                  {collapsed ? null : <span className="truncate">{g.label}</span>}
+                  {collapsed ? null : <span className="min-w-0 text-balance">{g.label}</span>}
                   {g.planned ? <span className="sr-only">(coming soon)</span> : null}
                 </NavLink>
                 {hasTabs && !active && !collapsed ? (

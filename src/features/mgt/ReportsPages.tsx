@@ -29,9 +29,9 @@ const hourLabel = (h: number) => new Intl.DateTimeFormat("en-US", { hour: "numer
 export function MgtReportsPage({ tab }: { tab: "run" | "schedules" }) {
   return (
     <div className="space-y-5">
-      <PageHeader title="Reports" />
+      <PageHeader title="Operations Reports" />
       <PillTabs
-        label="Reports"
+        label="Operations Reports"
         tabs={[
           { to: "/mgt/reports", label: "Run a report", end: true },
           { to: "/mgt/reports/schedules", label: "Schedules" },

@@ -5,7 +5,7 @@ import { listDeliveries, approveLogs, adjustLog, exportHours, listLogs, rejectLo
 import { commitImport, discardImport, startImport, templates } from "../hop-import";
 import { ackPrompt, addHandover, clockOnBehalf, getLive, getRoster, rosterOffline, setActual, setMinisterStatus } from "../hop-live";
 import { answerAssignment, answerConfirm, clockIn, clockOut, getMe, readConfirm, resubmit } from "../hop-me";
-import { addMember, listMembers, resolveMember, sendInvites, setActive, updateMember } from "../hop-members";
+import { addMember, listMembers, resolveMember, revealMember, sendInvites, setActive, updateMember } from "../hop-members";
 import {
   createEvent,
   createSlot,
@@ -72,6 +72,7 @@ export const hopHandlers = [
   http.put(path(`${E}/members/:mid`), route(async (u, c) => updateMember(u, c.p("id"), c.p("mid"), await c.b()))),
   http.post(path(`${E}/members/:mid/deactivate`), route((u, c) => setActive(u, c.p("id"), c.p("mid"), false))),
   http.post(path(`${E}/members/:mid/reactivate`), route((u, c) => setActive(u, c.p("id"), c.p("mid"), true))),
+  http.post(path(`${E}/members/:mid/reveal`), route(async (u, c) => revealMember(u, c.p("id"), c.p("mid"), (await c.b<{ via?: string } | null>())?.via))),
   http.post(path(`${E}/members/:mid/resolve`), route(async (u, c) => resolveMember(u, c.p("id"), c.p("mid"), await c.b()))),
   http.post(path(`${E}/invites`), route(async (u, c) => sendInvites(u, c.p("id"), await c.b()))),
   http.get(path(`${E}/deliveries`), route((u, c) => listDeliveries(u, c.p("id"), { status: (s(c.q, "status") ?? "") as never }))),

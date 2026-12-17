@@ -1,5 +1,4 @@
-import { Check, Copy } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { cn } from "@/lib/cn";
@@ -97,31 +96,6 @@ export function RolePicker({
           </span>
         </label>
       ))}
-    </div>
-  );
-}
-
-/** A link with a copy button (the demo invitation link). */
-export function CopyLink({ link }: { link: string }) {
-  const [copied, setCopied] = useState(false);
-  const full = link.startsWith("http") ? link : `${window.location.origin}${link}`;
-  return (
-    <div className="flex items-center gap-2 rounded-xl border border-line bg-cream-50 p-2 pl-3">
-      <a href={link} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm font-semibold text-maroon-700 underline">
-        {full}
-      </a>
-      <button
-        type="button"
-        onClick={() => {
-          void navigator.clipboard?.writeText(full);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1500);
-        }}
-        className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-ink ring-1 ring-line hover:bg-cream-100"
-      >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        {copied ? "Copied" : "Copy"}
-      </button>
     </div>
   );
 }

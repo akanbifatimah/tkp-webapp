@@ -104,8 +104,24 @@ export function listMembers(u: StaffRecord, eventId: string, q: { q?: string; ro
     .filter((m) => !q.invite || m.invite.status === q.invite)
     .filter((m) => !needle || `${m.shortName} ${m.fullName} ${m.email} ${m.phone}`.toLowerCase().includes(needle))
     .sort((a, b) => a.fullName.localeCompare(b.fullName))
-    .map((m) => memberRow(c, m));
+    .map((m) => masked(memberRow(c, m)));
   return ok({ items });
+}
+
+const maskEmail = (v: string) => (v ? `${v[0]}•••@${v.split("@")[1] ?? ""}` : "");
+const maskPhone = (v: string) => (v ? `•••-••${v.replace(/\D/g, "").slice(-2)}` : "");
+/** The Members list masks emails and phone numbers, like the Events People Directory; Reveal is logged. */
+const masked = (r: HopMemberRow): HopMemberRow => (r.contact ? { ...r, contact: { email: maskEmail(r.contact.email), phone: maskPhone(r.contact.phone) }, masked: true } : r);
+
+/** Shows one member's email and phone, and writes it to the access log. */
+export function revealMember(u: StaffRecord, eventId: string, mid: string, via = "Members"): Result<{ email: string; phone: string }> {
+  const c = load(u, eventId);
+  if (isErr(c)) return c.error;
+  if (!c.perms.has("hop.admin") && !c.perms.has("hop.contacts.all")) return no(403, "FORBIDDEN", "You don't have access to this.");
+  const m = c.e.members.find((x) => x.id === mid);
+  if (!m) return no(404, "NOT_FOUND", "That person isn't on the roster.");
+  audit(u.id, "hop.contacts.reveal", m.id, { after: { name: m.fullName, via } });
+  return ok({ email: m.email, phone: m.phone });
 }
 
 export function addMember(u: StaffRecord, eventId: string, x: Partial<MemberInput>): Result<{ member: HopMemberRow; match: Match }> {

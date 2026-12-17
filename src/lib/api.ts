@@ -718,6 +718,8 @@ export const api = {
       request<{ member: HopMemberRow; match: Match | null }>(`/hop/events/${id}/members/${mid}`, { method: "PUT", body: b }),
     setActive: (id: string, mid: string, active: boolean) =>
       request<{ member: HopMemberRow; freedSlots: number }>(`/hop/events/${id}/members/${mid}/${active ? "reactivate" : "deactivate"}`, { method: "POST" }),
+    /** Shows a member's email and phone (written to the access log). */
+    revealMember: (id: string, mid: string, via?: string) => request<{ email: string; phone: string }>(`/hop/events/${id}/members/${mid}/reveal`, { body: { via } }),
     resolve: (id: string, mid: string, b: { action: "use_existing"; userId: string } | { action: "new_account" }) => request<{ member: HopMemberRow }>(`/hop/events/${id}/members/${mid}/resolve`, { body: b }),
     invite: (id: string, b: { memberIds?: string[]; all?: boolean }) =>
       request<{ results: { memberId: string; status: InviteStatus; error: string | null; demoPassword?: string }[] }>(`/hop/events/${id}/invites`, { body: b }),
