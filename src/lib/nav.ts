@@ -29,7 +29,16 @@ import type { Permission } from "./permissions";
  * and Connect the tabs are the live app's tabs (FI-07). Planned tabs stay hidden
  * until they are built.
  */
-export type NavTab = { label: string; to: string; permission: Permission; end?: boolean; /** Also shown for any of these. */ anyOf?: Permission[] };
+export type NavTab = {
+  label: string;
+  to: string;
+  permission: Permission;
+  end?: boolean;
+  /** Also shown for any of these. */
+  anyOf?: Permission[];
+  /** Not built yet: shown greyed out, not clickable. */
+  planned?: boolean;
+};
 export type NavGroup = {
   id: string;
   step?: number;
@@ -41,7 +50,7 @@ export type NavGroup = {
   /** Show the group when any of its tabs is allowed (Admin: Tech Team sees only the audit log), and open its first allowed tab. */
   anyTab?: boolean;
   tabs?: NavTab[];
-  /** Not built yet: opens the module's "coming" page. */
+  /** Not built yet: shown greyed out in the sidebar, not clickable. */
   planned?: boolean;
 };
 
@@ -180,7 +189,7 @@ export const NAV: NavGroup[] = [
     anyTab: true,
     tabs: [
       { label: "Burden Bearers", to: "/go/burden", permission: "mgt.burden", anyOf: ["mgt.all", "burden.team"] },
-      { label: "Outreach and Missions", to: "/go", permission: "go.view", end: true },
+      { label: "Outreach and Missions", to: "/go", permission: "go.view", end: true, planned: true },
     ],
   },
   { id: "transform", step: 9, label: "Transform", icon: BookOpen, to: "/transform", permission: "transform.view", planned: true },
@@ -269,9 +278,12 @@ export function visibleNav(has: (p: Permission) => boolean): NavGroup[] {
   const out: NavGroup[] = [];
   for (const g of NAV) {
     const tabs = g.tabs?.filter((t) => has(t.permission) || !!t.anyOf?.some(has));
-    // With `anyTab`, the group opens its first page this person may see (Go: Burden Bearers before the coming page).
-    if (has(g.permission)) out.push({ ...g, to: g.anyTab && tabs?.length ? tabs[0]!.to : g.to, tabs });
-    else if (g.anyTab && tabs?.length) out.push({ ...g, to: tabs[0]!.to, tabs });
+    // With `anyTab`, the group opens its first built page this person may see (Go: Burden Bearers, not the planned one).
+    const live = tabs?.filter((t) => !t.planned);
+    const to = g.anyTab && live?.length ? live[0]!.to : g.to;
+    // A group whose every page is still planned is planned too.
+    const planned = g.planned || (!!tabs?.length && !live?.length);
+    if (has(g.permission) || (g.anyTab && tabs?.length)) out.push({ ...g, to, tabs, planned });
   }
   return out;
 }
