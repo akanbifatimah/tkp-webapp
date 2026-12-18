@@ -32,6 +32,11 @@ export const CELL_ZIPS: Record<string, "Red" | "Yellow" | "Blue" | "Green"> = {
   "77469": "Green", "77406": "Green", "77407": "Green", "77471": "Green",
   "77493": "Red", "77423": "Red", "77450": "Red", "77084": "Red",
   "77441": "Yellow", "77494": "Yellow", "77485": "Yellow", "77435": "Yellow",
+  // More of each cell's neighbourhood (review, 18 Dec 2026), so the map and the Cells page look lived in.
+  "77065": "Blue", "77070": "Blue", "77377": "Blue", "77447": "Blue",
+  "77478": "Green", "77479": "Green", "77459": "Green", "77498": "Green",
+  "77094": "Red", "77041": "Red", "77043": "Red",
+  "77474": "Yellow", "77461": "Yellow", "77417": "Yellow",
 };
 const OTHER_ZIPS = ["77082", "77079", "77077", "77064", "77573", "77095"];
 const CITY: Record<string, string> = {
@@ -39,6 +44,9 @@ const CITY: Record<string, string> = {
   "77407": "Richmond", "77471": "Rosenberg", "77493": "Katy", "77423": "Brookshire", "77450": "Katy", "77084": "Houston",
   "77441": "Fulshear", "77494": "Katy", "77485": "Wallis", "77435": "East Bernard", "77082": "Houston", "77079": "Houston",
   "77077": "Houston", "77064": "Houston", "77573": "League City", "77095": "Houston",
+  "77065": "Houston", "77070": "Houston", "77377": "Tomball", "77447": "Hockley", "77478": "Sugar Land", "77479": "Sugar Land",
+  "77459": "Missouri City", "77498": "Sugar Land", "77094": "Houston", "77041": "Houston", "77043": "Houston", "77474": "Sealy",
+  "77461": "Needville", "77417": "Beasley",
 };
 
 /** Departments: placeholder until the church sends its list (TKP Connect Q14); taken from script A.3.1. */
@@ -507,6 +515,108 @@ export function seedConnect() {
       r.state.returnVisitDate = back;
     }
   }
+
+  // Demo data (review, 18 Dec 2026): every Work Queue tile has someone in it for the latest
+  // Sunday. Fixed choices, no random draw, so the rest of the seed stays the same.
+  const lastSunday = records.filter((r) => r.entry.serviceDate === LATEST_SUNDAY && r.status === "Active");
+  // Returned confirmed: two of last Sunday's guests came to Bible Study on the Tuesday, and Integration logged it.
+  const tuesday = new Date(Date.parse(`${LATEST_SUNDAY}T12:00:00Z`) + 2 * 24 * HOUR).toISOString().slice(0, 10);
+  if (tuesday < TODAY) {
+    for (const r of lastSunday.filter((x) => x.itMemberId && !x.state.returned2ndVisit).slice(0, 2)) {
+      const author = staff(r.itMemberId!);
+      r.state.returned2ndVisit = true;
+      r.state.returnVisitDate = tuesday;
+      logs.push(logRow(logId++, r, "integration", author.id, author.fullName, new Date(Date.parse(`${tuesday}T03:00:00Z`)).toISOString(), { method: "In Person", callOutcome: "Met in person", returned2ndVisit: true, returnVisitDate: tuesday, note: "Came to Bible Study on Tuesday with a friend." }));
+    }
+  }
+  // Paused or re-engage due: three tries over the week and no reply.
+  for (const r of lastSunday.filter((x) => x.coMemberId && x.coAttempts === 0 && !x.state.returned2ndVisit).slice(0, 2)) {
+    const author = staff(r.coMemberId!);
+    const start = new Date(r.clockStartAt).getTime();
+    const tries: [LogRow["method"], string, string][] = [
+      ["Phone Call", "No answer", "No response (retry 2 of 3)"],
+      ["SMS", "Delivered", "No response (retry 2 of 3)"],
+      ["Phone Call", "No answer", "No Response (retry 3 of 3)"],
+    ];
+    tries.forEach(([method, outcome, next], t) => {
+      logs.push(logRow(logId++, r, "church_office", author.id, author.fullName, at(start, 5 + t * 40), { method, callOutcome: outcome, nextAction: next }));
+      r.coAttempts++;
+      r.coLastCallOutcome = outcome;
+      r.state.coNextAction = next;
+    });
+  }
+
+  // Special services with guests (Services page and Welcome): two Power Nights (full form)
+  // and the Thanksgiving Service (short form). Only those already past.
+  const SPECIAL: [string, string, boolean, [string, string, string][]][] = [
+    ["2026-10-30", "Power Night", false, [["Tobi", "Lawal", "77449"], ["Grace", "Ndukwe", "77494"], ["Henry", "Moss", "77084"]]],
+    ["2026-11-26", "Thanksgiving Service", true, [["Rita", "Okeke", "77450"], ["Sam", "Parker", "77406"], ["Ama", "Boateng", "77433"], ["Leo", "Grant", "77082"], ["Nkechi", "Ibe", "77441"]]],
+    ["2026-12-11", "Power Night", false, [["Dayo", "Fashola", "77479"], ["Clara", "Wells", "77423"], ["Ibrahim", "Sani", null as unknown as string]]],
+  ];
+  SPECIAL.forEach(([date, type, short, people], k) => {
+    if (date >= TODAY) return;
+    people.forEach(([first, last, zip], n) => {
+      const id = ++guestId;
+      const submitted = new Date(`${date}T${type === "Power Night" ? "02" : "18"}:${String(10 + n * 7).padStart(2, "0")}:00Z`);
+      const co = CO_POOL[(k + n) % CO_POOL.length]!;
+      const it = IT_POOL[(k + n) % IT_POOL.length]!;
+      const reached = n % 3 !== 2;
+      const r: ConnectRecord = {
+        ...template,
+        connectId: ++connectId,
+        guestId: id,
+        entry: {
+          ...template.entry,
+          id,
+          firstName: first,
+          middleName: null,
+          lastName: last,
+          submittedAt: submitted.toISOString(),
+          serviceDate: date,
+          serviceType: type,
+          phone: uniquePhone("281", id, 0),
+          email: `${first}.${last}`.toLowerCase() + "@example.com",
+          zip,
+          city: zip ? (CITY[zip] ?? "Houston") : null,
+          state: zip ? "TX" : null,
+          cellGroup: (zip && CELL_ZIPS[zip]) || "N/A",
+          gender: n % 2 ? "Male" : "Female",
+          ageBracket: AGES[(k + n * 2) % AGES.length]!,
+          howHeard: HOW[(k + n) % HOW.length]!,
+          willComeAgain: "Yes",
+          likeToBecomeMember: ["Yes", "Undecided", "Yes"][n % 3]!,
+          prayerRequest: null,
+          comments: n === 0 ? "So glad I came tonight." : null,
+          visitNumber: 1,
+          entriesThatDay: 1,
+          // The short form asks only for name, contact, ZIP, age group and how they heard.
+          ...(short
+            ? { maritalStatus: null, dob: null, nationality: null, address: null, apt: null, bestTimeToVisit: null, whoInvitedYou: null, ratings: { Music: null, Preaching: null, Comfort: null, Hospitality: null, ChurchEnvironment: null, ThePeople: null, Traffic: null, Parking: null } }
+            : { ratings: { Music: 9, Preaching: 9 - (n % 2), Comfort: 8, Hospitality: 9, ChurchEnvironment: 8 + (n % 2), ThePeople: 9, Traffic: 7, Parking: 6 + n } }),
+        } as GuestEntry,
+        status: "Active",
+        closedReason: null,
+        phase: 1,
+        clockStartAt: submitted.toISOString(),
+        coMemberId: co,
+        itMemberId: reached ? it : null,
+        coAttempts: 1,
+        coLastCallOutcome: reached ? "Reached" : "No answer",
+        itContacted: false,
+        state: { ...template.state, coWantsMembership: reached ? "Yes" : null, coNoReason: null, coNoOtherDetails: null, coNextAction: reached ? "Proceed to Integration Team" : "No response (retry 2 of 3)", itMembership: null, itWorkforce: null, itDepartmentId: null, itLifeGroup: null, multi: emptyMulti(), returned2ndVisit: false, returnVisitDate: null },
+        checklist: emptyChecklist(),
+        legacyNotes: [],
+        rowVer: 1,
+      };
+      const author = staff(co);
+      const savedAt = at(submitted.getTime(), 20 + n * 3);
+      logs.push(logRow(logId++, r, "church_office", author.id, author.fullName, savedAt, reached
+        ? { callOutcome: "Reached", wantsMembership: "Yes", nextAction: "Proceed to Integration Team", sopStep: "Initial welcome call / text", note: `Met at ${type}; would like to visit on a Sunday.`, stepsTicked: ["CoWelcomeCall"] }
+        : { callOutcome: "No answer", nextAction: "No response (retry 2 of 3)" }));
+      if (reached) r.checklist.CoWelcomeCall = { at: savedAt, byId: author.id, by: author.fullName };
+      records.push(r);
+    });
+  });
 
   // Repeat entries: some people filled in the form again on a later visit (BR-02/03:
   // same person by phone, no second journey; Welcome counts the visit number).

@@ -29,7 +29,7 @@ describe("cell map: reading", () => {
     if (!r.ok) throw new Error(r.message);
     expect(r.body.cells.map((c) => c.cell)).toEqual(["Red", "Yellow", "Blue", "Green"]);
     const red = r.body.cells[0]!;
-    expect(red.zips.map((z) => z.zip)).toEqual(["77084", "77423", "77450", "77493"]);
+    expect(red.zips.map((z) => z.zip)).toEqual(["77041", "77043", "77084", "77094", "77423", "77450", "77493"]);
     expect(red.entries).toBe(db.entries.filter((e) => e.cellGroup === "Red").length);
     // 77082 etc. are seeded guest ZIPs on no cell.
     expect(r.body.unmapped.map((z) => z.zip)).toContain("77082");

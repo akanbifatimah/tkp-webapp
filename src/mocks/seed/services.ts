@@ -53,5 +53,18 @@ export const seedServices = (): ServiceRecord[] => [
     shortForm: true,
     sortOrder: 6,
   },
+  {
+    ...base,
+    id: "svc-8",
+    name: "Thanksgiving Service",
+    shortName: "Thanksgiving",
+    kind: "special",
+    day: null,
+    time: null,
+    startsOn: "2026-11-26",
+    endsOn: "2026-11-26",
+    shortForm: true,
+    sortOrder: 8,
+  },
   { ...base, id: "svc-7", name: "Saturday Prayer Breakfast", shortName: "Prayer breakfast", kind: "weekly", day: 6, time: "08:00", active: false, sortOrder: 7 },
 ];

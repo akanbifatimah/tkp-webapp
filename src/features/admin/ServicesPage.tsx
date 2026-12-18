@@ -61,7 +61,7 @@ export function ServicesPage() {
       {!d ? (
         <Skeleton className="h-125 w-full rounded-3xl" />
       ) : (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-6">
             <ServiceList title="On the form" items={active} onEdit={setEditing} />
             <ServiceList
@@ -208,10 +208,11 @@ function ServiceList({ title, items, onEdit, empty }: { title: string; items: Se
 /** What a guest sees in the form's service question today. */
 function FormPreview({ names, items }: { names: string[]; items: Service[] }) {
   const short = new Set(items.filter((s) => s.shortForm).map((s) => s.name));
-  const coming = items.filter((s) => s.active && !s.onForm);
+  const today = churchDate(new Date());
+  // Still to come: not on the form yet and not already over.
+  const coming = items.filter((s) => s.active && !s.onForm && !(s.endsOn && s.endsOn < today));
   return (
-    <Card className="xl:sticky xl:top-6">
-      <p className="mb-1 text-[11px] font-extrabold tracking-[0.12em] text-gold-600 uppercase">Preview</p>
+    <Card className="2xl:sticky 2xl:top-6">
       <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-maroon-950">
         <ClipboardList className="size-5 text-gold-600" aria-hidden />
         Guest form today
