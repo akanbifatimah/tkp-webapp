@@ -63,6 +63,7 @@ const ChecksPage = lazy(() => import("@/features/mgt/TrackerPages").then((m) => 
 const MgtImportsPage = lazy(() => import("@/features/mgt/MgtImportPage").then((m) => ({ default: m.MgtImportsPage })));
 const MgtImportJobPage = lazy(() => import("@/features/mgt/MgtImportPage").then((m) => ({ default: m.MgtImportJobPage })));
 const GiveInAppPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.GiveInAppPage })));
+const DocumentsPage = lazy(() => import("@/features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
 const FinancePage = lazy(() => import("@/features/finance/FinancePages").then((m) => ({ default: m.FinancePage })));
 const AuditPage = lazy(() => import("@/features/admin/AuditPage").then((m) => ({ default: m.AuditPage })));
 const CellsPage = lazy(() => import("@/features/admin/CellsPage").then((m) => ({ default: m.CellsPage })));
@@ -307,6 +308,8 @@ export const router = createBrowserRouter([
           { path: "statements", element: page("finance.donors", <FinancePage tab="statements" />) },
         ],
       },
+      // Documents and SOPs for each admin section (review, 18 Dec 2026).
+      { path: "documents", element: page("docs.view", <DocumentsPage />) },
       {
         // Cell Mgt (was under Admin, PRD §8.1).
         path: "cell-mgt",

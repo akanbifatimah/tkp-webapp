@@ -19,6 +19,7 @@ import {
   type DonorStatement,
   type ReportKind,
   type ReportResult,
+  type TaskCounts,
   type ReportSchedule,
   type ScheduleForm,
   type MgtSchedulesResponse,
@@ -31,7 +32,12 @@ import type { Result } from "./connect-api";
 import { audit, db } from "./db";
 import { allowed, deptName, findStaff, headOf, nameOf, no, notify, ok } from "./people-api";
 import { addFacilityRecord, toScheduled } from "./mgt-tracker-api";
-import type { AnnouncementRecord, AuditRecord, ScheduleRecord, TransferRecord } from "./seed/mgt";
+import { attachmentsProblem } from "@/lib/attachments";
+import { plainText } from "@/lib/richtext";
+import type { AnnouncementRecord, AuditRecord, EntryRecord, ScheduleRecord, TransferRecord } from "./seed/mgt";
+
+/** Same rule as the Tasks page: open, one-off and past its due time. */
+const isOverdue = (e: EntryRecord, now = Date.now()) => e.status === "open" && e.repeat === "none" && Date.parse(e.startsAt) < now;
 import type { StaffRecord } from "./seed/staff";
 
 /**
@@ -231,7 +237,7 @@ export function checkAsset(u: StaffRecord, id: string, b: { assetId?: string; re
       status: "new",
       reportedById: u.id,
       departmentId: asset.departmentId,
-      assigneeId: null,
+      assigneeIds: [],
       notes: [],
       createdAt: new Date().toISOString(),
       closedAt: null,
@@ -270,6 +276,7 @@ export function runReport(u: StaffRecord, b: { kind?: ReportKind; from?: string;
   let columns: string[] = [];
   let rows: string[][] = [];
   let summary: [string, string][] = [];
+  let charts: ReportResult["charts"];
   const donor = (o: (typeof s.offers)[number]) => (o.anonymous && !allowed(u, "mgt.donor.identity") ? "Anonymous donor" : o.donorName);
   if (kind === "donations") {
     const list = s.offers.filter((o) => inRange(o.createdAt, from, to));
@@ -298,7 +305,7 @@ export function runReport(u: StaffRecord, b: { kind?: ReportKind; from?: string;
   } else if (kind === "incidents") {
     const list = s.incidents.filter((i) => inRange(i.createdAt, from, to));
     columns = ["Ref", "Date", "Incident", "Category", "Severity", "Where", "Status", "With"];
-    rows = list.map((i) => [i.ref, d10(i.createdAt), i.title, INCIDENT_CATEGORY_LABEL[i.category], SEVERITY_LABEL[i.severity], i.location, INCIDENT_STATUS_LABEL[i.status], nameOf(i.assigneeId) ?? ""]);
+    rows = list.map((i) => [i.ref, d10(i.createdAt), i.title, INCIDENT_CATEGORY_LABEL[i.category], SEVERITY_LABEL[i.severity], i.location, INCIDENT_STATUS_LABEL[i.status], i.assigneeIds.map((a) => nameOf(a)).filter(Boolean).join(", ")]);
     summary = [
       ["Reported", String(list.length)],
       ["Still open", String(list.filter((i) => i.status !== "closed" && i.status !== "resolved").length)],
@@ -310,6 +317,14 @@ export function runReport(u: StaffRecord, b: { kind?: ReportKind; from?: string;
     rows = list.map((e) => [d10(e.startsAt), e.title, nameOf(e.assigneeId) ?? "", deptName(e.departmentId) ?? "", TASK_STATUS_LABEL[e.status], nameOf(e.approvedById) ?? ""]);
     const finished = list.filter((e) => e.status === "approved").length;
     summary = [["Tasks due", String(list.length)], ["Approved", String(finished)], ["Waiting for approval", String(list.filter((e) => e.status === "done").length)], ["Completion", list.length ? `${Math.round((finished / list.length) * 100)}%` : "—"]];
+    const count = (l: typeof list): TaskCounts => ({
+      approved: l.filter((e) => e.status === "approved").length,
+      waiting: l.filter((e) => e.status === "done").length,
+      open: l.filter((e) => e.status === "open" && !isOverdue(e)).length,
+      overdue: l.filter((e) => isOverdue(e)).length,
+    });
+    const depts = [...new Set(list.map((e) => deptName(e.departmentId) ?? "No department"))].sort();
+    charts = { status: count(list), departments: depts.map((department) => ({ department, ...count(list.filter((e) => (deptName(e.departmentId) ?? "No department") === department)) })) };
   } else if (kind === "assets") {
     columns = ["Tag", "Asset", "Category", "Condition", "Location", "Department", "Funding", "Looked after by", "Acquired"];
     rows = s.assets.map((a) => [a.tag, a.name, CATEGORY_LABEL[a.category], CONDITION_LABEL[a.condition], a.location, deptName(a.departmentId) ?? "", a.fundingSource, a.maintainedBy, a.acquiredOn]);
@@ -324,7 +339,7 @@ export function runReport(u: StaffRecord, b: { kind?: ReportKind; from?: string;
       : [["Check", "None yet"]];
   }
   audit(u.id, "mgt.report.run", null, { after: { kind, from, to } });
-  return ok({ kind, title: REPORT_LABEL[kind], from, to, columns, rows, summary });
+  return ok({ kind, title: REPORT_LABEL[kind], from, to, columns, rows, summary, ...(charts ? { charts } : {}) });
 }
 
 function nextRun(s: ScheduleRecord, now = new Date()): string {
@@ -436,7 +451,13 @@ function sweepAnnouncements() {
   for (const a of store().announcements) {
     if (a.notified || stateOf(a) !== "live") continue;
     a.notified = true;
-    for (const s of db.staff) if (s.isActive && s.id !== a.authorId && allowed(s, "mgt.view") && reaches(a, s)) notify(s.id, "system", `Announcement: ${a.title}`, a.body.slice(0, 120), "/mgt/announcements");
+    const people = db.staff.filter((s) => s.isActive && s.id !== a.authorId && allowed(s, "mgt.view") && reaches(a, s));
+    for (const s of people) notify(s.id, "system", `Announcement: ${a.title}`, plainText(a.body).slice(0, 120), "/mgt/announcements");
+    // By email too when asked (Brevo in production): to everyone it's for who has an address.
+    if (a.sendEmail) {
+      a.emailedTo = people.filter((s) => s.email).length;
+      a.emailedAt = new Date().toISOString();
+    }
   }
 }
 
@@ -456,6 +477,10 @@ function toAnnouncement(a: AnnouncementRecord, u: StaffRecord): Announcement {
     read: a.readBy.includes(u.id) || a.authorId === u.id,
     readCount: a.readBy.length,
     canEdit: allowed(u, "mgt.announce") && (a.authorId === u.id || allowed(u, "mgt.all")),
+    attachments: (a.attachments ?? []).map((x) => ({ ...x })),
+    sendEmail: !!a.sendEmail,
+    emailedTo: a.emailedTo ?? null,
+    emailedAt: a.emailedAt ?? null,
   };
 }
 
@@ -468,14 +493,17 @@ export function listAnnouncements(u: StaffRecord): Result<AnnouncementsResponse>
   return ok({ feed, manage });
 }
 
-function validateAnnouncement(f: Partial<AnnouncementForm>): Result<Omit<AnnouncementRecord, "id" | "authorId" | "createdAt" | "readBy" | "notified">> {
+function validateAnnouncement(f: Partial<AnnouncementForm>): Result<Omit<AnnouncementRecord, "id" | "authorId" | "createdAt" | "readBy" | "notified" | "emailedTo" | "emailedAt">> {
   const fields: Record<string, string[]> = {};
   const title = (f.title ?? "").trim();
   const body = (f.body ?? "").trim();
   const kind = f.audience?.kind;
   const ids = [...new Set(f.audience?.ids ?? [])];
   if (title.length < 3) fields.title = ["Give it a title"];
-  if (body.length < 10) fields.body = ["Write the announcement (a sentence or two)"];
+  if (plainText(body).length < 10) fields.body = ["Write the announcement (a sentence or two)"];
+  else if (body.length > 20000) fields.body = ["Keep it under 20,000 characters"];
+  const files = attachmentsProblem(f.attachments);
+  if (files) fields.attachments = [files];
   if (kind !== "all" && kind !== "departments" && kind !== "roles") fields.audience = ["Choose who sees it"];
   else if (kind === "departments" && (!ids.length || ids.some((id) => !store().departments.some((d) => d.id === id)))) fields.audience = ["Choose at least one department"];
   else if (kind === "roles" && (!ids.length || ids.some((r) => !(ROLES as readonly string[]).includes(r)))) fields.audience = ["Choose at least one role"];
@@ -484,7 +512,7 @@ function validateAnnouncement(f: Partial<AnnouncementForm>): Result<Omit<Announc
   const expiresAt = f.expiresAt ? new Date(f.expiresAt) : null;
   if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt <= publishAt)) fields.expiresAt = ["Take it down after it goes out"];
   if (Object.keys(fields).length) return no(422, "VALIDATION_FAILED", Object.values(fields)[0]![0]!, fields);
-  return ok({ title, body, audience: { kind: kind!, ids: kind === "all" ? [] : ids }, pinned: !!f.pinned, publishAt: publishAt.toISOString(), expiresAt: expiresAt?.toISOString() ?? null });
+  return ok({ title, body, audience: { kind: kind!, ids: kind === "all" ? [] : ids }, pinned: !!f.pinned, publishAt: publishAt.toISOString(), expiresAt: expiresAt?.toISOString() ?? null, attachments: (f.attachments ?? []).map((x) => ({ name: x.name, size: x.size, type: x.type, url: x.url })), sendEmail: !!f.sendEmail });
 }
 
 export function createAnnouncement(u: StaffRecord, f: Partial<AnnouncementForm>): Result<Announcement> {
@@ -559,7 +587,7 @@ export function sendStatements(u: StaffRecord, b: { year?: number; donorIds?: st
   const at = new Date().toISOString();
   for (const s of targets) {
     store().statementSends.push({ donorId: s.donorId, year: list.body.year, at, byId: u.id });
-    notify(s.donorId, "donation", `Your ${list.body.year} giving statement`, "Your statement and tax receipt for gifts in kind is ready. It was emailed to you too.", "/give/mine");
+    notify(s.donorId, "donation", `Your ${list.body.year} Giving Statement`, "Your statement and tax receipt for gifts in kind is ready. It was emailed to you too.", "/give/mine");
   }
   audit(u.id, "mgt.statements.send", null, { after: { year: list.body.year, donors: targets.length } });
   return ok({ sent: targets.length });

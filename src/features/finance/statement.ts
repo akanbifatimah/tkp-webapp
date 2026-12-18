@@ -21,7 +21,7 @@ export function statementHtml(church: ChurchDetails, items: ContributionStatemen
       <img src="${esc(logoUrl)}" alt="">
       <div class="church"><b>${esc(church.name)}</b><br>${esc(church.address)}<br>EIN ${esc(church.ein)} · ${esc(church.email)}</div>
     </header>
-    <h1>Contribution statement</h1>
+    <h1>Contribution Statement</h1>
     <div class="meta"><b>${esc(s.name)}</b>${s.memberNo ? ` · Member ${esc(s.memberNo)}` : ""}${s.email ? ` · ${esc(s.email)}` : ""}<br>${esc(periodLabel(s.period))} · Issued ${esc(issued)}</div>
     <table>
       <thead><tr><th>Date</th><th>Ref</th><th>Fund</th><th>How given</th><th class="r">Amount</th></tr></thead>
@@ -34,7 +34,7 @@ export function statementHtml(church: ChurchDetails, items: ContributionStatemen
     <div class="note"><p>${esc(IRS(church))}</p></div>
     <div class="sign">With gratitude,<br><br><b>${esc(church.signer)}</b><br>${esc(church.name)}</div>
   </section>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Contribution statement${items.length === 1 ? ` · ${esc(items[0]!.name)}` : "s"}</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Contribution Statement${items.length === 1 ? ` · ${esc(items[0]!.name)}` : "s"}</title><style>
     @page { size: Letter; margin: 16mm; }
     body { font: 12px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #210e0a; margin: 0; }
     .page { break-after: page; padding: 4px; }
@@ -139,7 +139,7 @@ export async function downloadStatementsPdf(church: ChurchDetails, items: Contri
       doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(...ink);
     };
     header();
-    doc.setFont("times", "bold").setFontSize(20).setTextColor(...ink).text("Contribution statement", M, y);
+    doc.setFont("times", "bold").setFontSize(20).setTextColor(...ink).text("Contribution Statement", M, y);
     y += 18;
     doc.setFont("helvetica", "bold").setFontSize(10).text(s.name, M, y);
     doc.setFont("helvetica", "normal").setTextColor(...muted).text([s.memberNo ? `Member ${s.memberNo}` : "", s.email].filter(Boolean).join(" · "), M + doc.getTextWidth(s.name) + 8, y);

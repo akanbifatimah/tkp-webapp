@@ -54,7 +54,7 @@ export function IncidentsPage() {
       ),
     },
     { id: "sev", header: "Severity", value: (i) => ["low", "medium", "high", "critical"].indexOf(i.severity), exportValue: (i) => SEVERITY_LABEL[i.severity], cell: (i) => <SeverityChip s={i.severity} />, hideBelow: "md" },
-    { id: "who", header: "With", value: (i) => i.assigneeName ?? "", cell: (i) => i.assigneeName ?? <span className="text-muted">Nobody yet</span>, hideBelow: "lg" },
+    { id: "who", header: "With", value: (i) => i.assigneeNames.join(", "), cell: (i) => (i.assigneeNames.length ? i.assigneeNames.join(", ") : <span className="text-muted">Nobody yet</span>), hideBelow: "lg" },
     { id: "date", header: "Reported", value: (i) => i.createdAt, cell: (i) => dateOnly(i.createdAt), hideBelow: "md", className: "whitespace-nowrap" },
     { id: "status", header: "Status", value: (i) => i.status, exportValue: (i) => INCIDENT_STATUS_LABEL[i.status], cell: (i) => <IncidentChip s={i.status} /> },
   ];
@@ -100,7 +100,15 @@ function IncidentDialog({ incident: i, list, onClose }: { incident: Incident; li
   const toast = useToast();
   const confirm = useConfirm();
   const [note, setNote] = useState("");
-  const update = useMgtMutation((b: { status?: IncidentStatus; assigneeId?: string | null; note?: string }) => api.mgt.updateIncident(i.id, b));
+  const update = useMgtMutation((b: { status?: IncidentStatus; assigneeIds?: string[]; note?: string }) => api.mgt.updateIncident(i.id, b));
+  const addPerson = (id: string) => {
+    if (!id || i.assigneeIds.includes(id)) return;
+    update.mutate({ assigneeIds: [...i.assigneeIds, id] }, { onSuccess: () => toast.show(`${list.assignees.find((a) => a.id === id)?.name ?? "They"} added. They've been told.`) });
+  };
+  const removePerson = async (id: string, name: string) => {
+    const ok = await confirm({ title: `Take ${name} off ${i.ref}?`, body: `${name} stops dealing with this incident.${i.assigneeIds.length === 1 ? " Nobody will be dealing with it until you add someone." : ""}`, confirmLabel: `Take ${name.split(" ")[0]} off` });
+    if (ok) update.mutate({ assigneeIds: i.assigneeIds.filter((a) => a !== id) }, { onSuccess: () => toast.show(`${name} taken off`) });
+  };
   const next = NEXT[i.status];
 
   const move = async (status: IncidentStatus) => {
@@ -140,6 +148,7 @@ function IncidentDialog({ incident: i, list, onClose }: { incident: Incident; li
             ["Asset", i.assetName ?? "None"],
             ["Department", i.departmentName ?? "None"],
             ["Reported by", i.reportedBy],
+            ["Who deals with it", i.assigneeNames.length ? i.assigneeNames.join(", ") : "Nobody yet"],
             ["Reported", formatStamp(i.createdAt)],
             ["Closed", i.closedAt ? formatStamp(i.closedAt) : "Not yet"],
           ]}
@@ -157,19 +166,28 @@ function IncidentDialog({ incident: i, list, onClose }: { incident: Incident; li
           ) : null}
         </DetailSection>
         {list.canTriage && i.status !== "closed" ? (
-          <Field label="Who deals with it" htmlFor="inc-who">
-            <select
-              id="inc-who"
-              value={i.assigneeId ?? ""}
-              onChange={(e) => update.mutate({ assigneeId: e.target.value || null }, { onSuccess: () => toast.show(e.target.value ? "Assigned. They've been told." : "Unassigned") })}
-              className={selectClass(!!i.assigneeId)}
-            >
-              <option value="">Nobody yet</option>
-              {list.assignees.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
+          <Field label="Who deals with it" htmlFor="inc-who" hint="Add as many people as it needs. Each one is told.">
+            {i.assigneeIds.length ? (
+              <ul className="mb-2 flex flex-wrap gap-2">
+                {i.assigneeIds.map((id, n) => (
+                  <li key={id} className="inline-flex items-center gap-1.5 rounded-full bg-maroon-100 py-1 pr-1.5 pl-3 text-sm font-bold text-maroon-900">
+                    {i.assigneeNames[n]}
+                    <button type="button" aria-label={`Take ${i.assigneeNames[n]} off`} onClick={() => void removePerson(id, i.assigneeNames[n] ?? "them")} className="grid size-6 cursor-pointer place-items-center rounded-full hover:bg-maroon-200">
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <select id="inc-who" value="" disabled={update.isPending} onChange={(e) => addPerson(e.target.value)} className={selectClass()}>
+              <option value="">{i.assigneeIds.length ? "Add another person" : "Choose who deals with it"}</option>
+              {list.assignees
+                .filter((a) => !i.assigneeIds.includes(a.id))
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
             </select>
           </Field>
         ) : null}

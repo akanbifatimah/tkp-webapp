@@ -23,6 +23,7 @@ import { seedHop, type HopEventRecord } from "./seed/hop";
 import { STAFF, type StaffRecord } from "./seed/staff";
 import { seedMgt } from "./seed/mgt";
 import { seedFinance } from "./seed/finance";
+import { seedDocuments } from "./seed/documents";
 import { CHURCH, type ChurchDetails } from "@/features/mgt/mgt-types";
 
 /**
@@ -103,6 +104,8 @@ export const db = {
   hopEvents: seedHop(staff) as HopEventRecord[],
   /** Finance (TKP review, Dec 2026): money giving, recurring gifts from the app, statements sent. After 168HOP, so its accounts give too. */
   finance: seedFinance(staff),
+  /** Documents and SOPs for each admin menu section (review, 18 Dec 2026). */
+  documents: seedDocuments(),
   audit: seedAudit(staff, seeded.records) as AuditRow[],
   settings: {
     resetContact: "Grace Adeyemi",

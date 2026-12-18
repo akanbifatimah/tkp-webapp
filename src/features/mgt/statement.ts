@@ -16,7 +16,7 @@ export const giftFromOffer = (o: Offer): StatementGift => ({ ref: o.ref, date: (
 
 export function statementHtml(d: StatementDoc) {
   const CHURCH = d.church;
-  const title = d.single ? "Receipt for a gift in kind" : `${d.year} giving statement and tax receipt`;
+  const title = d.single ? "Receipt for a Gift in Kind" : `${d.year} Giving Statement and Tax Receipt`;
   const issued = long(new Date().toISOString());
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)} · ${esc(d.donor)}</title><style>
     @page { size: Letter; margin: 18mm; }

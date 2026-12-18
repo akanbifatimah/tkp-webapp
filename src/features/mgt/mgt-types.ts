@@ -1,3 +1,4 @@
+import type { Attachment } from "@/lib/attachments";
 import type { ScheduledCheck, TaskTracker } from "./tracker-types";
 /**
  * TKP Management 360 (PRD Dec 2026 §5, §8.2–8.5): Give an Item and its routing,
@@ -253,8 +254,9 @@ export type Incident = {
   reportedBy: string;
   departmentId: string | null;
   departmentName: string | null;
-  assigneeId: string | null;
-  assigneeName: string | null;
+  /** Who deals with it: one or more people. */
+  assigneeIds: string[];
+  assigneeNames: string[];
   notes: IncidentNote[];
   createdAt: string;
   closedAt: string | null;
@@ -303,10 +305,16 @@ export type CalEntry = {
   canApprove: boolean;
   /** Set on tasks from the 2027 tracker: the week or month, the owner as written, the goals and the results. */
   tracker: TaskTracker | null;
+  /** Reminders on a date and time the person chose (ISO), as well as the "before" choices. */
+  reminderAt: string[];
+  /** An open task past its due time (repeating tasks are never overdue). */
+  overdue: boolean;
 };
-export type EntryForm = { kind: EntryKind; title: string; notes: string; startsAt: string; allDay: boolean; assigneeId: string | null; departmentId: string | null; reminders: number[]; repeat: Repeat };
-export type CalendarResponse = { items: CalEntry[]; people: { id: string; name: string }[] };
-export type TasksResponse = { items: CalEntry[]; people: { id: string; name: string }[]; scope: "all" | "department" | "mine" };
+export type EntryForm = { kind: EntryKind; title: string; notes: string; startsAt: string; allDay: boolean; assigneeId: string | null; departmentId: string | null; reminders: number[]; reminderAt: string[]; repeat: Repeat };
+/** Someone a task can go to; `departmentIds` lets the form list a department's people once the department is chosen. */
+export type Assignable = { id: string; name: string; departmentIds: string[] };
+export type CalendarResponse = { items: CalEntry[]; people: Assignable[] };
+export type TasksResponse = { items: CalEntry[]; people: Assignable[]; scope: "all" | "department" | "mine"; overdue: number };
 
 /* ------------------------------------------------------------------- overview */
 
@@ -315,6 +323,8 @@ export type MgtOverview = {
   expiring: StockLine[];
   openIncidents: number;
   myTasks: CalEntry[];
+  /** Open tasks past their due time that this person does or approves. */
+  overdueTasks: number;
   upcoming: CalEntry[];
   areas: Destination[];
 };
@@ -376,7 +386,7 @@ export const REPORT_LABEL: Record<ReportKind, string> = {
   stock: "Burden Bearers stock",
   giveouts: "Give-outs",
   incidents: "Incidents",
-  tasks: "Tasks and completion",
+  tasks: "Tasks and Completion",
   assets: "Asset Register",
   audit: "Latest asset audit",
 };
@@ -389,7 +399,19 @@ export const REPORT_ABOUT: Record<ReportKind, string> = {
   assets: "Every asset, where it is and who looks after it.",
   audit: "The latest asset check: found, damaged and missing.",
 };
-export type ReportResult = { kind: ReportKind; title: string; from: string; to: string; columns: string[]; rows: string[][]; summary: [string, string][] };
+/** Task counts for the Tasks and Completion charts. */
+export type TaskCounts = { approved: number; waiting: number; open: number; overdue: number };
+export type ReportResult = {
+  kind: ReportKind;
+  title: string;
+  from: string;
+  to: string;
+  columns: string[];
+  rows: string[][];
+  summary: [string, string][];
+  /** Tasks report only: the pie (all tasks) and the bars (one per department). */
+  charts?: { status: TaskCounts; departments: (TaskCounts & { department: string })[] };
+};
 
 export type Frequency = "weekly" | "monthly";
 export const FREQUENCY_LABEL: Record<Frequency, string> = { weekly: "Every week", monthly: "Every month" };
@@ -430,8 +452,14 @@ export type Announcement = {
   read: boolean;
   readCount: number;
   canEdit: boolean;
+  attachments: Attachment[];
+  /** Also emailed to everyone it's for when it goes live. */
+  sendEmail: boolean;
+  emailedTo: number | null;
+  emailedAt: string | null;
 };
-export type AnnouncementForm = { title: string; body: string; audience: Audience; pinned: boolean; publishAt: string; expiresAt: string };
+/** `body` is formatted text (see lib/richtext). */
+export type AnnouncementForm = { title: string; body: string; audience: Audience; pinned: boolean; publishAt: string; expiresAt: string; attachments: Attachment[]; sendEmail: boolean };
 export type AnnouncementsResponse = { feed: Announcement[]; manage: Announcement[] | null };
 
 /* ------------------------------------- giving statements and tax receipts (§8.6) */

@@ -1,3 +1,4 @@
+import type { Attachment } from "@/lib/attachments";
 import type { Audience, CheckResult, Condition, EntryKind, Frequency, GiveCategory, ReportKind, TransferStatus, IncidentCategory, IncidentNote, IncidentStatus, OfferStatus, Repeat, Severity, StockReason, TaskStatus } from "@/features/mgt/mgt-types";
 import type { DepartmentStatus, Notification } from "@/features/people/people-types";
 import { FACILITIES } from "@/features/mgt/mgt-types";
@@ -114,7 +115,8 @@ export type IncidentRecord = {
   status: IncidentStatus;
   reportedById: string;
   departmentId: string | null;
-  assigneeId: string | null;
+  /** Who deals with it: one or more people (review, 18 Dec 2026). */
+  assigneeIds: string[];
   notes: IncidentNote[];
   createdAt: string;
   closedAt: string | null;
@@ -138,6 +140,10 @@ export type EntryRecord = {
   source: "calendar" | "tasks" | "stock";
   /** Set on tasks made from the 2027 tracker (weekly, monthly, January readiness). */
   tracker?: TaskTracker;
+  /** Reminders on a chosen date and time (ISO). */
+  reminderAt?: string[];
+  /** Reminders and the overdue alert already sent ("m:60", "at:<iso>", "overdue"), so each goes once. */
+  sent?: string[];
 };
 
 export type TransferRecord = {
@@ -176,6 +182,10 @@ export type AnnouncementRecord = {
   readBy: string[];
   /** Notifications go out once, when it goes live. */
   notified: boolean;
+  attachments?: Attachment[];
+  sendEmail?: boolean;
+  emailedTo?: number | null;
+  emailedAt?: string | null;
 };
 
 export type StatementSendRecord = { donorId: string; year: number; at: string; byId: string };
@@ -322,11 +332,11 @@ const assets = (): AssetRecord[] => [
 ];
 
 const incidents = (): IncidentRecord[] => [
-  { id: "in-1", ref: "INC-2031", title: "Water leak above the children's church", category: "facility", location: "Children's church", assetId: null, severity: "high", description: "Water is dripping from the ceiling tiles near the stage after the rain.", photos: [], status: "assigned", reportedById: "u53", departmentId: "d-facilities", assigneeId: "u53", notes: [{ by: "Ngozi Uche", at: at(-1, 11), text: "Plumber booked for Thursday morning." }], createdAt: at(-2, 8), closedAt: null },
-  { id: "in-2", ref: "INC-2032", title: "Bass amp stopped working", category: "breakage", location: "Main auditorium", assetId: "as-3", severity: "medium", description: "No sound from the amp during rehearsal. Fuse looks fine.", photos: [], status: "new", reportedById: "u28", departmentId: "d-music", assigneeId: null, notes: [], createdAt: at(-1, 19), closedAt: null },
-  { id: "in-3", ref: "INC-2033", title: "Laptop missing from the media room", category: "theft", location: "Media room", assetId: null, severity: "high", description: "The streaming laptop wasn't in the cupboard on Sunday morning.", photos: [], status: "triaged", reportedById: "u56", departmentId: "d-media", assigneeId: null, notes: [{ by: "Victor Adeleke", at: at(-3, 14), text: "Checking the door log and the camera footage." }], createdAt: at(-4, 9), closedAt: null },
-  { id: "in-4", ref: "INC-2034", title: "Usher slipped on the wet entrance", category: "accident", location: "Main auditorium", assetId: null, severity: "medium", description: "Minor bruise, first aid given. The mat wasn't out.", photos: [], status: "resolved", reportedById: "u31", departmentId: "d-ushering", assigneeId: "u52", notes: [{ by: "Ngozi Uche", at: at(-6, 10), text: "New non-slip mats ordered and placed at both doors." }], createdAt: at(-8, 12), closedAt: null },
-  { id: "in-5", ref: "INC-2035", title: "Generator would not start", category: "equipment", location: "Grounds", assetId: "as-4", severity: "critical", description: "Power cut during the Wednesday service; the generator didn't start.", photos: [], status: "closed", reportedById: "u53", departmentId: "d-facilities", assigneeId: "u53", notes: [{ by: "Tunji Bamidele", at: at(-14, 16), text: "Battery replaced by PowerGen. Tested twice." }], createdAt: at(-15, 20), closedAt: at(-13, 9) },
+  { id: "in-1", ref: "INC-2031", title: "Water leak above the children's church", category: "facility", location: "Children's church", assetId: null, severity: "high", description: "Water is dripping from the ceiling tiles near the stage after the rain.", photos: [], status: "assigned", reportedById: "u53", departmentId: "d-facilities", assigneeIds: ["u53"], notes: [{ by: "Ngozi Uche", at: at(-1, 11), text: "Plumber booked for Thursday morning." }], createdAt: at(-2, 8), closedAt: null },
+  { id: "in-2", ref: "INC-2032", title: "Bass amp stopped working", category: "breakage", location: "Main auditorium", assetId: "as-3", severity: "medium", description: "No sound from the amp during rehearsal. Fuse looks fine.", photos: [], status: "new", reportedById: "u28", departmentId: "d-music", assigneeIds: [], notes: [], createdAt: at(-1, 19), closedAt: null },
+  { id: "in-3", ref: "INC-2033", title: "Laptop missing from the media room", category: "theft", location: "Media room", assetId: null, severity: "high", description: "The streaming laptop wasn't in the cupboard on Sunday morning.", photos: [], status: "triaged", reportedById: "u56", departmentId: "d-media", assigneeIds: [], notes: [{ by: "Victor Adeleke", at: at(-3, 14), text: "Checking the door log and the camera footage." }], createdAt: at(-4, 9), closedAt: null },
+  { id: "in-4", ref: "INC-2034", title: "Usher slipped on the wet entrance", category: "accident", location: "Main auditorium", assetId: null, severity: "medium", description: "Minor bruise, first aid given. The mat wasn't out.", photos: [], status: "resolved", reportedById: "u31", departmentId: "d-ushering", assigneeIds: ["u52"], notes: [{ by: "Ngozi Uche", at: at(-6, 10), text: "New non-slip mats ordered and placed at both doors." }], createdAt: at(-8, 12), closedAt: null },
+  { id: "in-5", ref: "INC-2035", title: "Generator would not start", category: "equipment", location: "Grounds", assetId: "as-4", severity: "critical", description: "Power cut during the Wednesday service; the generator didn't start.", photos: [], status: "closed", reportedById: "u53", departmentId: "d-facilities", assigneeIds: ["u53"], notes: [{ by: "Tunji Bamidele", at: at(-14, 16), text: "Battery replaced by PowerGen. Tested twice." }], createdAt: at(-15, 20), closedAt: at(-13, 9) },
 ];
 
 const entries = (): EntryRecord[] => {

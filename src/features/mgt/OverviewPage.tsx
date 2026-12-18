@@ -1,8 +1,10 @@
-import { CalendarDays, Gift, HandHeart, ListTodo, Megaphone, Package, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CalendarDays, Gift, HandHeart, ListTodo, Megaphone, Package, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { Chip } from "@/components/ui/Chip";
 import { Card, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useAuth } from "@/features/auth/auth";
+import { cn } from "@/lib/cn";
 import { formatDayTime } from "@/lib/time";
 import { Board } from "./AnnouncementsPage";
 import { useAnnouncements, useOverview } from "./mgt-queries";
@@ -13,10 +15,10 @@ import { TaskChip } from "./parts";
 const AREA_LINK: Record<Destination, string> = { burden: "/go/burden", pastoral: "/care/pastoral", assets: "/mgt/assets/intake" };
 const AREA_ICON: Record<Destination, ReactNode> = { burden: <HandHeart className="size-5" />, pastoral: <Gift className="size-5" />, assets: <Package className="size-5" /> };
 
-function Tile({ to, icon, label, value }: { to: string; icon: ReactNode; label: string; value: number }) {
+function Tile({ to, icon, label, value, alert }: { to: string; icon: ReactNode; label: string; value: number; alert?: boolean }) {
   return (
-    <Link to={to} className="flex h-full items-center gap-4 rounded-2xl border border-line bg-white p-5 shadow-card hover:border-maroon-200">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-maroon-100 text-maroon-700">{icon}</span>
+    <Link to={to} className={cn("flex h-full items-center gap-4 rounded-2xl border bg-white p-5 shadow-card", alert ? "border-crit/40 hover:border-crit" : "border-line hover:border-maroon-200")}>
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", alert ? "bg-crit/10 text-crit" : "bg-maroon-100 text-maroon-700")}>{icon}</span>
       <span>
         <span className="block font-display text-2xl font-bold text-ink tabular">{value}</span>
         <span className="block text-sm font-semibold text-muted">{label}</span>
@@ -44,6 +46,7 @@ export function MgtOverviewPage() {
         ))}
         {canIncidents ? <Tile to="/mgt/incidents" icon={<ShieldAlert className="size-5" />} label="Open incidents" value={d.openIncidents} /> : null}
         <Tile to="/mgt/tasks" icon={<ListTodo className="size-5" />} label="My open tasks" value={d.myTasks.length} />
+        {d.overdueTasks ? <Tile to="/mgt/tasks" icon={<AlertTriangle className="size-5" />} label="Overdue tasks" value={d.overdueTasks} alert /> : null}
       </div>
 
       {news.data?.feed.length ? (
@@ -78,7 +81,7 @@ export function MgtOverviewPage() {
                     <span className="block truncate text-sm font-bold text-ink">{t.title}</span>
                     <span className="block text-xs text-muted">{formatDayTime(t.startsAt)}</span>
                   </span>
-                  <TaskChip s={t.status} />
+                  {t.overdue ? <Chip tone="crit">Overdue</Chip> : <TaskChip s={t.status} />}
                 </li>
               ))}
             </ul>

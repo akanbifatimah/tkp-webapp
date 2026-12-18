@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
   Building2,
+  FileText,
   MapPinned,
   UsersRound,
   CalendarRange,
@@ -213,6 +214,14 @@ export const NAV: NavGroup[] = [
     icon: Wallet,
     to: "/finance",
     permission: "finance.view",
+  },
+  // Documents and SOPs for every section above (review, 18 Dec 2026)
+  {
+    id: "documents",
+    label: "Documents",
+    icon: FileText,
+    to: "/documents",
+    permission: "docs.view",
   },
   // User management (PRD Dec 2026 §1–3)
   {

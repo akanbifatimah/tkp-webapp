@@ -183,6 +183,10 @@ export const PERMISSIONS = [
   "finance.view",
   "finance.donors",
   "finance.manage",
+  // Documents and SOPs (review, 18 Dec 2026): read a section's documents; add them; approve them (Super Admin)
+  "docs.view",
+  "docs.upload",
+  "docs.approve",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -275,6 +279,18 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   finance_team: [...FINANCE_ALL, "give.item"],
 };
 ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.tech_admin, "mgt.donor.identity", "mgt.statements"];
+
+/**
+ * Documents and SOPs (review, 18 Dec 2026): every staff role reads the approved
+ * documents of the sections it can open; the admins and team leads add them;
+ * only the Super Admin approves, and nothing opens until then. Members don't see them.
+ */
+const DOCS_ADD: Role[] = ["super_admin", "tech_admin", "church_admin", "lead_pastor", "coo", "hod", "church_office_admin", "integration_admin", "welcome_lead", "registrar", "prayer_coordinator", "project_lead", "department_leader", "finance_team"];
+for (const r of Object.keys(ROLE_PERMISSIONS) as Role[]) {
+  if (r === "tkp_member") continue;
+  ROLE_PERMISSIONS[r] = [...ROLE_PERMISSIONS[r], "docs.view", ...(DOCS_ADD.includes(r) ? (["docs.upload"] as const) : [])];
+}
+ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.super_admin, "docs.approve"];
 
 /* ------------------------------------------------------- TKP 360 sub-admins */
 
@@ -551,4 +567,7 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "finance.view": { area: "Finance", label: "Giving totals by fund and month (no names)" },
   "finance.donors": { area: "Finance", label: "Who gives and how much; each member's giving" },
   "finance.manage": { area: "Finance", label: "Record cash and checks, void with a reason, send statements" },
+  "docs.view": { area: "Documents", label: "Read the approved documents and SOPs of the sections they can open" },
+  "docs.upload": { area: "Documents", label: "Add documents and SOPs (they wait for the Super Admin's approval)" },
+  "docs.approve": { area: "Documents", label: "Approve documents so people can preview and download them (Super Admin only)" },
 };

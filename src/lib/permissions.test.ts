@@ -87,7 +87,7 @@ describe("landing and navigation", () => {
   it("FI-07: a Welcome Team member sees Overview and Guest Lookup (plus QR codes, PRD 5.8)", () => {
     const perms = permissionsFor(["welcome_team"]);
     const nav = visibleNav((p) => perms.has(p));
-    expect(nav.map((g) => g.id)).toEqual(["welcome"]);
+    expect(nav.map((g) => g.id)).toEqual(["welcome", "documents"]);
     expect(nav[0]?.tabs?.map((t) => t.label)).toEqual(["Overview", "Guest Lookup", "QR Codes"]);
   });
 
@@ -232,7 +232,7 @@ describe("landing and navigation", () => {
     for (const r of ["welcome_lead", "registrar", "prayer_coordinator", "project_lead", "tkp_member"] as Role[]) expect(ev(r)).toEqual([]);
     expect(landingPath("department_leader")).toBe("/events");
     expect(landingPath("event_team")).toBe("/events");
-    expect(visibleNav((p) => can("event_team", p)).map((g) => g.id)).toEqual(["events"]);
+    expect(visibleNav((p) => can("event_team", p)).map((g) => g.id)).toEqual(["events", "documents"]);
   });
 });
 

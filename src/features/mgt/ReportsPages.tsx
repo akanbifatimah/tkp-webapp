@@ -1,5 +1,6 @@
 import { BarChart3, Eye, Mail, Pause, Pencil, Play, Plus, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/cn";
 import { formatStamp } from "@/lib/time";
 import { useMgtMutation, useSchedules } from "./mgt-queries";
 import { ProcessesTab } from "./TrackerPages";
-import { FREQUENCY_LABEL, REPORT_ABOUT, REPORT_LABEL, WEEKDAY_LABEL, type Frequency, type ReportKind, type ReportResult, type ReportSchedule, type ScheduleForm, type SendLog } from "./mgt-types";
+import { FREQUENCY_LABEL, REPORT_ABOUT, REPORT_LABEL, WEEKDAY_LABEL, type Frequency, type ReportKind, type ReportResult, type ReportSchedule, type ScheduleForm, type SendLog, type TaskCounts } from "./mgt-types";
 
 /**
  * Management 360 reports (PRD §8.6): run any report for a period, print it,
@@ -104,6 +105,7 @@ function RunTab() {
               </Chip>
             ))}
           </div>
+          {result.charts ? <TaskCharts charts={result.charts} /> : null}
           <DataTable
             title={`${result.title}${NO_PERIOD.includes(result.kind) ? "" : ` · ${dateOnly(result.from)} to ${dateOnly(result.to)}`}`}
             rows={result.rows}
@@ -304,5 +306,58 @@ function ScheduleDialog({ s, onClose }: { s: ReportSchedule | null; onClose: () 
         </Field>
       </div>
     </Dialog>
+  );
+}
+
+/* ------------------------------------------------ Tasks and Completion charts */
+
+const TASK_PARTS: { key: keyof TaskCounts; label: string; color: string }[] = [
+  { key: "approved", label: "Approved", color: "#2f6b3a" },
+  { key: "waiting", label: "Waiting for approval", color: "#b7862b" },
+  { key: "open", label: "To do", color: "#8a7f76" },
+  { key: "overdue", label: "Overdue", color: "#b4232a" },
+];
+
+function TaskCharts({ charts }: { charts: NonNullable<ReportResult["charts"]> }) {
+  const pie = TASK_PARTS.map((p) => ({ name: p.label, value: charts.status[p.key], color: p.color })).filter((p) => p.value > 0);
+  const total = pie.reduce((n, p) => n + p.value, 0);
+  if (!total) return null;
+  const tip = { contentStyle: { borderRadius: 12, border: "none", background: "#2a1f1a", color: "#fbf7f0", fontSize: 12 }, itemStyle: { color: "#fbf7f0" }, labelStyle: { fontWeight: 700 } };
+  return (
+    <div className="grid gap-3 lg:grid-cols-5">
+      <Card className="p-4 lg:col-span-2">
+        <h3 className="font-bold text-ink">Where the tasks stand</h3>
+        <div className="mt-2 h-64" role="img" aria-label={`${total} tasks: ${pie.map((p) => `${p.value} ${p.name.toLowerCase()}`).join(", ")}.`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie data={pie} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="80%" paddingAngle={2} isAnimationActive={false} label={({ value }) => value}>
+                {pie.map((p) => (
+                  <Cell key={p.name} fill={p.color} />
+                ))}
+              </Pie>
+              <Tooltip {...tip} />
+              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+      <Card className="p-4 lg:col-span-3">
+        <h3 className="font-bold text-ink">By department</h3>
+        <div className="mt-2 h-64" role="img" aria-label={charts.departments.map((d) => `${d.department}: ${d.approved} approved, ${d.waiting} waiting, ${d.open} to do, ${d.overdue} overdue`).join("; ")}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={charts.departments} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="28%">
+              <CartesianGrid vertical={false} stroke="#ebe3d6" strokeDasharray="3 3" />
+              <XAxis dataKey="department" tickLine={false} axisLine={{ stroke: "#ebe3d6" }} tick={{ fontSize: 11, fill: "#6b5f57", fontWeight: 600 }} interval={0} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} tick={{ fontSize: 11, fill: "#6b5f57" }} />
+              <Tooltip cursor={{ fill: "#f4e3e1", opacity: 0.6 }} {...tip} />
+              <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+              {TASK_PARTS.map((p, i) => (
+                <Bar key={p.key} dataKey={p.key} name={p.label} stackId="t" fill={p.color} maxBarSize={44} isAnimationActive={false} radius={i === TASK_PARTS.length - 1 ? [4, 4, 0, 0] : undefined} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Eye, ListTodo, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Eye, ListTodo, Pencil, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { churchDate, formatDayTime, formatStamp, formatTime, fromChurchLocal, toChurchLocal } from "@/lib/time";
 import { useCalendar, useMgtMutation, useTasks } from "./mgt-queries";
-import { ENTRY_KIND_LABEL, REMINDER_CHOICES, REPEAT_LABEL, TASK_STATUS_LABEL, type CalEntry, type EntryForm, type EntryKind, type Repeat } from "./mgt-types";
+import { ENTRY_KIND_LABEL, REMINDER_CHOICES, REPEAT_LABEL, TASK_STATUS_LABEL, type Assignable, type CalEntry, type EntryForm, type EntryKind, type Repeat } from "./mgt-types";
 import { TaskChip, textareaClass } from "./parts";
 import { dateOnly } from "@/features/people/parts";
 import { TRACK_STATUS_LABEL, TRACKER_LABEL } from "./tracker-types";
@@ -38,8 +38,8 @@ function entryDetails(e: CalEntry): [string, string][] {
     ["Repeats", REPEAT_LABEL[e.repeat]],
     ["Who does it", e.assigneeName ?? "Nobody"],
     ["Department", e.departmentName ?? "None"],
-    ["Reminders", e.reminders.length ? e.reminders.map((m) => REMINDER_CHOICES.find((r) => r.minutes === m)?.label ?? `${m} min before`).join(", ") : "None"],
-    ...(e.kind === "task" ? ([["Status", TASK_STATUS_LABEL[e.status]]] as [string, string][]) : []),
+    ["Reminders", [...e.reminders.map((m) => REMINDER_CHOICES.find((r) => r.minutes === m)?.label ?? `${m} min before`), ...e.reminderAt.map((r) => formatDayTime(r))].join(", ") || "None"],
+    ...(e.kind === "task" ? ([["Status", e.overdue ? "Overdue" : TASK_STATUS_LABEL[e.status]]] as [string, string][]) : []),
     ...(e.doneAt ? ([["Done", formatStamp(e.doneAt)]] as [string, string][]) : []),
     ...(e.approvedBy ? ([["Approved by", e.approvedBy]] as [string, string][]) : []),
     ["Added by", e.createdBy],
@@ -60,22 +60,31 @@ function entryDetails(e: CalEntry): [string, string][] {
 
 /* ------------------------------------------------------------ entry dialog */
 
-function EntryDialog({ entry, from, day, people, onClose }: { entry: CalEntry | null; from: "calendar" | "tasks"; day?: string; people: { id: string; name: string }[]; onClose: () => void }) {
+function EntryDialog({ entry, from, day, people, onClose }: { entry: CalEntry | null; from: "calendar" | "tasks"; day?: string; people: Assignable[]; onClose: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const depts = useDepartments();
   const [f, setF] = useState<EntryForm>(
     entry
-      ? { kind: entry.kind, title: entry.title, notes: entry.notes, startsAt: toChurchLocal(entry.startsAt), allDay: entry.allDay, assigneeId: entry.assigneeId, departmentId: entry.departmentId, reminders: entry.reminders, repeat: entry.repeat }
-      : { kind: "task", title: "", notes: "", startsAt: `${day ?? churchDate(new Date())}T09:00`, allDay: false, assigneeId: null, departmentId: null, reminders: [60], repeat: "none" },
+      ? { kind: entry.kind, title: entry.title, notes: entry.notes, startsAt: toChurchLocal(entry.startsAt), allDay: entry.allDay, assigneeId: entry.assigneeId, departmentId: entry.departmentId, reminders: entry.reminders, reminderAt: entry.reminderAt.map((r) => toChurchLocal(r)), repeat: entry.repeat }
+      : { kind: "task", title: "", notes: "", startsAt: `${day ?? churchDate(new Date())}T09:00`, allDay: false, assigneeId: null, departmentId: null, reminders: [60], reminderAt: [], repeat: "none" },
   );
   const save = useMgtMutation((b: EntryForm) => {
-    const body = { ...b, startsAt: b.startsAt ? fromChurchLocal(b.allDay ? `${b.startsAt.slice(0, 10)}T00:00` : b.startsAt) : "" };
+    const body = { ...b, startsAt: b.startsAt ? fromChurchLocal(b.allDay ? `${b.startsAt.slice(0, 10)}T00:00` : b.startsAt) : "", reminderAt: b.reminderAt.map((r) => fromChurchLocal(r)) };
     return entry ? api.mgt.updateEntry(entry.id, body) : api.mgt.createEntry({ ...body, from });
   });
   const del = useMgtMutation(() => api.mgt.deleteEntry(entry!.id));
   const set = <K extends keyof EntryForm>(k: K, v: EntryForm[K]) => setF((p) => ({ ...p, [k]: v }));
   const err = (k: string) => fieldError(save.error, k);
+  const [newReminder, setNewReminder] = useState("");
+  // Department first: once it's chosen, only its people are listed.
+  const choices = f.departmentId ? people.filter((p) => p.departmentIds.includes(f.departmentId!)) : people;
+  const chooseDept = (id: string | null) => setF((p) => ({ ...p, departmentId: id, assigneeId: p.assigneeId && id && !people.find((x) => x.id === p.assigneeId)?.departmentIds.includes(id) ? null : p.assigneeId }));
+  const addReminder = () => {
+    if (!newReminder || f.reminderAt.includes(newReminder)) return;
+    set("reminderAt", [...f.reminderAt, newReminder].sort());
+    setNewReminder("");
+  };
 
   const remove = async () => {
     if (!entry) return;
@@ -119,7 +128,7 @@ function EntryDialog({ entry, from, day, people, onClose }: { entry: CalEntry | 
         <Field label="Title" htmlFor="e-title" error={err("title")} className="sm:col-span-2">
           <input id="e-title" data-autofocus value={f.title} onChange={(e) => set("title", e.target.value)} className={inputClass(!!err("title"))} />
         </Field>
-        <Field label={f.kind === "deadline" ? "Due" : "When"} htmlFor="e-when" error={err("startsAt")}>
+        <Field label={f.kind === "activity" ? "When" : "Due date"} htmlFor="e-when" error={err("startsAt")}>
           {f.allDay ? (
             <input id="e-when" type="date" value={f.startsAt.slice(0, 10)} onChange={(e) => set("startsAt", `${e.target.value}T00:00`)} className={inputClass(!!err("startsAt"))} />
           ) : (
@@ -139,22 +148,22 @@ function EntryDialog({ entry, from, day, people, onClose }: { entry: CalEntry | 
           <input type="checkbox" checked={f.allDay} onChange={(e) => set("allDay", e.target.checked)} className="size-4 accent-maroon-700" />
           All day
         </label>
-        <Field label={f.kind === "task" ? "Who does it" : "Who's involved (optional)"} htmlFor="e-who" error={err("assigneeId")}>
-          <select id="e-who" value={f.assigneeId ?? ""} onChange={(e) => set("assigneeId", e.target.value || null)} className={selectClass(!!f.assigneeId)}>
-            <option value="">{f.kind === "task" ? "Choose someone" : "Nobody"}</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
+        <Field label={f.kind === "task" ? "Department" : "Department (optional)"} htmlFor="e-dept" error={err("departmentId")} hint={f.kind === "task" ? "Choose it first: the list below shows its people." : undefined}>
+          <select id="e-dept" value={f.departmentId ?? ""} onChange={(e) => chooseDept(e.target.value || null)} className={selectClass(!!f.departmentId)}>
+            <option value="">{f.kind === "task" ? "Any department" : "None"}</option>
+            {(depts.data?.items ?? []).filter((d) => d.status === "active").map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Department (optional)" htmlFor="e-dept" error={err("departmentId")}>
-          <select id="e-dept" value={f.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)} className={selectClass(!!f.departmentId)}>
-            <option value="">None</option>
-            {(depts.data?.items ?? []).filter((d) => d.status === "active").map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
+        <Field label={f.kind === "task" ? "Who does it" : "Who's involved (optional)"} htmlFor="e-who" error={err("assigneeId")}>
+          <select id="e-who" value={f.assigneeId ?? ""} onChange={(e) => set("assigneeId", e.target.value || null)} className={selectClass(!!f.assigneeId)}>
+            <option value="">{f.kind === "task" ? (choices.length ? "Choose someone" : "Nobody in this department yet") : "Nobody"}</option>
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </select>
@@ -177,6 +186,28 @@ function EntryDialog({ entry, from, day, people, onClose }: { entry: CalEntry | 
               );
             })}
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label htmlFor="e-remind-at" className="text-sm font-semibold text-ink">
+              Or on a date and time
+            </label>
+            <input id="e-remind-at" type="datetime-local" value={newReminder} onChange={(e) => setNewReminder(e.target.value)} className={cn(inputClass(!!err("reminderAt")), "h-10 w-auto")} />
+            <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} disabled={!newReminder} onClick={addReminder}>
+              Add reminder
+            </Button>
+          </div>
+          {f.reminderAt.length ? (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {f.reminderAt.map((r) => (
+                <li key={r} className="inline-flex items-center gap-1.5 rounded-full bg-gold-300 py-1 pr-1.5 pl-3 text-xs font-bold text-maroon-950">
+                  {formatDayTime(fromChurchLocal(r))}
+                  <button type="button" aria-label={`Remove the reminder on ${formatDayTime(fromChurchLocal(r))}`} onClick={() => set("reminderAt", f.reminderAt.filter((x) => x !== r))} className="grid size-5 cursor-pointer place-items-center rounded-full hover:bg-gold-400">
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {err("reminderAt") ? <p className="mt-1.5 text-sm font-semibold text-crit">{err("reminderAt")}</p> : null}
         </fieldset>
         <Field label="Notes (optional)" htmlFor="e-notes" className="sm:col-span-2">
           <textarea id="e-notes" rows={3} value={f.notes} onChange={(e) => set("notes", e.target.value)} className={textareaClass} />
@@ -362,8 +393,8 @@ export function CalendarPage() {
 
 /* ------------------------------------------------------------------ tasks */
 
-type Range = "today" | "week" | "open" | "review" | "all";
-const RANGE_LABEL: Record<Range, string> = { today: "Today", week: "This week", open: "All to do", review: "Waiting for approval", all: "Everything" };
+type Range = "today" | "week" | "overdue" | "open" | "review" | "all";
+const RANGE_LABEL: Record<Range, string> = { today: "Today", week: "This week", overdue: "Overdue", open: "All to do", review: "Waiting for approval", all: "Everything" };
 
 export function TasksPage() {
   const tasks = useTasks();
@@ -382,6 +413,7 @@ export function TasksPage() {
     const d = churchDate(e.startsAt);
     if (range === "today") return e.status === "open" && (d <= today || e.repeat === "daily");
     if (range === "week") return e.status === "open" && (d <= weekEnd || e.repeat === "daily" || e.repeat === "weekly");
+    if (range === "overdue") return e.overdue;
     if (range === "open") return e.status === "open";
     if (range === "review") return e.status === "done";
     return true;
@@ -406,7 +438,7 @@ export function TasksPage() {
     },
     { id: "due", header: "Due", value: (e) => e.startsAt, cell: (e) => <span className={cn(e.status === "open" && churchDate(e.startsAt) < today && e.repeat === "none" && "font-bold text-crit")}>{when(e)}</span>, className: "whitespace-nowrap", hideBelow: "md" },
     { id: "who", header: "Who", value: (e) => e.assigneeName ?? e.tracker?.owner ?? "", cell: (e) => e.assigneeName ?? (e.tracker ? <span className="text-muted">{e.tracker.owner}</span> : <span className="text-muted">Nobody</span>), hideBelow: "lg" },
-    { id: "status", header: "Status", value: (e) => TASK_STATUS_LABEL[e.status], cell: (e) => <TaskChip s={e.status} /> },
+    { id: "status", header: "Status", value: (e) => (e.overdue ? "Overdue" : TASK_STATUS_LABEL[e.status]), cell: (e) => (e.overdue ? <Chip tone="crit">Overdue</Chip> : <TaskChip s={e.status} />) },
   ];
 
   return (
@@ -436,6 +468,16 @@ export function TasksPage() {
           {reviewCount ? ` ${reviewCount} waiting for your approval.` : ""}
         </p>
       ) : null}
+      {tasks.data?.overdue ? (
+        <button
+          type="button"
+          onClick={() => setRange("overdue")}
+          className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-crit/30 bg-crit/10 px-4 py-3 text-left text-sm font-bold text-crit hover:bg-crit/15"
+        >
+          <AlertTriangle className="size-5 shrink-0" aria-hidden />
+          {tasks.data.overdue} {tasks.data.overdue === 1 ? "task is" : "tasks are"} overdue. Show {tasks.data.overdue === 1 ? "it" : "them"}.
+        </button>
+      ) : null}
       {!tasks.data ? (
         <Skeleton className="h-64 w-full" />
       ) : (
@@ -456,6 +498,7 @@ export function TasksPage() {
                   <option key={r} value={r}>
                     {RANGE_LABEL[r]}
                     {r === "review" && reviewCount ? ` (${reviewCount})` : ""}
+                    {r === "overdue" && tasks.data?.overdue ? ` (${tasks.data.overdue})` : ""}
                   </option>
                 ))}
               </select>

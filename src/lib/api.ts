@@ -128,6 +128,7 @@ import type {
   UserQuery,
   UsersResponse,
 } from "@/features/admin/types";
+import type { DocForm, DocItem, DocsResponse } from "@/features/documents/doc-types";
 import type { Team } from "./permissions";
 import type { Member, PublicSettings } from "./types";
 
@@ -346,6 +347,14 @@ export const api = {
     acceptInvite: (token: string, password: string) => request<{ email: string }>(`/public/invites/${encodeURIComponent(token)}`, { body: { password } }),
   },
   /** Finance (TKP review, Dec 2026): money giving, givers and contribution statements. */
+  documents: {
+    list: (signal?: AbortSignal) => request<DocsResponse>("/documents", { signal }),
+    create: (body: DocForm) => request<DocItem>("/documents", { body }),
+    update: (id: string, body: DocForm) => request<DocItem>(`/documents/${id}`, { method: "PUT", body }),
+    remove: (id: string) => request<{ deleted: true }>(`/documents/${id}`, { method: "DELETE" }),
+    approve: (id: string) => request<DocItem>(`/documents/${id}/approve`, { method: "POST" }),
+    reject: (id: string, note: string) => request<DocItem>(`/documents/${id}/reject`, { body: { note } }),
+  },
   finance: {
     overview: (p: { from: string; to: string }, signal?: AbortSignal) => request<FinanceOverview>("/finance/overview", { query: p, signal }),
     contributions: (q: ContributionsQuery, signal?: AbortSignal) => request<{ items: Contribution[]; total: number; canManage: boolean; people: { id: string; name: string; memberNo: string | null }[] }>("/finance/contributions", { query: q, signal }),
@@ -388,7 +397,7 @@ export const api = {
     assets: (signal?: AbortSignal) => request<{ items: Asset[] }>("/mgt/assets", { signal }),
     incidents: (signal?: AbortSignal) => request<IncidentsList>("/mgt/incidents", { signal }),
     report: (body: IncidentForm) => request<Incident>("/mgt/incidents", { body }),
-    updateIncident: (id: string, body: { status?: IncidentStatus; assigneeId?: string | null; note?: string }) => request<Incident>(`/mgt/incidents/${id}`, { method: "PUT", body }),
+    updateIncident: (id: string, body: { status?: IncidentStatus; assigneeIds?: string[]; note?: string }) => request<Incident>(`/mgt/incidents/${id}`, { method: "PUT", body }),
     calendar: (signal?: AbortSignal) => request<CalendarResponse>("/mgt/calendar", { signal }),
     tasks: (signal?: AbortSignal) => request<TasksResponse>("/mgt/tasks", { signal }),
     createEntry: (body: EntryForm & { from: "calendar" | "tasks" }) => request<CalEntry>("/mgt/entries", { body }),

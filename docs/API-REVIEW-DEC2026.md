@@ -140,3 +140,50 @@ What each row becomes, and its key for "already in TKP Hub":
 | Action log | An action | ID |
 | Monitoring sheets | A monitoring item; cadence from the sheet name or a Cadence column | ID |
 | Asset check | A result in the asset check with that name (a closed past check is made if there is none) | check name + tag |
+
+# Additions from the review of 18 December 2026
+
+## Tasks: due dates, custom reminders and overdue
+
+- `EntryForm.reminderAt: string[]`: up to 5 ISO date-times, each before the due time (`startsAt`). `422` on `reminderAt` otherwise. They're sent once each, as well as the "minutes before" `reminders`.
+- The assignee must belong to the chosen `departmentId` (main or other department), else `422` on `assigneeId` ("X isn't in Facilities"). The page asks for the department first and lists only its people.
+- `CalEntry` gains `reminderAt: string[]` and `overdue: boolean`. A task is overdue when it's still open, doesn't repeat, and its due time has passed.
+- `TasksResponse.overdue` (count). `TasksResponse.people` and `CalendarResponse.people` are `{ id, name, departmentIds[] }`. `MgtOverview.overdueTasks` (count).
+- When a task goes overdue, the person doing it and the department's HOD (or the TKP 360 admins) get one notification each. This only happens if it went overdue in the last 7 days.
+
+## Incidents: several people deal with one
+
+`Incident.assigneeId` and `assigneeName` are replaced by `assigneeIds: string[]` and `assigneeNames: string[]`.
+
+`PUT /mgt/incidents/{id}` takes `{ status?, assigneeIds?: string[], note? }`:
+- active staff only; up to 10;
+- each newly added person is notified;
+- a non-empty list moves a `new` or `triaged` incident to `assigned`, and emptying it moves `assigned` back to `triaged`.
+
+## Announcements: formatting, attachments, email
+
+- `body` is light markdown: `#` and `##` headings, `- ` bullets, `1. ` numbered lists, `**bold**`, `*italic*` and `[text](https://…)` links. Only http, https and mailto links are rendered. It needs at least 10 characters of text once the formatting is stripped; 20,000 characters at most. Notifications carry the plain text.
+- `attachments: { name, size, type, url }[]`: up to 5 files, 10 MB each. Accepted types: PDF, Word, Excel, PowerPoint, TXT, CSV, JPG and PNG. In production `url` is a signed link from the file store; the client uploads first.
+- `sendEmail: boolean`: when it goes live it's emailed to everyone it's for, with the attachments. The announcement then gets `emailedTo` (the number of people) and `emailedAt`. It's never sent twice.
+
+## Operations report: Tasks and Completion charts
+
+For `kind: "tasks"`, `ReportResult.charts` = `{ status: { approved, waiting, open, overdue }, departments: [{ department, approved, waiting, open, overdue }] }`. The page draws a pie chart and a stacked bar per department. Other kinds have no `charts`.
+
+## Documents and SOPs
+
+Permissions:
+- `docs.view`: every staff role (not members).
+- `docs.upload`: admins and team leads (Super Admin, Tech Admin, Church Admin, Lead Pastor, COO, HOD, Church Office Admin, Integration Admin, Welcome Lead, Registrar, Prayer Coordinator, Project Lead, Department Leader, Finance Team).
+- `docs.approve`: the Super Admin only.
+
+A document belongs to one admin menu section (the sidebar group id: `welcome`, `connect`, `mgt`, `finance`, …). People see the sections they can open.
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /documents` | `docs.view` | `{ items: DocItem[], sections, canUpload, canApprove, pending }`. Lists approved documents in their sections plus their own; the approver sees everything. `file.url` is null until approved (the approver always gets it). `?section=` filters. |
+| `POST /documents` | `docs.upload` | `{ section, title, kind: sop\|policy\|form\|guide\|other, description?, version?, file }`. One file, same limits as attachments. Title unique within the section. Starts `pending` and the Super Admin is notified. The Super Admin's own uploads are approved at once. |
+| `PUT /documents/{id}` | the uploader, or the approver | Same body; `file: null` keeps the current file. A change by anyone but the approver sends it back to `pending`. |
+| `POST /documents/{id}/approve` | `docs.approve` | → `approved`; the uploader is notified. From then on everyone in the section can preview and download it. |
+| `POST /documents/{id}/reject` | `docs.approve` | `{ note }` (5–500 characters, required). → `rejected`; the uploader is told why. |
+| `DELETE /documents/{id}` | the uploader while not approved; the approver always | |

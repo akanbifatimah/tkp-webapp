@@ -21,6 +21,7 @@ import {
   type OffersQuery,
   type StockLine,
   type StockResponse,
+  type Assignable,
   type TasksResponse,
 } from "@/features/mgt/mgt-types";
 import type { Result } from "./connect-api";
@@ -387,7 +388,8 @@ function toIncident(i: IncidentRecord, u: StaffRecord): Incident {
     assetName: store().assets.find((a) => a.id === i.assetId)?.name ?? null,
     reportedBy: nameOf(i.reportedById) ?? "—",
     departmentName: deptName(i.departmentId),
-    assigneeName: nameOf(i.assigneeId),
+    assigneeIds: [...i.assigneeIds],
+    assigneeNames: i.assigneeIds.map((a) => nameOf(a) ?? "—"),
     mine: i.reportedById === u.id,
   };
 }
@@ -433,7 +435,7 @@ export function reportIncident(u: StaffRecord, f: Partial<IncidentForm>): Result
     status: "new",
     reportedById: u.id,
     departmentId: f.departmentId ?? asset?.departmentId ?? u.departmentId ?? null,
-    assigneeId: null,
+    assigneeIds: [],
     notes: [],
     createdAt: new Date().toISOString(),
     closedAt: null,
@@ -447,19 +449,24 @@ export function reportIncident(u: StaffRecord, f: Partial<IncidentForm>): Result
 const NEXT: Record<IncidentStatus, IncidentStatus[]> = { new: ["triaged", "assigned", "closed"], triaged: ["assigned", "resolved", "closed"], assigned: ["resolved", "closed"], resolved: ["closed", "assigned"], closed: [] };
 
 /** Admins triage, assign and close; the reporter and their HOD add notes (§8.2). */
-export function updateIncident(u: StaffRecord, id: string, b: { status?: IncidentStatus; assigneeId?: string | null; note?: string }): Result<Incident> {
+/** `assigneeIds` replaces the whole list of who deals with it; each person added is told. */
+export function updateIncident(u: StaffRecord, id: string, b: { status?: IncidentStatus; assigneeIds?: string[]; note?: string }): Result<Incident> {
   const i = store().incidents.find((x) => x.id === id);
   if (!i) return no(404, "NOT_FOUND", "That incident no longer exists.");
   const followsIt = i.reportedById === u.id || (i.departmentId && myDepartments(u).has(i.departmentId));
   if (!canTriage(u) && !followsIt) return no(403, "FORBIDDEN", FORBIDDEN);
-  if ((b.status || b.assigneeId !== undefined) && !canTriage(u)) return no(403, "FORBIDDEN", "Only admins triage, assign and close incidents.");
-  const before = { status: i.status, assignee: nameOf(i.assigneeId) };
-  if (b.assigneeId !== undefined) {
-    const a = b.assigneeId ? findStaff(b.assigneeId) : null;
-    if (b.assigneeId && !a) return no(422, "VALIDATION_FAILED", "Choose who deals with it.");
-    i.assigneeId = a?.id ?? null;
-    if (a && i.status !== "closed" && i.status !== "resolved") i.status = "assigned";
-    if (a) notify(a.id, "incident", `Incident for you: ${i.title}`, `${i.location} · ${SEVERITY_LABEL[i.severity]}`, "/mgt/incidents");
+  if ((b.status || b.assigneeIds !== undefined) && !canTriage(u)) return no(403, "FORBIDDEN", "Only admins triage, assign and close incidents.");
+  const names = (ids: string[]) => ids.map((a) => nameOf(a)).join(", ");
+  const before = { status: i.status, assignees: names(i.assigneeIds) };
+  if (b.assigneeIds !== undefined) {
+    const ids = [...new Set(Array.isArray(b.assigneeIds) ? b.assigneeIds : [])];
+    if (ids.some((a) => !findStaff(a)?.isActive)) return no(422, "VALIDATION_FAILED", "Choose who deals with it.", { assigneeIds: ["Choose active people"] });
+    if (ids.length > 10) return no(422, "VALIDATION_FAILED", "Up to 10 people.", { assigneeIds: ["Up to 10 people"] });
+    const added = ids.filter((a) => !i.assigneeIds.includes(a));
+    i.assigneeIds = ids;
+    if (ids.length && (i.status === "new" || i.status === "triaged")) i.status = "assigned";
+    if (!ids.length && i.status === "assigned") i.status = "triaged";
+    for (const a of added) notify(a, "incident", `Incident for you: ${i.title}`, `${i.location} · ${SEVERITY_LABEL[i.severity]}${ids.length > 1 ? ` · with ${names(ids.filter((x) => x !== a))}` : ""}`, "/mgt/incidents");
   }
   if (b.status) {
     if (!NEXT[i.status].includes(b.status) && b.status !== i.status) return no(409, "STATE", `A ${i.status} incident can't become ${b.status}.`);
@@ -469,7 +476,7 @@ export function updateIncident(u: StaffRecord, id: string, b: { status?: Inciden
   }
   const note = (b.note ?? "").trim();
   if (note) i.notes.push({ by: u.fullName, at: new Date().toISOString(), text: note.slice(0, 1000) });
-  audit(u.id, "incident.update", i.id, { before, after: { status: i.status, assignee: nameOf(i.assigneeId), note: note ? true : undefined } });
+  audit(u.id, "incident.update", i.id, { before, after: { status: i.status, assignees: names(i.assigneeIds), note: note ? true : undefined } });
   return ok(toIncident(i, u));
 }
 
@@ -498,19 +505,54 @@ function toEntry(e: EntryRecord, u: StaffRecord): CalEntry {
     canComplete: e.kind === "task" && e.status === "open" && (e.assigneeId === u.id || approver),
     canApprove: e.kind === "task" && e.status === "done" && approver && allowed(u, "mgt.tasks"),
     tracker: e.tracker ?? null,
+    reminderAt: [...(e.reminderAt ?? [])],
+    overdue: isOverdue(e),
   };
 }
 
-const people = () =>
+const people = (): Assignable[] =>
   db.staff
     .filter((s) => s.isActive && !(s.roles.length === 1 && (s.roles[0] === "tkp_member" || s.roles[0] === "hop_member")))
-    .map((s) => ({ id: s.id, name: s.fullName }))
+    .map((s) => ({ id: s.id, name: s.fullName, departmentIds: [s.departmentId, ...(s.otherDepartmentIds ?? [])].filter((d): d is string => !!d) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+
+/** An open task past its due time. A repeating task comes round again, so it is never overdue. */
+const isOverdue = (e: EntryRecord, now = Date.now()) => e.kind === "task" && e.status === "open" && e.repeat === "none" && Date.parse(e.startsAt) < now;
+
+/**
+ * Sends what is due, once each: the "before" reminders, reminders on a chosen
+ * date and time, and the overdue alert (to the person doing it and to whoever
+ * approves it: the department's HOD, or the TKP 360 admins).
+ */
+export function sweepReminders(now = Date.now()) {
+  for (const e of store().entries) {
+    if (e.status !== "open") continue;
+    const start = Date.parse(e.startsAt);
+    const sent = (e.sent ??= []);
+    const to = e.assigneeId ?? (e.departmentId ? store().departments.find((d) => d.id === e.departmentId)?.hodId : null) ?? "mgt.calendar";
+    const link = e.kind === "task" ? "/mgt/tasks" : "/mgt/calendar";
+    const due = [...e.reminders.map((m) => ({ key: `m:${m}`, at: start - m * 60_000 })), ...(e.reminderAt ?? []).map((iso) => ({ key: `at:${iso}`, at: Date.parse(iso) }))];
+    for (const r of due) {
+      if (sent.includes(r.key) || r.at > now || now > start) continue;
+      sent.push(r.key);
+      notify(to, "task", `Reminder: ${e.title}`, `${e.kind === "task" ? "Due" : "On"} ${new Date(e.startsAt).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`, link);
+    }
+    if (isOverdue(e, now) && !sent.includes("overdue")) {
+      sent.push("overdue");
+      // Only alert for tasks that went overdue in the last week; older ones were there before alerts existed.
+      if (now - start > 7 * DAY) continue;
+      const approver = e.departmentId ? store().departments.find((d) => d.id === e.departmentId)?.hodId : null;
+      if (e.assigneeId) notify(e.assigneeId, "task", `Overdue: ${e.title}`, "This task is past its due time. Mark it done, or ask for a new date.", "/mgt/tasks");
+      notify(approver && approver !== e.assigneeId ? approver : "mgt.all", "task", `Overdue: ${e.title}`, `${nameOf(e.assigneeId) ?? "Nobody"} hasn't marked it done.`, "/mgt/tasks");
+    }
+  }
+}
 
 /** §8.5: the TKP 360 admin calendar, for TKP 360 admins only. */
 export function getCalendar(u: StaffRecord): Result<CalendarResponse> {
   if (!allowed(u, "mgt.calendar")) return no(403, "FORBIDDEN", "The TKP 360 calendar is for TKP 360 admins.");
   sweepExpiry();
+  sweepReminders();
   return ok({ items: store().entries.map((e) => toEntry(e, u)).sort((a, b) => a.startsAt.localeCompare(b.startsAt)), people: people() });
 }
 
@@ -520,6 +562,7 @@ export function getTasks(u: StaffRecord): Result<TasksResponse> {
   sweepExpiry();
   const all = allowed(u, "mgt.all");
   const heads = headOf(u);
+  sweepReminders();
   const scope: TasksResponse["scope"] = all ? "all" : heads.length ? "department" : "mine";
   const items = store()
     .entries.filter((e) => e.kind !== "activity")
@@ -527,7 +570,7 @@ export function getTasks(u: StaffRecord): Result<TasksResponse> {
     .map((e) => toEntry(e, u))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const list = scope === "department" ? people().filter((p) => findStaff(p.id) && (heads.includes(findStaff(p.id)!.departmentId ?? "") || findStaff(p.id)!.otherDepartmentIds?.some((d) => heads.includes(d)))) : people();
-  return ok({ items, people: list, scope });
+  return ok({ items, people: list, scope, overdue: items.filter((e) => e.overdue).length });
 }
 
 function validateEntry(u: StaffRecord, f: Partial<EntryForm>): Result<EntryForm> {
@@ -540,6 +583,14 @@ function validateEntry(u: StaffRecord, f: Partial<EntryForm>): Result<EntryForm>
   const heads = headOf(u);
   if (!allowed(u, "mgt.all") && f.departmentId && !heads.includes(f.departmentId)) fields.departmentId = ["You can only add tasks for your own department"];
   if (f.assigneeId && !findStaff(f.assigneeId)?.isActive) fields.assigneeId = ["Choose an active person"];
+  else if (f.assigneeId && f.departmentId) {
+    const p = findStaff(f.assigneeId)!;
+    if (p.departmentId !== f.departmentId && !p.otherDepartmentIds?.includes(f.departmentId)) fields.assigneeId = [`${p.fullName} isn't in ${deptName(f.departmentId)}`];
+  }
+  const reminderAt = [...new Set((f.reminderAt ?? []).filter(Boolean))];
+  if (reminderAt.length > 5) fields.reminderAt = ["Up to five reminders on a date"];
+  else if (reminderAt.some((r) => Number.isNaN(Date.parse(r)))) fields.reminderAt = ["Choose a date and time for each reminder"];
+  else if (f.startsAt && !Number.isNaN(Date.parse(f.startsAt)) && reminderAt.some((r) => Date.parse(r) >= Date.parse(f.startsAt!))) fields.reminderAt = ["A reminder must be before the due time"];
   if (Object.keys(fields).length) return no(422, "VALIDATION_FAILED", Object.values(fields)[0]![0]!, fields);
   return ok({
     kind: f.kind!,
@@ -550,6 +601,7 @@ function validateEntry(u: StaffRecord, f: Partial<EntryForm>): Result<EntryForm>
     assigneeId: f.assigneeId || null,
     departmentId: f.departmentId || (heads.length === 1 && !allowed(u, "mgt.all") ? heads[0]! : null),
     reminders: [...new Set((f.reminders ?? []).map(Number).filter((n) => Number.isFinite(n) && n > 0))].sort((a, b) => b - a),
+    reminderAt: [...new Set((f.reminderAt ?? []).filter(Boolean))].map((r) => new Date(r).toISOString()).sort(),
     repeat: f.repeat ?? "none",
   });
 }
@@ -575,6 +627,10 @@ export function updateEntry(u: StaffRecord, id: string, f: Partial<EntryForm>): 
   const v = validateEntry(u, { ...e, ...f });
   if (!v.ok) return v;
   Object.assign(e, v.body);
+  // A new due time or new reminders start afresh; anything already in the past counts as sent, so nothing fires late.
+  const now = Date.now();
+  const start = Date.parse(e.startsAt);
+  e.sent = [...e.reminders.filter((m) => start - m * 60_000 <= now).map((m) => `m:${m}`), ...(e.reminderAt ?? []).filter((r) => Date.parse(r) <= now).map((r) => `at:${r}`), ...(isOverdue(e, now) ? ["overdue"] : [])];
   audit(u.id, "mgt.entry.update", e.id, { after: { title: e.title, startsAt: e.startsAt } });
   return ok(toEntry(e, u));
 }
@@ -630,6 +686,7 @@ export function overview(u: StaffRecord): Result<MgtOverview> {
     expiring: stockOk ? store().stock.map(toLine).filter((l) => l.expiringSoon || l.expired) : [],
     openIncidents: inc.ok ? inc.body.items.filter((i) => i.status !== "closed" && i.status !== "resolved").length : 0,
     myTasks,
+    overdueTasks: tasks.ok ? tasks.body.items.filter((t) => t.overdue && (t.assigneeId === u.id || allowed(u, "mgt.all") || (t.departmentId ? headOf(u).includes(t.departmentId) : false))).length : 0,
     upcoming,
     areas,
   });

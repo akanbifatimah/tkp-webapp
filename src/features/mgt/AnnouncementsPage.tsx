@@ -1,4 +1,7 @@
-import { Eye, Megaphone, Pencil, Pin, Plus, Trash2 } from "lucide-react";
+import { Eye, Megaphone, Paperclip, Pencil, Pin, Plus, Trash2 } from "lucide-react";
+import { AttachmentList, AttachmentsInput } from "@/components/ui/Attachments";
+import { RichText, RichTextEditor } from "@/components/ui/RichText";
+import { plainText } from "@/lib/richtext";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
@@ -17,7 +20,6 @@ import { ROLE_LABEL, ROLES } from "@/lib/permissions";
 import { formatStamp, fromChurchLocal, toChurchLocal } from "@/lib/time";
 import { useAnnouncements, useMgtMutation } from "./mgt-queries";
 import type { Announcement, AnnouncementForm, Audience } from "./mgt-types";
-import { textareaClass } from "./parts";
 
 /**
  * Announcements for church staff in Management 360. Admins post to everyone,
@@ -85,7 +87,12 @@ export function Board({ items, limit }: { items: Announcement[]; limit?: number 
               <span className="font-display text-base font-bold text-ink">{a.title}</span>
               {!a.read ? <Chip tone="gold">New</Chip> : null}
             </span>
-            <span className="mt-1 line-clamp-2 block text-sm text-ink">{a.body}</span>
+            <span className="mt-1 line-clamp-2 block text-sm text-ink">{plainText(a.body)}</span>
+            {a.attachments.length ? (
+              <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-maroon-700">
+                <Paperclip className="size-3.5" aria-hidden /> {a.attachments.length} {a.attachments.length === 1 ? "file" : "files"}
+              </span>
+            ) : null}
             <span className="mt-1.5 block text-xs text-muted">
               {a.author} · {formatStamp(a.publishAt)}
             </span>
@@ -93,7 +100,12 @@ export function Board({ items, limit }: { items: Announcement[]; limit?: number 
         ))}
       </div>
       <Dialog open={!!open} onClose={() => setOpen(null)} title={open?.title ?? ""} meta={open ? <p className="mt-1 text-xs text-muted">{open.author} · {formatStamp(open.publishAt)}</p> : null}>
-        {open ? <p className="p-5 text-sm whitespace-pre-line text-ink sm:p-6">{open.body}</p> : null}
+        {open ? (
+          <div className="space-y-4 p-5 sm:p-6">
+            <RichText text={open.body} />
+            <AttachmentList items={open.attachments} />
+          </div>
+        ) : null}
       </Dialog>
     </>
   );
@@ -112,6 +124,7 @@ function ManageTab({ items, onEdit }: { items: Announcement[]; onEdit: (a: Annou
     { id: "title", header: "Announcement", value: (a) => a.title, cell: (a) => <span className="flex items-center gap-1.5 font-bold text-ink">{a.pinned ? <Pin className="size-3.5 text-maroon-700" aria-label="Pinned" /> : null}{a.title}</span> },
     { id: "to", header: "To", value: (a) => a.audienceLabel, cell: (a) => a.audienceLabel, hideBelow: "lg" },
     { id: "when", header: "Goes out", value: (a) => a.publishAt, cell: (a) => formatStamp(a.publishAt), hideBelow: "md", className: "whitespace-nowrap" },
+    { id: "email", header: "Email", value: (a) => (a.emailedTo ?? (a.sendEmail ? "Pending" : "")), cell: (a) => (a.emailedAt ? `Sent to ${a.emailedTo}` : a.sendEmail ? <span className="text-muted">When live</span> : <span className="text-muted">No</span>), hideBelow: "xl" },
     { id: "reads", header: "Read by", value: (a) => a.readCount, align: "right", className: "tabular", cell: (a) => a.readCount, hideBelow: "xl" },
     { id: "state", header: "Status", value: (a) => STATE_LABEL[a.state], cell: (a) => <Chip tone={STATE_TONE[a.state]}>{STATE_LABEL[a.state]}</Chip> },
   ];
@@ -137,7 +150,8 @@ function ManageTab({ items, onEdit }: { items: Announcement[]; onEdit: (a: Annou
       <Dialog open={!!viewing} onClose={() => setViewing(null)} title={viewing?.title ?? ""} meta={viewing ? <div className="mt-1.5"><Chip tone={STATE_TONE[viewing.state]}>{STATE_LABEL[viewing.state]}</Chip></div> : null}>
         {viewing ? (
           <div className="space-y-4 p-5 sm:p-6">
-            <p className="text-sm whitespace-pre-line text-ink">{viewing.body}</p>
+            <RichText text={viewing.body} />
+            <AttachmentList items={viewing.attachments} />
             <DetailList
               items={[
                 ["To", viewing.audienceLabel],
@@ -145,6 +159,8 @@ function ManageTab({ items, onEdit }: { items: Announcement[]; onEdit: (a: Annou
                 ["Taken down", viewing.expiresAt ? formatStamp(viewing.expiresAt) : "Stays up"],
                 ["Pinned", viewing.pinned ? "Yes" : "No"],
                 ["Read by", String(viewing.readCount)],
+                ["By email", viewing.emailedAt ? `Sent to ${viewing.emailedTo} ${viewing.emailedTo === 1 ? "person" : "people"}, ${formatStamp(viewing.emailedAt)}` : viewing.sendEmail ? "Goes out by email when it goes live" : "No"],
+                ["Attachments", viewing.attachments.length ? String(viewing.attachments.length) : "None"],
                 ["Posted by", viewing.author],
               ]}
             />
@@ -167,7 +183,10 @@ function AnnouncementDialog({ a, onClose }: { a: Announcement | null; onClose: (
     publishAt: toChurchLocal(a?.publishAt ?? new Date(Date.now() + 86400000)),
     expires: !!a?.expiresAt,
     expiresAt: toChurchLocal(a?.expiresAt ?? new Date(Date.now() + 14 * 86400000)),
+    attachments: a?.attachments ?? [],
+    sendEmail: a?.sendEmail ?? false,
   });
+  const [preview, setPreview] = useState(false);
   const body = (): AnnouncementForm => ({
     title: f.title,
     body: f.body,
@@ -175,6 +194,8 @@ function AnnouncementDialog({ a, onClose }: { a: Announcement | null; onClose: (
     pinned: f.pinned,
     publishAt: f.later ? fromChurchLocal(f.publishAt) : a && a.state !== "scheduled" ? a.publishAt : "",
     expiresAt: f.expires ? fromChurchLocal(f.expiresAt) : "",
+    attachments: f.attachments,
+    sendEmail: f.sendEmail,
   });
   const save = useMgtMutation(() => (a ? api.mgt.updateAnnouncement(a.id, body()) : api.mgt.createAnnouncement(body())));
   const err = (k: string) => fieldError(save.error, k);
@@ -189,7 +210,10 @@ function AnnouncementDialog({ a, onClose }: { a: Announcement | null; onClose: (
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: (r) => (toast.show(r.state === "scheduled" ? "Scheduled" : a ? "Saved" : "Posted. Everyone it's for has been told."), onClose()) })}>
+          <Button variant="ghost" icon={<Eye className="size-4" />} onClick={() => setPreview(true)}>
+            Preview
+          </Button>
+          <Button loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: (r) => (toast.show(r.state === "scheduled" ? "Scheduled" : a ? "Saved" : r.emailedTo !== null ? `Posted and emailed to ${r.emailedTo} people.` : "Posted. Everyone it's for has been told."), onClose()) })}>
             {a ? "Save" : f.later ? "Schedule it" : "Post now"}
           </Button>
         </>
@@ -200,7 +224,10 @@ function AnnouncementDialog({ a, onClose }: { a: Announcement | null; onClose: (
           <input id="an-title" data-autofocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={inputClass(!!err("title"))} />
         </Field>
         <Field label="Announcement" htmlFor="an-body" error={err("body")}>
-          <textarea id="an-body" rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} className={textareaClass} />
+          <RichTextEditor id="an-body" value={f.body} onChange={(body) => setF((x) => ({ ...x, body }))} invalid={!!err("body")} />
+        </Field>
+        <Field label="Attachments (optional)" error={err("attachments")}>
+          <AttachmentsInput value={f.attachments} onChange={(attachments) => setF((x) => ({ ...x, attachments }))} />
         </Field>
         <fieldset>
           <legend className="mb-1.5 text-sm font-bold text-ink">Who sees it</legend>
@@ -250,7 +277,20 @@ function AnnouncementDialog({ a, onClose }: { a: Announcement | null; onClose: (
           <input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} className="size-4 accent-maroon-700" />
           Pin it to the top
         </label>
+        <label className="flex items-start gap-2.5 text-sm text-ink">
+          <input type="checkbox" checked={f.sendEmail} onChange={(e) => setF({ ...f, sendEmail: e.target.checked })} className="mt-0.5 size-4 accent-maroon-700" />
+          <span>
+            Also send it by email
+            <span className="block text-xs text-muted">{a?.emailedAt ? `Already emailed ${formatStamp(a.emailedAt)}; it isn't sent again.` : "Everyone it's for gets it by email when it goes live, with the attachments."}</span>
+          </span>
+        </label>
       </div>
+      <Dialog open={preview} onClose={() => setPreview(false)} title={f.title || "Untitled announcement"} meta={<p className="mt-1 text-xs text-muted">As people will see it on the noticeboard</p>} className="max-w-2xl">
+        <div className="space-y-4 p-5 sm:p-6">
+          {f.body.trim() ? <RichText text={f.body} /> : <p className="text-sm text-muted">Nothing written yet.</p>}
+          <AttachmentList items={f.attachments} />
+        </div>
+      </Dialog>
     </Dialog>
   );
 }

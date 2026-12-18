@@ -884,7 +884,7 @@ function StatementsTab() {
         open={!!preview}
         onClose={() => setPreview(null)}
         title={preview?.name ?? ""}
-        subtitle={preview ? `Contribution statement · ${periodLabel(preview.period)}` : undefined}
+        subtitle={preview ? `Contribution Statement · ${periodLabel(preview.period)}` : undefined}
         className="max-w-2xl"
         footer={
           preview ? (
