@@ -676,7 +676,7 @@ function historyFor(steps: number[], i: number, now: number) {
 
 /* ---------------------------------------------------------- certificates */
 
-const PASTOR = "Samuel Bankole";
+const PASTOR = "Pastor Tunde Badru";
 
 function seedCertificates(people: LearnPerson[], courses: CourseRecord[], enrolments: EnrolmentRecord[], attendance: AttendanceRecord[], now: number): CertificateRecord[] {
   const out: CertificateRecord[] = [];

@@ -54,7 +54,7 @@ describe("members, matching and invites", () => {
   });
   it("keeps an existing user's password (acceptance 3)", () => {
     const before = user(SAMUEL).password;
-    const r = body(addMember(user(BISI), "hop-2026", { shortName: "Pastor Sam", fullName: "Samuel Bankole", email: user(SAMUEL).email, phone: "+12815559002", roles: ["minister"], positionIds: [] }));
+    const r = body(addMember(user(BISI), "hop-2026", { shortName: "Pastor Tunde", fullName: "Pastor Tunde Badru", email: user(SAMUEL).email, phone: "+12815559002", roles: ["minister"], positionIds: [] }));
     expect(r.match).toBe("existing_user");
     expect(user(SAMUEL).password).toBe(before);
     expect(user(SAMUEL).roles).toContain("hop_member");

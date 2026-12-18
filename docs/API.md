@@ -223,7 +223,7 @@ Follows TKP Connect API-C1…C6 (`integration-app/harris-consult/04-app-function
     "firstName": "Victor", "lastName": "Harris", "phone": "(281) 555-0139", "email": "victor.harris@example.com",
     "preferredContact": "WhatsApp", "cellGroup": "Red",
     "clockStartAt": "2026-11-15T16:42:00Z", "status": "Active", "phase": 1, "weekNo": 1,
-    "coMemberId": "u06", "coName": "Pastor Ranti Awana", "itMemberId": "u10", "itName": "Hannah Greene",
+    "coMemberId": "u06", "coName": "Pastor Femi Popoola", "itMemberId": "u10", "itName": "Hannah Greene",
     "coContacted": false, "coAttempts": 0, "coLastCallOutcome": null, "coNextAction": null,
     "itContacted": true, "done": { "p1": 2, "p2": 0, "p3": 0 }, "overdue48": false, "returned2ndVisit": false
   }]
@@ -1026,7 +1026,7 @@ Groups are the connected sets of candidate pairs (three records can be one group
       "connectId": 135, "name": "Funmilayo Okoro",
       "fields": { "firstName": "Funmilayo", "lastName": "Okoro", "phone": "(832) 555-0167", "email": "funmi.okoro@example.com", "address": "…", "city": "Katy", "zip": "77494" },
       "firstVisit": "2026-10-25", "lastVisit": "2026-10-25", "visits": 1, "serviceTypes": ["Sunday 1st Service"],
-      "journey": { "status": "Active", "closedReason": null, "phase": 3, "churchOffice": "Pastor Ranti Awana", "integration": "Tobi Martins", "steps": 12 },
+      "journey": { "status": "Active", "closedReason": null, "phase": 3, "churchOffice": "Pastor Femi Popoola", "integration": "Tobi Martins", "steps": 12 },
       "logs": 3, "rowVer": 1
     }],
     "suggestedJourney": 135,

@@ -131,7 +131,7 @@ describe("reports: sharing (W-9, PL-4)", () => {
 
   it("share now records a run and audits it; tech team can't share", () => {
     const run = must(shareReport(user(WELCOME_LEAD), "retention", { period: "last_6_months", format: "csv", recipients: [PASTOR, CHURCH_ADMIN], message: "For Thursday", serviceType: null }, NOW));
-    expect(run).toMatchObject({ reportTitle: "Retention", period: "May – Oct 2026", format: "csv", sentTo: ["Samuel Bankole", "Esther Coleman"], by: "Michael Otieno", status: "sent" });
+    expect(run).toMatchObject({ reportTitle: "Retention", period: "May – Oct 2026", format: "csv", sentTo: ["Pastor Tunde Badru", "Esther Coleman"], by: "Michael Otieno", status: "sent" });
     expect(db.audit[0]).toMatchObject({ action: "reports.share", target: "retention" });
     expect(code(shareReport(user(TECH_TEAM), "retention", { period: "last_6_months", format: "csv", recipients: [PASTOR], message: null, serviceType: null }))).toBe("FORBIDDEN");
     expect(code(shareReport(user(CHURCH_ADMIN), "team-metrics", { period: "last_full_month", format: "pdf", recipients: [PASTOR], message: null, serviceType: null }))).toBe("NOT_SHAREABLE");
@@ -162,7 +162,7 @@ describe("reports: schedules", () => {
 
   it("create, change, pause, send now, delete; every step audited", () => {
     const s = must(createSchedule(user(CHURCH_ADMIN), input));
-    expect(s).toMatchObject({ reportTitle: "Year to Date by Service and Location", active: true, recipients: [{ id: PASTOR, name: "Samuel Bankole" }], rowVer: 1 });
+    expect(s).toMatchObject({ reportTitle: "Year to Date by Service and Location", active: true, recipients: [{ id: PASTOR, name: "Pastor Tunde Badru" }], rowVer: 1 });
     expect(s.nextRunAt).not.toBeNull();
     expect(code(createSchedule(user(CHURCH_ADMIN), input))).toBe("NAME_TAKEN");
     expect(code(createSchedule(user(CHURCH_ADMIN), { ...input, name: "x2", frequency: "monthly", day: 31 }))).toBe("VALIDATION_FAILED");
@@ -176,7 +176,7 @@ describe("reports: schedules", () => {
     const p = must(setScheduleActive(user(CHURCH_ADMIN), s.id, false, 2));
     expect(p).toMatchObject({ active: false, nextRunAt: null });
     const run = must(runSchedule(user(CHURCH_ADMIN), s.id, NOW));
-    expect(run).toMatchObject({ scheduleName: "YTD for the pastor", sentTo: ["Samuel Bankole", "Michael Otieno"], status: "sent" });
+    expect(run).toMatchObject({ scheduleName: "YTD for the pastor", sentTo: ["Pastor Tunde Badru", "Michael Otieno"], status: "sent" });
     expect(must(listSchedules(user(PASTOR))).items.find((x) => x.id === s.id)!.lastRun!.id).toBe(run.id);
 
     must(deleteSchedule(user(CHURCH_ADMIN), s.id));

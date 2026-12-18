@@ -66,7 +66,7 @@ describe("Certificates: issue, reissue, revoke (PRD LMS-9)", () => {
     const before = db.learnCertificates.filter((x) => x.serial.startsWith(`TKP-${year}-`)).map((x) => Number(x.serial.slice(9)));
     const c = must(issueCertificate(user(REGISTRAR), r.enrolmentId)).certificate;
     expect(c.serial).toBe(`TKP-${year}-${String(Math.max(...before) + 1).padStart(3, "0")}`);
-    expect(c).toMatchObject({ name: p.name, courseTitle: "Water Baptism Class", teacher: "Esther Oyelaran", pastor: "Samuel Bankole", status: "valid" });
+    expect(c).toMatchObject({ name: p.name, courseTitle: "Water Baptism Class", teacher: "Esther Oyelaran", pastor: "Pastor Tunde Badru", status: "valid" });
     expect(c.verifyUrl).toContain(c.serial);
     expect(e.status).toBe("completed");
     expect(p.completedSteps).toContain(3);
@@ -81,7 +81,7 @@ describe("Certificates: issue, reissue, revoke (PRD LMS-9)", () => {
     const fixed = `${r.name} Jr.`;
     const c = must(issueCertificate(user(REGISTRAR), r.enrolmentId, { name: `  ${fixed} `, teacher: "Pastor Esther Oyelaran", pastor: "" })).certificate;
     // Blank keeps the default; the record's own name is unchanged.
-    expect(c).toMatchObject({ name: fixed, teacher: "Pastor Esther Oyelaran", pastor: "Samuel Bankole" });
+    expect(c).toMatchObject({ name: fixed, teacher: "Pastor Esther Oyelaran", pastor: "Pastor Tunde Badru" });
     expect(db.learnPeople.some((p) => p.name === r.name)).toBe(true);
     expect(last()).toMatchObject({ action: "learn.certificate.issue", meta: { before: { name: r.name, teacher: "Esther Oyelaran" }, after: { name: fixed, teacher: "Pastor Esther Oyelaran" } } });
   });

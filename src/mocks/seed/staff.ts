@@ -2,8 +2,9 @@ import type { ConnectTeam, MgtModule, Role } from "@/lib/permissions";
 import type { Invite } from "@/features/people/people-types";
 
 /**
- * Demo staff, one or more per role. The Church Office team are TKP's real pastors
- * (the Senior Pastor asked for real names, Dec 2026); everyone else is fictional.
+ * Demo staff, one or more per role. The Senior Pastor, the COO and the Church
+ * Office team are TKP's real pastors (the Senior Pastor asked for real names,
+ * Dec 2026); everyone else is fictional.
  * Emails are example.com and phones are 555 numbers for all of them. Every mock account uses the same demo password.
  */
 export const DEMO_PASSWORD = "Welcome1!";
@@ -96,14 +97,13 @@ const s = (
 export const STAFF: StaffRecord[] = [
   s("u01", "Grace Adeyemi", ["tech_admin"], "integration"),
   s("u02", "Daniel Okafor", ["tech_team"], null),
-  s("u03", "Samuel Bankole", ["lead_pastor"], "both", { signature: DEMO_SIGNATURE, jobTitle: "Senior Pastor", departmentId: "d-pastoral" }),
+  s("u03", "Pastor Tunde Badru", ["lead_pastor"], "both", { signature: DEMO_SIGNATURE, jobTitle: "Senior Pastor", departmentId: "d-pastoral", email: "tunde.badru@example.com" }),
   s("u04", "Esther Coleman", ["church_admin"], null, { jobTitle: "Church Administrator", departmentId: "d-office" }),
-  s("u05", "Pastor Tunde Alemeru", ["church_office_admin"], "church_office", { departmentId: "d-office", email: "tunde.alemeru@example.com" }),
-  s("u06", "Pastor Ranti Awana", ["church_office"], "church_office", { departmentId: "d-office", email: "ranti.awana@example.com" }),
-  s("u07", "Pastor Femi Popoola", ["church_office"], "church_office", { departmentId: "d-office", email: "femi.popoola@example.com" }),
-  s("u59", "Pastor Onyi Egbuna", ["church_office"], "church_office", { departmentId: "d-office", email: "onyi.egbuna@example.com" }),
-  s("u60", "Pastor Onesimus Haruna", ["church_office"], "church_office", { departmentId: "d-office", email: "onesimus.haruna@example.com" }),
-  s("u61", "Pastor Nnamdi Egbuna", ["church_office"], "church_office", { departmentId: "d-office", email: "nnamdi.egbuna@example.com" }),
+  s("u05", "Pastor Ranti Awana", ["church_office_admin"], "church_office", { departmentId: "d-office", email: "ranti.awana@example.com" }),
+  s("u06", "Pastor Femi Popoola", ["church_office"], "church_office", { departmentId: "d-office", email: "femi.popoola@example.com" }),
+  s("u07", "Pastor Onyi Egbuna", ["church_office"], "church_office", { departmentId: "d-office", email: "onyi.egbuna@example.com" }),
+  s("u59", "Pastor Onesimus Haruna", ["church_office"], "church_office", { departmentId: "d-office", email: "onesimus.haruna@example.com" }),
+  s("u60", "Pastor Nnamdi Egbuna", ["church_office"], "church_office", { departmentId: "d-office", email: "nnamdi.egbuna@example.com" }),
   s("u08", "Joy Ibekwe", ["integration_admin"], "integration"),
   s("u09", "Tobi Martins", ["integration_team"], "integration"),
   s("u10", "Hannah Greene", ["integration_team"], "both"),
@@ -132,7 +132,7 @@ export const STAFF: StaffRecord[] = [
   // TKP Management 360 (PRD Dec 2026): the church office head (primary Super Admin), the COO
   // (TKP 360 Admin), a HOD and a worker in Facilities, two sub-admins, and people still to register.
   s("u50", "Adaeze Okonkwo", ["super_admin"], null, { jobTitle: "Church Office Head", departmentId: "d-office", startDate: "2019-03-01" }),
-  s("u51", "Victor Adeleke", ["coo"], null, { jobTitle: "Chief Operating Officer", departmentId: "d-office", startDate: "2021-06-14" }),
+  s("u51", "Pastor Tunde Alemeru", ["coo"], null, { email: "tunde.alemeru@example.com", jobTitle: "Chief Operating Officer", departmentId: "d-office", startDate: "2021-06-14" }),
   s("u52", "Ngozi Uche", ["hod"], null, { jobTitle: "Facilities Manager", departmentId: "d-facilities", startDate: "2022-01-10" }),
   s("u53", "Tunji Bamidele", ["staff"], null, { jobTitle: "Maintenance Officer", departmentId: "d-facilities", startDate: "2023-09-04" }),
   s("u54", "Ronke Fadipe", ["mgt_subadmin"], null, { jobTitle: "Burden Bearers Coordinator", departmentId: "d-welfare", mgtModules: ["burden"], mgtModulesSince: daysAgo(40), mgtModulesBy: "u51" }),

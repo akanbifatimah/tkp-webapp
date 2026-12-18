@@ -128,7 +128,7 @@ export type OffersQuery = { destination?: Destination | ""; status?: OfferStatus
 export type OffersList = { items: Offer[]; destinations: Destination[]; counts: Record<Destination, number> };
 
 /** §8.4: the pastors a member can give to. */
-export const PASTORS = ["Pastor Samuel Bankole (Senior Pastor)", "Pastor Ade Ogunleye", "Pastor Mrs Bola Bankole", "Any of our pastors"];
+export const PASTORS = ["Pastor Tunde Badru (Senior Pastor)", "Pastor Ade Ogunleye", "Pastor Mrs Bola Bankole", "Any of our pastors"];
 
 /* ---------------------------------------------------- Burden Bearers (§8.3) */
 
