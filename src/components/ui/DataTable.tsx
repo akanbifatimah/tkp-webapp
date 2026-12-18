@@ -31,7 +31,8 @@ export type Column<T> = {
   /** Extra classes for the cells of this column (width, wrapping). */
   className?: string;
   /** Hide on narrow screens. The value is still searchable, exported and shown in the row's details. */
-  hideBelow?: "sm" | "md" | "lg" | "xl";
+  /** "wide": only on very wide screens (1800px and up), for columns the View dialog also shows. */
+  hideBelow?: "sm" | "md" | "lg" | "xl" | "wide";
 };
 
 export type SortState = { id: string; dir: "asc" | "desc" };
@@ -98,6 +99,7 @@ const HIDE: Record<NonNullable<Column<unknown>["hideBelow"]>, string> = {
   md: "max-md:hidden",
   lg: "max-lg:hidden",
   xl: "max-xl:hidden",
+  wide: "max-[1800px]:hidden",
 };
 
 const ALIGN = { left: "text-left", right: "text-right", center: "text-center" } as const;

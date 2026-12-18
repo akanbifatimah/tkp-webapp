@@ -9,6 +9,7 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { IconAction, inputClass } from "@/features/admin/parts";
+import { dateOnly } from "@/features/people/parts";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { stagger } from "@/lib/motion";
@@ -200,7 +201,7 @@ function qrColumns(onOpen: (c: QrCode) => void): Column<QrCode>[] {
         return (
           <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
             <Icon className="size-4 shrink-0 text-gold-600" aria-hidden />
-            <span className="max-w-56 truncate">
+            <span className="max-w-32 truncate" title={`${c.destinationLabel}${c.serviceName ? ` · ${c.serviceName}` : ""}`}>
               {c.destinationLabel}
               {c.serviceName ? ` · ${c.serviceName}` : ""}
             </span>
@@ -211,7 +212,7 @@ function qrColumns(onOpen: (c: QrCode) => void): Column<QrCode>[] {
     {
       id: "address",
       header: "Address",
-      hideBelow: "xl",
+      hideBelow: "wide",
       value: (c) => c.shortUrl,
       cell: (c) => (
         <span className="flex min-w-0 items-center gap-0.5 text-sm">
@@ -223,30 +224,24 @@ function qrColumns(onOpen: (c: QrCode) => void): Column<QrCode>[] {
       ),
     },
     {
+      // One short line; the full start and end, with times, are in the View drawer.
       id: "dates",
-      header: "Dates",
+      header: "Runs Until",
       hideBelow: "lg",
-      value: (c) => `${datesText(c).from} – ${datesText(c).until}`,
+      value: (c) => (c.activeFrom && c.activeFrom > new Date().toISOString() ? `0 ${c.activeFrom}` : c.expiresAt ? `1 ${c.expiresAt}` : "2"),
+      exportValue: (c) => `${datesText(c).from} – ${datesText(c).until}`,
+      label: "Dates",
       searchable: false,
-      sortable: false,
-      className: "text-xs text-muted",
+      className: "whitespace-nowrap text-sm",
       cell: (c) => {
-        const { from, until } = datesText(c);
-        return (
-          <>
-            <span className="block">
-              <b className="text-ink">From</b> {from}
-            </span>
-            <span className="block">
-              <b className="text-ink">Until</b> {until}
-            </span>
-          </>
-        );
+        if (c.activeFrom && c.activeFrom > new Date().toISOString()) return <span className="font-semibold text-ink">Starts {dateOnly(c.activeFrom)}</span>;
+        if (c.expiresAt) return <span className={cn("font-semibold", c.expiresAt < new Date().toISOString() ? "text-muted" : "text-ink")}>{dateOnly(c.expiresAt)}</span>;
+        return <span className="text-muted">No end date</span>;
       },
     },
     {
       id: "scans",
-      header: "Scans, 30 days",
+      header: "30-Day Scans",
       align: "right",
       value: (c) => c.scans.last30,
       searchable: false,
