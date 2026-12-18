@@ -13,26 +13,16 @@ import { visibleNav, type NavGroup } from "@/lib/nav";
 import { ROLE_LABEL, type Role } from "@/lib/permissions";
 import { RailFlyout, RailTooltip } from "./rail";
 
-/** "Soon" tag on modules that aren't built yet. */
-function SoonBadge() {
-  return (
-    <span className="shrink-0 rounded-full border border-cream-100/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-cream-100/45 uppercase" aria-hidden>
-      Soon
-    </span>
-  );
-}
-
-/** A page that isn't built yet: greyed out and not clickable. */
+/** A page that isn't built yet: looks like the others but can't be clicked. */
 function PlannedTab({ label, className }: { label: string; className?: string }) {
   return (
     <span
       role="link"
       aria-disabled="true"
       aria-label={`${label} (coming soon)`}
-      className={cn("flex cursor-not-allowed items-center justify-between gap-2 rounded-xl text-[13px] font-semibold text-cream-100/35 select-none", className)}
+      className={cn("flex cursor-not-allowed items-center rounded-xl text-[13px] font-semibold text-cream-100/65 select-none", className)}
     >
       {label}
-      <SoonBadge />
     </span>
   );
 }
@@ -107,17 +97,12 @@ export function Sidebar({
                     aria-disabled="true"
                     aria-label={`${g.label} (coming soon)`}
                     className={cn(
-                      "relative flex min-h-11 cursor-not-allowed items-center rounded-2xl py-1.5 text-[14px] leading-tight font-bold text-cream-100/35 select-none",
-                      collapsed ? "justify-center" : "gap-3 pr-3 pl-3.5",
+                      "relative flex min-h-11 cursor-not-allowed items-center rounded-2xl py-1.5 text-[14px] leading-tight font-bold text-cream-100/80 select-none",
+                      collapsed ? "justify-center" : "gap-3 pr-10 pl-3.5",
                     )}
                   >
-                    <Icon className="size-4.5 shrink-0 text-gold-300/35" aria-hidden />
-                    {collapsed ? null : (
-                      <>
-                        <span className="min-w-0 flex-1 text-balance">{g.label}</span>
-                        <SoonBadge />
-                      </>
-                    )}
+                    <Icon className="size-4.5 shrink-0 text-gold-300/80" aria-hidden />
+                    {collapsed ? null : <span className="min-w-0 text-balance">{g.label}</span>}
                   </div>
                 ) : (
                   <NavLink
