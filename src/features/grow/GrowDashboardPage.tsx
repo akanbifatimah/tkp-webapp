@@ -7,6 +7,7 @@ import { Card, EmptyState, ErrorBanner, PageHeader, Skeleton } from "@/component
 import { Tile } from "@/components/ui/Tile";
 import { useAuth } from "@/features/auth/auth";
 import { cn } from "@/lib/cn";
+import { firstName } from "@/lib/names";
 import { fadeUp, stagger } from "@/lib/motion";
 import { formatTime, greeting } from "@/lib/time";
 import { plural } from "./grow-parts";
@@ -38,7 +39,7 @@ export function GrowDashboardPage() {
   const { member } = useAuth();
   const navigate = useNavigate();
   const d = q.data;
-  const first = member?.fullName.split(" ")[0];
+  const first = member ? firstName(member.fullName) : undefined;
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-7">

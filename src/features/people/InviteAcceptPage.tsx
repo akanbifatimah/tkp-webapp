@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { inputClass } from "@/features/admin/parts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { firstName } from "@/lib/names";
 import { PASSWORD_RULES, checkPassword } from "@/lib/password-policy";
 import { errMessage } from "./people-queries";
 
@@ -64,7 +65,7 @@ export function InviteAcceptPage() {
             }}
           >
             <div>
-              <h1 className="font-display text-2xl font-bold">Welcome, {invite.data.fullName.split(" ")[0]}</h1>
+              <h1 className="font-display text-2xl font-bold">Welcome, {firstName(invite.data.fullName)}</h1>
               <p className="mt-1 text-sm text-muted">Confirm your TKP Hub account for {invite.data.email} by choosing a password.</p>
             </div>
             <label className="block">

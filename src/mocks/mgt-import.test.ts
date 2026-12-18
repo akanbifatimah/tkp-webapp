@@ -24,7 +24,7 @@ const sheet = (name: string, header: string[], rows: Cell[][], title = `${name.t
 const workbook = (): RawSheet[] => [
   sheet("Start here", ["Topic", "Instructions"], [["Purpose", "2027 management tracker"]]),
   sheet("Users", ["Name", "Email", "Department", "Role"], [
-    ["Femi Popoola", "femi.popoola@tkp.example", "Church Office", "Church Admin"],
+    ["Bayo Adekunle", "bayo.adekunle@tkp.example", "Church Office", "Church Admin"],
     ["Omowunmi Adefila", "omowunmi@tkp.example", "Facilities", "Staff"],
     ["Prince", "prince@tkp.example", "", "Staff"],
   ]),
@@ -45,9 +45,9 @@ const workbook = (): RawSheet[] => [
   ]),
   sheet("A Appraisal", ["KRA", "Quarter", "Weight %", "Required scores", "KRA score", "Weighted score"], [["A1", 1, 15, 5]]),
   sheet("Weekly tracker", ["Week", "Friday due", "Owner", "Recurring goals", "Actual / results", "Status", "Evidence", "Next action"], [
-    [1, "2027-01-01", "Femi Popoola", "Review inbox and archive; submit report", null, "Not started", null, null],
+    [1, "2027-01-01", "Bayo Adekunle", "Review inbox and archive; submit report", null, "Not started", null, null],
     [1, "2027-01-01", "COO", "Lead operational review", null, "Not started", null, null],
-    [2, "2027-01-08", "Pastor Tunde Alemeru", "Lead operational review", null, "Sort of", null, null],
+    [2, "2027-01-08", "Pastor Gbenga Olatunji", "Lead operational review", null, "Sort of", null, null],
   ]),
   sheet("Monthly tracker", ["Month", "Owner", "Proposed goals", "Actual / results", "Status", "Evidence", "Corrective action"], [["February", "Omowunmi Adefila", "20% records digitized", null, "In progress", null, null]]),
   sheet("Key dates", ["Date / cadence", "Deliverable"], [
@@ -70,8 +70,8 @@ const workbook = (): RawSheet[] => [
     data: [["TKP 2027 | Daily monitoring"], ["Monitoring cadence is proposed unless expressly stated in the manual."], ["ID", "Owner", "Trackable", "Standard / deadline", "Source", "Status", "Actual / date", "Evidence / notes", "Corrective action / due"], ["01-901", "Admin", "Official inbox review", null, "Manual pp. 7–10", "Not started", null, null, null]],
   },
   sheet("Asset check", ["Check name", "Tag", "Asset", "Recorded at", "Result", "Checked by", "Notes"], [
-    ["2025 asset check", "TKP-9001", "Projector", "2026-12-15", "Found", "Femi Popoola", null],
-    ["2025 asset check", "TKP-9002", "Drum kit", "2026-12-15", "Others", "Femi Popoola", "Lent to the youth band"],
+    ["2025 asset check", "TKP-9001", "Projector", "2026-12-15", "Found", "Bayo Adekunle", null],
+    ["2025 asset check", "TKP-9002", "Drum kit", "2026-12-15", "Others", "Bayo Adekunle", "Lent to the youth band"],
     ["2025 asset check", "TKP-0000", "Ghost", "2026-12-15", "Found", null, null],
   ]),
 ];
@@ -124,8 +124,8 @@ describe("rows and names", () => {
     const m = (kind: string, text: string) => job.names.find((n) => n.kind === kind && n.text === text)?.match;
     expect(m("person", "COO")).toBe(COO);
     expect(m("person", "Senior Pastor / COO")).toBe("u03");
-    expect(m("person", "Femi Popoola")).toBe("new:femi.popoola@tkp.example");
-    expect(m("person", "Pastor Tunde Alemeru")).toBeNull();
+    expect(m("person", "Bayo Adekunle")).toBe("new:bayo.adekunle@tkp.example");
+    expect(m("person", "Pastor Gbenga Olatunji")).toBeNull();
     expect(m("facility", "Youth hall")).toBe("new");
     expect(m("department", "Facilities")).toBe("d-facilities");
   });
@@ -137,9 +137,9 @@ describe("rows and names", () => {
 
   it("a sheet can be left out, and a name matched by hand", () => {
     const job = upload();
-    const after = body(patchMgtImport(user(SUPER), job.id, { sheets: [{ sheet: "Key dates", target: null }], names: [{ kind: "person", text: "Pastor Tunde Alemeru", match: COO }] }));
+    const after = body(patchMgtImport(user(SUPER), job.id, { sheets: [{ sheet: "Key dates", target: null }], names: [{ kind: "person", text: "Pastor Gbenga Olatunji", match: COO }] }));
     expect(after.rows.some((r) => r.sheet === "Key dates")).toBe(false);
-    expect(after.names.find((n) => n.text === "Pastor Tunde Alemeru")!.match).toBe(COO);
+    expect(after.names.find((n) => n.text === "Pastor Gbenga Olatunji")!.match).toBe(COO);
     expect(code(patchMgtImport(user(SUPER), job.id, { names: [{ kind: "person", text: "COO", match: "nobody" }] }))).toBe("VALIDATION_FAILED");
   });
 });
@@ -153,9 +153,9 @@ describe("importing, again, and undo", () => {
     expect(done.result!.problems).toBe(job.counts.error);
 
     // Users came first, so Femi's weekly task is his.
-    const femi = db.staff.find((s) => s.email === "femi.popoola@tkp.example")!;
+    const femi = db.staff.find((s) => s.email === "bayo.adekunle@tkp.example")!;
     expect(femi.roles).toContain("church_admin");
-    const task = db.mgt.entries.find((e) => e.tracker?.owner === "Femi Popoola" && e.tracker.kind === "weekly")!;
+    const task = db.mgt.entries.find((e) => e.tracker?.owner === "Bayo Adekunle" && e.tracker.kind === "weekly")!;
     expect(task.assigneeId).toBe(femi.id);
     expect(task.tracker!.period).toBe("Week 1");
     // A new place from Assets became a facility, and it's on the "To where" list.

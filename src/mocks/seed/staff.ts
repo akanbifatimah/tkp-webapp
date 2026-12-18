@@ -2,8 +2,9 @@ import type { ConnectTeam, MgtModule, Role } from "@/lib/permissions";
 import type { Invite } from "@/features/people/people-types";
 
 /**
- * Fictional staff, one or more per role. Never real people: example.com emails,
- * 555 phone numbers. Every mock account uses the same demo password.
+ * Demo staff, one or more per role. The Church Office team are TKP's real pastors
+ * (the Senior Pastor asked for real names, Dec 2026); everyone else is fictional.
+ * Emails are example.com and phones are 555 numbers for all of them. Every mock account uses the same demo password.
  */
 export const DEMO_PASSWORD = "Welcome1!";
 
@@ -97,9 +98,12 @@ export const STAFF: StaffRecord[] = [
   s("u02", "Daniel Okafor", ["tech_team"], null),
   s("u03", "Samuel Bankole", ["lead_pastor"], "both", { signature: DEMO_SIGNATURE, jobTitle: "Senior Pastor", departmentId: "d-pastoral" }),
   s("u04", "Esther Coleman", ["church_admin"], null, { jobTitle: "Church Administrator", departmentId: "d-office" }),
-  s("u05", "Ruth Mensah", ["church_office_admin"], "church_office", { departmentId: "d-office" }),
-  s("u06", "Lydia Fashola", ["church_office"], "church_office", { departmentId: "d-office" }),
-  s("u07", "Peter Nwosu", ["church_office"], "church_office", { departmentId: "d-office" }),
+  s("u05", "Pastor Tunde Alemeru", ["church_office_admin"], "church_office", { departmentId: "d-office", email: "tunde.alemeru@example.com" }),
+  s("u06", "Pastor Ranti Awana", ["church_office"], "church_office", { departmentId: "d-office", email: "ranti.awana@example.com" }),
+  s("u07", "Pastor Femi Popoola", ["church_office"], "church_office", { departmentId: "d-office", email: "femi.popoola@example.com" }),
+  s("u59", "Pastor Onyi Egbuna", ["church_office"], "church_office", { departmentId: "d-office", email: "onyi.egbuna@example.com" }),
+  s("u60", "Pastor Onesimus Haruna", ["church_office"], "church_office", { departmentId: "d-office", email: "onesimus.haruna@example.com" }),
+  s("u61", "Pastor Nnamdi Egbuna", ["church_office"], "church_office", { departmentId: "d-office", email: "nnamdi.egbuna@example.com" }),
   s("u08", "Joy Ibekwe", ["integration_admin"], "integration"),
   s("u09", "Tobi Martins", ["integration_team"], "integration"),
   s("u10", "Hannah Greene", ["integration_team"], "both"),

@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { Field, inputClass, selectClass } from "@/features/admin/parts";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { firstName } from "@/lib/names";
 import { MGT_MODULE_LABEL, PERMISSION_LABEL, type Permission } from "@/lib/permissions";
 import { formatStamp } from "@/lib/time";
 import { errMessage, fieldError, useDepartments, usePeopleMutation, useRoleCards, useUsersList } from "./people-queries";
@@ -428,7 +429,7 @@ function UserDialogBody({ user, onClose, canManageAdmins }: { user: PeopleUser |
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => pickExisting(match)}>
-                    Use {match.fullName.split(" ")[0]}
+                    Use {firstName(match.fullName)}
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => (setMatch(null), set("email", ""))}>
                     Use another email

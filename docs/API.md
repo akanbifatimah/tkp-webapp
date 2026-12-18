@@ -223,7 +223,7 @@ Follows TKP Connect API-C1…C6 (`integration-app/harris-consult/04-app-function
     "firstName": "Victor", "lastName": "Harris", "phone": "(281) 555-0139", "email": "victor.harris@example.com",
     "preferredContact": "WhatsApp", "cellGroup": "Red",
     "clockStartAt": "2026-11-15T16:42:00Z", "status": "Active", "phase": 1, "weekNo": 1,
-    "coMemberId": "u06", "coName": "Lydia Fashola", "itMemberId": "u10", "itName": "Hannah Greene",
+    "coMemberId": "u06", "coName": "Pastor Ranti Awana", "itMemberId": "u10", "itName": "Hannah Greene",
     "coContacted": false, "coAttempts": 0, "coLastCallOutcome": null, "coNextAction": null,
     "itContacted": true, "done": { "p1": 2, "p2": 0, "p3": 0 }, "overdue48": false, "returned2ndVisit": false
   }]
@@ -232,7 +232,7 @@ Follows TKP Connect API-C1…C6 (`integration-app/harris-consult/04-app-function
 
 - `email` and `preferredContact` (added Nov 2026) come from the welcome form. `preferredContact` is the guest’s **Way to Contact**: `Phone Call`, `Text Message`, `WhatsApp`, `Email`, or `null` on older entries. Connect offers Email as a way to contact alongside Call, Text and WhatsApp.
 - `weekNo` follows BR-15: whole weeks since the service date + 1, in church time.
-- `overdue48` follows BR-13: Active, Phase 1, no *48 Hr Welcome* tick, more than 48 h since `clockStartAt`.
+- `overdue48` follows BR-13: Active, Phase 1, no *48 Hr Welcome* tick, more than 48 h since `clockStartAt`. Changed for TKP (18 Dec 2026): a follow-up logged by either team within those 48 h also counts, so the guest is not overdue (the church office calls first).
 - `coContacted` means at least one saved Church Office log.
 
 ### `POST /connect/assign` (API-C2)
@@ -610,7 +610,7 @@ The Figma dashboard (node `125:4815`) filled with TKP Connect data. Sections fol
 | `guestsOnRecord` | Connect journeys, one per person (everyone who has filled in the form) |
 | `newThisMonth` | Form entries with visit number 1 in the current church-time month; `newSameMonthLastYear` is the same month a year earlier |
 | `contacted48` | Guests whose 48 hours ended in the last 30 days (`of`), and those with a saved log from either team **or** the 48 Hr Welcome tick before the 48 hours ran out (`done`) |
-| `overdue48` / `attention` | TKP Connect BR-13, unchanged; `attention` holds the 6 oldest |
+| `overdue48` / `attention` | TKP Connect BR-13, except that a follow-up logged within 48 h also clears it (18 Dec 2026); `attention` holds the 6 oldest |
 | `trend` | The last 12 months of form entries: visit 1 vs visit 2 or later |
 | `cells` | This year's form entries by home cell (ZIP map; `N/A` = not on the cell map), and Active journeys per cell |
 | `accounts` | `null` unless the caller has `admin.users` |
@@ -1026,7 +1026,7 @@ Groups are the connected sets of candidate pairs (three records can be one group
       "connectId": 135, "name": "Funmilayo Okoro",
       "fields": { "firstName": "Funmilayo", "lastName": "Okoro", "phone": "(832) 555-0167", "email": "funmi.okoro@example.com", "address": "…", "city": "Katy", "zip": "77494" },
       "firstVisit": "2026-10-25", "lastVisit": "2026-10-25", "visits": 1, "serviceTypes": ["Sunday 1st Service"],
-      "journey": { "status": "Active", "closedReason": null, "phase": 3, "churchOffice": "Lydia Fashola", "integration": "Tobi Martins", "steps": 12 },
+      "journey": { "status": "Active", "closedReason": null, "phase": 3, "churchOffice": "Pastor Ranti Awana", "integration": "Tobi Martins", "steps": 12 },
       "logs": 3, "rowVer": 1
     }],
     "suggestedJourney": 135,

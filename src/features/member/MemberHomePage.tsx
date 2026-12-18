@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Card, PageHeader } from "@/components/ui/misc";
 import { useAuth } from "@/features/auth/auth";
 import { cn } from "@/lib/cn";
+import { firstName } from "@/lib/names";
 import { fadeUp, stagger } from "@/lib/motion";
 import { ROLE_LABEL } from "@/lib/permissions";
 
@@ -17,7 +18,7 @@ const JOURNEY = ["Welcome", "Connect", "Belong", "Grow", "Care", "Serve", "Lead"
 export function MemberHomePage() {
   const { member, activeRole } = useAuth();
   if (!member || !activeRole) return null;
-  const first = member.fullName.split(" ")[0];
+  const first = firstName(member.fullName);
 
   return (
     <motion.div variants={stagger(0.07)} initial="hidden" animate="show" className="space-y-6">

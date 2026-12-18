@@ -273,7 +273,7 @@ const offers = (): OfferRecord[] => {
     o(4, "books", "Children's Bibles", 30, "books", null, "Grace Bookshop", { condition: "new", status: "accepted", reviewedById: "u54" }),
     o(5, "instruments", "Yamaha keyboard (PSR-E473)", 1, "keyboard", "u30", "Sola Adeniran", { description: "Two years old, works well. Has a stand." }),
     o(6, "furniture", "Stackable chairs", 40, "chairs", null, "Okafor & Sons Ltd", { condition: "used", status: "question", question: "Can you deliver them on a weekday?", reviewedById: "u51" }),
-    o(7, "food", "Tins of tomatoes", 48, "tins", null, "Anonymous giver", { anonymous: true, donorId: "u06", donorName: "Lydia Fashola", expiresOn: day(4), status: "received", reviewedById: "u54", receivedAt: at(-3) }),
+    o(7, "food", "Tins of tomatoes", 48, "tins", null, "Anonymous giver", { anonymous: true, donorId: "u06", donorName: "Pastor Ranti Awana", expiresOn: day(4), status: "received", reviewedById: "u54", receivedAt: at(-3) }),
     o(8, "pastoral", "Fuel vouchers", 4, "vouchers", "u04", "Esther Coleman", { forPastor: "Any of our pastors", status: "received", reviewedById: "u55", receivedAt: at(-6), condition: "new" }),
     o(9, "clothes", "School uniforms (ages 6–10)", 15, "sets", null, "Women of Grace fellowship", { status: "received", reviewedById: "u54", receivedAt: at(-8) }),
     o(10, "electronics", "Projector (Epson EB-X51)", 1, "projector", null, "Anonymous giver", { anonymous: true, donorId: "u14", donorName: "Deborah Alade", condition: "good" }),
@@ -285,7 +285,7 @@ const offers = (): OfferRecord[] => {
     o(250, "books", "Hymn books", 25, "books", "u04", "Esther Coleman", { status: "received", reviewedById: "u54", receivedAt: at(-248) }),
     o(130, "electronics", "Wireless microphones (pair)", 2, "microphones", "u30", "Sola Adeniran", { condition: "new", status: "received", reviewedById: "u52", receivedAt: at(-127) }),
     o(70, "pastoral", "Restaurant vouchers", 2, "vouchers", "u14", "Deborah Alade", { anonymous: true, forPastor: "Pastor Ade Ogunleye", condition: "new", status: "received", reviewedById: "u55", receivedAt: at(-68) }),
-    o(200, "food", "Bags of beans", 8, "bags", "u06", "Lydia Fashola", { condition: "new", status: "received", reviewedById: "u54", receivedAt: at(-198) }),
+    o(200, "food", "Bags of beans", 8, "bags", "u06", "Pastor Ranti Awana", { condition: "new", status: "received", reviewedById: "u54", receivedAt: at(-198) }),
     o(400, "equipment", "Pressure washer", 1, "washer", "u13", "Caleb Johnson", { status: "received", reviewedById: "u52", receivedAt: at(-398) }),
   ];
 };

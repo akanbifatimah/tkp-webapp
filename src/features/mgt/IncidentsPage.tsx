@@ -10,6 +10,7 @@ import { Field, inputClass, selectClass } from "@/features/admin/parts";
 import { fieldError, useDepartments } from "@/features/people/people-queries";
 import { dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
+import { firstName } from "@/lib/names";
 import { formatStamp } from "@/lib/time";
 import { useIncidents, useMgtMutation } from "./mgt-queries";
 import {
@@ -106,7 +107,7 @@ function IncidentDialog({ incident: i, list, onClose }: { incident: Incident; li
     update.mutate({ assigneeIds: [...i.assigneeIds, id] }, { onSuccess: () => toast.show(`${list.assignees.find((a) => a.id === id)?.name ?? "They"} added. They've been told.`) });
   };
   const removePerson = async (id: string, name: string) => {
-    const ok = await confirm({ title: `Take ${name} off ${i.ref}?`, body: `${name} stops dealing with this incident.${i.assigneeIds.length === 1 ? " Nobody will be dealing with it until you add someone." : ""}`, confirmLabel: `Take ${name.split(" ")[0]} off` });
+    const ok = await confirm({ title: `Take ${name} off ${i.ref}?`, body: `${name} stops dealing with this incident.${i.assigneeIds.length === 1 ? " Nobody will be dealing with it until you add someone." : ""}`, confirmLabel: `Take ${firstName(name)} off` });
     if (ok) update.mutate({ assigneeIds: i.assigneeIds.filter((a) => a !== id) }, { onSuccess: () => toast.show(`${name} taken off`) });
   };
   const next = NEXT[i.status];

@@ -8,6 +8,7 @@ import { useAuth, useConfirmedSignOut } from "@/features/auth/auth";
 import { useHopMe } from "@/features/hop/hop-queries";
 import { HOP_ROLE_LABEL } from "@/features/hop/hop-types";
 import { cn } from "@/lib/cn";
+import { initialsOf } from "@/lib/names";
 import { env } from "@/lib/env";
 import { visibleNav, type NavGroup } from "@/lib/nav";
 import { ROLE_LABEL, type Role } from "@/lib/permissions";
@@ -253,11 +254,7 @@ function UserCard({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: 
   const hop = useHopMe(undefined, !!member?.roles.includes("hop_member")).data;
   const hopRoles = hop?.roles.length ? `168HOP: ${hop.roles.map((r) => HOP_ROLE_LABEL[r]).join(", ")}` : null;
   if (!member || !activeRole) return null;
-  const initials = member.fullName
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("");
+  const initials = initialsOf(member.fullName);
 
   const avatar = member.photo ? (
     <img src={member.photo} alt="" className="size-10 shrink-0 rounded-full object-cover ring-2 ring-gold-400/60" />

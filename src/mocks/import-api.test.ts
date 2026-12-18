@@ -171,13 +171,13 @@ describe("past guest entries", () => {
 
 describe("follow-up tracker records", () => {
   const guest = db.connect.find((r) => r.entry.phone && r.status === "Active" && r.entry.lastName !== "Osei")!;
-  const lydia = db.staff.find((s) => s.fullName === "Lydia Fashola")!;
+  const lydia = db.staff.find((s) => s.fullName === "Pastor Ranti Awana")!;
 
   it("finds the guest by phone or email, the caller by name, and adds the notes", () => {
     const data: Cell[][] = [
       ["Date of call", "Phone", "Guest", "Called by", "Team", "Method", "Outcome", "Notes"],
-      ["10/5/2025 6:30 PM", guest.entry.phone, "Someone Else", "Lydia Fashola", "CO", "call", "Reached", "Lovely chat"],
-      ["10/6/2025", "(999) 555-0000", "Nobody", "Lydia Fashola", "", "", "", ""],
+      ["10/5/2025 6:30 PM", guest.entry.phone, "Someone Else", "Pastor Ranti Awana", "CO", "call", "Reached", "Lovely chat"],
+      ["10/6/2025", "(999) 555-0000", "Nobody", "Pastor Ranti Awana", "", "", "", ""],
       ["10/12/2025", guest.entry.phone, "", "Mrs Bello", "Integration", "WhatsApp", "Replied", "Asked about the youth"],
     ];
     const job = must(upload("followups", data, "tracker.xlsx"));

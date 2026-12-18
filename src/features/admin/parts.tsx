@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
+import { initialsOf } from "@/lib/names";
 import { ROLE_LABEL, type ConnectTeam, type Role } from "@/lib/permissions";
 import type { UserStatus } from "./types";
 
@@ -78,11 +79,7 @@ export const TEAM_NAME: Record<ConnectTeam, string> = {
 };
 
 export function Initials({ name, muted }: { name: string; muted?: boolean }) {
-  const initials = name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("");
+  const initials = initialsOf(name);
   return (
     <span
       className={cn(

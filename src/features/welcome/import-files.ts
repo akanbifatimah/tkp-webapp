@@ -53,7 +53,7 @@ const EXAMPLE: Record<ImportKind, Record<string, string>> = {
     phone: "(281) 555-0100",
     guestName: "Jane Example",
     team: "Church office",
-    caller: "Lydia Fashola",
+    caller: "Pastor Ranti Awana",
     method: "Phone Call",
     callOutcome: "Reached",
     wantsMembership: "Yes",

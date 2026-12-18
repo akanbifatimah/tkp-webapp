@@ -27,6 +27,7 @@ import { Tile } from "@/components/ui/Tile";
 import { useAuth } from "@/features/auth/auth";
 import { CELL_COLOR, pct } from "@/features/welcome/model";
 import { cn } from "@/lib/cn";
+import { firstName } from "@/lib/names";
 import { fadeUp, stagger } from "@/lib/motion";
 import type { Permission } from "@/lib/permissions";
 import { formatStamp, serviceDateShort } from "@/lib/time";
@@ -43,7 +44,7 @@ export function DashboardPage() {
   const { member } = useAuth();
   const q = useDashboard();
   const d = q.data;
-  const first = member?.fullName.split(" ")[0];
+  const first = member ? firstName(member.fullName) : undefined;
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-6">
@@ -113,7 +114,7 @@ function Tiles({ d }: { d: DashboardResponse }) {
         icon={<CalendarClock />}
         accent="gold"
         critical={t.overdue48 > 0}
-        hint={t.overdue48 ? "No first contact yet · open the work queue" : "Everyone reached in time"}
+        hint={t.overdue48 ? "Not contacted within 48 hours · open the work queue" : "Everyone reached in time"}
         onClick={has("connect.queue.view") ? () => navigate("/connect/queue") : undefined}
       />
     </motion.div>

@@ -8,6 +8,7 @@ import { useAuth, useConfirmedSignOut } from "@/features/auth/auth";
 import type { Notification } from "@/features/people/people-types";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { firstName } from "@/lib/names";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { formatLongDay, formatStamp, greeting } from "@/lib/time";
 
@@ -29,7 +30,7 @@ const KIND_ICON: Record<Notification["kind"], typeof Bell> = {
 export function TopBar() {
   const { member, activeRole } = useAuth();
   const signOut = useConfirmedSignOut();
-  const first = member?.fullName.split(" ")[0];
+  const first = member ? firstName(member.fullName) : undefined;
   const icon = "grid size-10 place-items-center rounded-xl border border-line bg-white text-maroon-800 transition-colors hover:bg-cream-50 [&_svg]:size-4.5";
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:px-10 lg:pt-7">
