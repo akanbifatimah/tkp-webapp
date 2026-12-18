@@ -30,6 +30,7 @@ import { ROLE_LABEL, ROLES, type Role } from "@/lib/permissions";
 import type { Result } from "./connect-api";
 import { audit, db } from "./db";
 import { allowed, deptName, findStaff, headOf, nameOf, no, notify, ok } from "./people-api";
+import { addFacilityRecord, toScheduled } from "./mgt-tracker-api";
 import type { AnnouncementRecord, AuditRecord, ScheduleRecord, TransferRecord } from "./seed/mgt";
 import type { StaffRecord } from "./seed/staff";
 
@@ -157,11 +158,13 @@ export function getAudits(u: StaffRecord): Result<AuditsResponse> {
   if (!assetsAdmin(u)) return no(403, "FORBIDDEN", FORBIDDEN);
   const open = store().audits.find((a) => !a.closedAt);
   const past = store().audits.filter((a) => a.closedAt).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  return ok({ current: open ? toAudit(open) : null, past: past.map(toAudit), canRun: allowed(u, "mgt.assets") });
+  const scheduled = store().scheduledChecks.filter((s) => !s.auditId).sort((a, b) => a.due.localeCompare(b.due)).map(toScheduled);
+  return ok({ current: open ? toAudit(open) : null, past: past.map(toAudit), canRun: allowed(u, "mgt.assets"), scheduled });
 }
 
 /** §8.3 "audit deadline": the check goes on the TKP 360 calendar with reminders a week and a day before. */
-export function startAudit(u: StaffRecord, b: { name?: string; deadline?: string }): Result<AssetAudit> {
+/** A scheduled check (from the tracker's Operational checks) starts with its name and date; its calendar entry gives way to the check's own. */
+export function startAudit(u: StaffRecord, b: { name?: string; deadline?: string; scheduledId?: string }): Result<AssetAudit> {
   if (!allowed(u, "mgt.assets")) return no(403, "FORBIDDEN", "Only an assets admin starts an asset check.");
   if (store().audits.some((a) => !a.closedAt)) return no(409, "OPEN", "Finish or close the current asset check first.");
   const name = (b.name ?? "").trim();
@@ -169,6 +172,8 @@ export function startAudit(u: StaffRecord, b: { name?: string; deadline?: string
   if (name.length < 3) fields.name = ["Name the check"];
   if (!b.deadline || !/^\d{4}-\d{2}-\d{2}$/.test(b.deadline)) fields.deadline = ["Choose the deadline"];
   else if (daysLeft(b.deadline) < 0) fields.deadline = ["Choose a date from today on"];
+  const planned = b.scheduledId ? store().scheduledChecks.find((s) => s.id === b.scheduledId && !s.auditId) : undefined;
+  if (b.scheduledId && !planned) fields.scheduledId = ["That scheduled check has already started"];
   if (Object.keys(fields).length) return no(422, "VALIDATION_FAILED", Object.values(fields)[0]![0]!, fields);
   const entryId = `ce-${crypto.randomUUID().slice(0, 8)}`;
   store().entries.push({
@@ -190,6 +195,10 @@ export function startAudit(u: StaffRecord, b: { name?: string; deadline?: string
   });
   const a: AuditRecord = { id: `au-${crypto.randomUUID().slice(0, 8)}`, name, deadline: b.deadline!, startedById: u.id, startedAt: new Date().toISOString(), closedAt: null, deadlineEntryId: entryId, checks: [] };
   store().audits.unshift(a);
+  if (planned) {
+    planned.auditId = a.id;
+    if (planned.entryId) store().entries = store().entries.filter((e) => e.id !== planned.entryId);
+  }
   audit(u.id, "asset.audit.start", a.id, { after: { name, deadline: b.deadline } });
   notify("mgt.assets", "task", `Asset check started: ${name}`, `Check every asset by ${b.deadline}. It's on the TKP 360 calendar.`, "/mgt/assets/audit");
   return ok(toAudit(a), 201);
@@ -204,10 +213,10 @@ export function checkAsset(u: StaffRecord, id: string, b: { assetId?: string; re
   if (!asset) return no(422, "VALIDATION_FAILED", "Choose an asset.");
   if (!b.result || !(b.result in CHECK_LABEL)) return no(422, "VALIDATION_FAILED", "Choose what you found.");
   const note = (b.note ?? "").trim();
-  if (b.result !== "found" && note.length < 3) return no(422, "VALIDATION_FAILED", "Add a short note: what's wrong, or where it was last seen.", { note: ["Add a short note"] });
+  if (b.result !== "found" && note.length < 3) return no(422, "VALIDATION_FAILED", b.result === "other" ? "Say what you found in the note." : "Add a short note: what's wrong, or where it was last seen.", { note: ["Add a short note"] });
   const before = a.checks.find((c) => c.assetId === asset.id);
   a.checks = [...a.checks.filter((c) => c.assetId !== asset.id), { assetId: asset.id, result: b.result, note, byId: u.id, at: new Date().toISOString() }];
-  if (b.result !== "found" && before?.result !== b.result) {
+  if ((b.result === "missing" || b.result === "damaged") && before?.result !== b.result) {
     const ref = `INC-${++store().seq.incident}`;
     store().incidents.unshift({
       id: `in-${crypto.randomUUID().slice(0, 8)}`,
@@ -311,7 +320,7 @@ export function runReport(u: StaffRecord, b: { kind?: ReportKind; from?: string;
     columns = ["Tag", "Asset", "Location", "Department", "Result", "Note", "Checked by", "Checked"];
     rows = (a?.checks ?? []).map((c) => [c.tag, c.name, c.location, c.department ?? "", c.result ? CHECK_LABEL[c.result] : "Not checked yet", c.note, c.checkedBy ?? "", d10(c.checkedAt)]);
     summary = a
-      ? [["Check", a.name], ["Deadline", a.deadline], ["Checked", `${a.done} of ${a.total}`], ["Missing", String(a.checks.filter((c) => c.result === "missing").length)], ["Damaged", String(a.checks.filter((c) => c.result === "damaged").length)]]
+      ? [["Check", a.name], ["Deadline", a.deadline], ["Checked", `${a.done} of ${a.total}`], ["Missing", String(a.checks.filter((c) => c.result === "missing").length)], ["Damaged", String(a.checks.filter((c) => c.result === "damaged").length)], ["Other", String(a.checks.filter((c) => c.result === "other").length)]]
       : [["Check", "None yet"]];
   }
   audit(u.id, "mgt.report.run", null, { after: { kind, from, to } });
@@ -561,7 +570,9 @@ export function sendStatements(u: StaffRecord, b: { year?: number; donorIds?: st
 /** GET /mgt/places: the rooms and grounds assets and incidents can be at (TKP review, Dec 2026). */
 export function listPlaces(u: StaffRecord): Result<{ items: string[] }> {
   if (!allowed(u, "mgt.view")) return no(403, "FORBIDDEN", FORBIDDEN);
-  return ok({ items: store().places });
+  // Facilities first (they are the places), then any place added before the Facilities list existed.
+  const names = [...store().facilities.map((f) => f.name), ...store().places];
+  return ok({ items: [...new Set(names)] });
 }
 
 /** POST /mgt/places: anyone in Management 360 adds a place the list is missing. */
@@ -571,7 +582,8 @@ export function addPlace(u: StaffRecord, b: { name?: string }): Result<{ items: 
   if (name.length < 2 || name.length > 60) return no(422, "VALIDATION_FAILED", "Name the place (2 to 60 characters).", { name: ["Name the place (2 to 60 characters)"] });
   const same = store().places.find((x) => x.toLowerCase() === name.toLowerCase());
   if (same) return no(422, "VALIDATION_FAILED", `${same} is already on the list.`, { name: [`${same} is already on the list`] });
-  store().places.push(name);
+  if (store().facilities.some((f) => f.name.toLowerCase() === name.toLowerCase())) return no(422, "VALIDATION_FAILED", `${name} is already on the list.`, { name: [`${name} is already on the list`] });
+  addFacilityRecord({ name, type: "Other", departmentId: null });
   audit(u.id, "mgt.place.create", null, { after: { name } });
-  return ok({ items: store().places, name }, 201);
+  return ok({ items: [...new Set([...store().facilities.map((f) => f.name), ...store().places])], name }, 201);
 }

@@ -169,6 +169,10 @@ export const PERMISSIONS = [
   "mgt.tasks",
   "mgt.subadmins",
   "mgt.announce",
+  "mgt.kpis",
+  "mgt.facilities",
+  "mgt.checks",
+  "mgt.import",
   "mgt.donor.identity",
   "mgt.statements",
   // Give an Item and My Donations (every signed-in person)
@@ -225,7 +229,7 @@ const EVENTS_ADMIN: Permission[] = ["events.view", "events.all", "event.create",
 /** §4: Super Admin and Church Admin run users, departments and members. Only the Super Admin manages the admins. */
 const PEOPLE_ADMIN: Permission[] = ["people.users", "people.roles", "people.departments", "people.departments.view", "people.members"];
 /** §4 "Full" Management 360. The anonymous donor's identity is the Super Admin's alone (§5, §8.4). */
-const MGT_ALL: Permission[] = ["mgt.view", "mgt.all", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.calendar", "mgt.tasks", "mgt.subadmins", "mgt.announce"];
+const MGT_ALL: Permission[] = ["mgt.view", "mgt.all", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.calendar", "mgt.tasks", "mgt.subadmins", "mgt.announce", "mgt.kpis", "mgt.facilities", "mgt.checks", "mgt.import"];
 /** Finance: totals, givers, and recording gifts and sending statements. */
 const FINANCE_ALL: Permission[] = ["finance.view", "finance.donors", "finance.manage"];
 const LATER_ALL: Permission[] = ["grow.view", "care.view", "serve.view", "lead.view", "go.view", "transform.view"];
@@ -262,7 +266,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   event_team: ["events.view"],
   hop_member: ["hop.view"],
   super_admin: [], // filled in below: everything the Tech Admin has, plus the anonymous donor's identity
-  coo: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.subadmins", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.announce", "people.departments.view", "give.item"],
+  coo: ["mgt.view", "mgt.all", "mgt.tasks", "mgt.calendar", "mgt.subadmins", "mgt.burden", "mgt.pastoral", "mgt.assets", "mgt.incidents", "mgt.incidents.report", "mgt.reports", "mgt.announce", "mgt.kpis", "mgt.facilities", "mgt.checks", "mgt.import", "people.departments.view", "give.item"],
   // §2: their own department only (the server scopes every list to it).
   hod: ["mgt.view", "mgt.tasks", "mgt.incidents.report", "people.departments.view", "give.item"],
   staff: ["mgt.view", "mgt.incidents.report", "give.item"],
@@ -280,15 +284,19 @@ ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.tech_admin, "mgt.donor.ident
  * Care, which moved to Go and Care but are still handed out here.
  * Overview and the announcements board are open to everyone in Management 360.
  */
-export const MGT_MODULES = ["tasks", "calendar", "assets", "incidents", "announcements", "reports", "burden", "pastoral"] as const;
+export const MGT_MODULES = ["tasks", "calendar", "assets", "facilities", "checks", "kpis", "incidents", "announcements", "reports", "import", "burden", "pastoral"] as const;
 export type MgtModule = (typeof MGT_MODULES)[number];
 export const MGT_MODULE_LABEL: Record<MgtModule, string> = {
   tasks: "Tasks",
   calendar: "TKP 360 Calendar",
   assets: "Asset Register",
+  facilities: "Facilities",
+  checks: "Checks and Monitoring",
+  kpis: "KPIs",
   incidents: "Incidents",
   announcements: "Announcements",
   reports: "Operations Reports",
+  import: "Import",
   burden: "Burden Bearers",
   pastoral: "Pastoral Care",
 };
@@ -297,9 +305,13 @@ export const MGT_MODULE_HINT: Record<MgtModule, string> = {
   tasks: "Create and assign tasks; approve them in their department",
   calendar: "The TKP 360 admin calendar",
   assets: "The Asset Register, transfers and asset checks",
+  facilities: "The church's rooms and grounds",
+  checks: "Operational checks, monitoring items and the action log",
+  kpis: "Enter KPI actuals and evidence; see the scores",
   incidents: "Triage, assign and close incidents",
   announcements: "Post announcements to staff",
-  reports: "Run and schedule operations reports",
+  reports: "Run and schedule operations reports; the Process Register",
+  import: "Import the management tracker from a spreadsheet",
   burden: "Now under Go: gifts, stock, give-outs and stores",
   pastoral: "Now under Care: gifts for our pastors",
 };
@@ -307,9 +319,13 @@ export const MGT_MODULE_PERMISSIONS: Record<MgtModule, readonly Permission[]> = 
   tasks: ["mgt.tasks"],
   calendar: ["mgt.calendar"],
   assets: ["mgt.assets"],
+  facilities: ["mgt.facilities"],
+  checks: ["mgt.checks"],
+  kpis: ["mgt.kpis"],
   incidents: ["mgt.incidents", "mgt.incidents.report"],
   announcements: ["mgt.announce"],
   reports: ["mgt.reports"],
+  import: ["mgt.import"],
   burden: ["mgt.burden"],
   pastoral: ["mgt.pastoral"],
 };
@@ -524,6 +540,10 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "mgt.tasks": { area: "Management 360", label: "Create and assign tasks; approve completions" },
   "mgt.subadmins": { area: "Management 360", label: "Add TKP 360 sub-admins and choose their modules" },
   "mgt.announce": { area: "Management 360", label: "Post announcements to staff" },
+  "mgt.kpis": { area: "Management 360", label: "KPIs: actuals, evidence and scores" },
+  "mgt.facilities": { area: "Management 360", label: "Facilities: the church's rooms and grounds" },
+  "mgt.checks": { area: "Management 360", label: "Operational checks, monitoring and the action log" },
+  "mgt.import": { area: "Management 360", label: "Import the management tracker" },
   "mgt.donor.identity": { area: "Management 360", label: "See who an anonymous donor is (Super Admin only)" },
   "mgt.statements": { area: "Management 360", label: "Giving statements and tax receipts (Super Admin only)" },
   "give.item": { area: "Giving", label: "Give an Item and My Donations" },

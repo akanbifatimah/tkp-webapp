@@ -497,6 +497,7 @@ function toEntry(e: EntryRecord, u: StaffRecord): CalEntry {
     source: e.source,
     canComplete: e.kind === "task" && e.status === "open" && (e.assigneeId === u.id || approver),
     canApprove: e.kind === "task" && e.status === "done" && approver && allowed(u, "mgt.tasks"),
+    tracker: e.tracker ?? null,
   };
 }
 

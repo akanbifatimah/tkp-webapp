@@ -22,6 +22,12 @@ export const mgtKeys = {
   schedules: ["mgt", "schedules"] as const,
   announcements: ["mgt", "announcements"] as const,
   statements: (year: number | null) => ["mgt", "statements", year] as const,
+  facilities: ["mgt", "facilities"] as const,
+  kpis: ["mgt", "kpis"] as const,
+  processes: ["mgt", "processes"] as const,
+  checks: ["mgt", "checks"] as const,
+  imports: ["mgt", "imports"] as const,
+  importJob: (id: string) => ["mgt", "imports", id] as const,
 };
 
 export const useOverview = () => useQuery({ queryKey: mgtKeys.overview, queryFn: ({ signal }) => api.mgt.overview(signal) });
@@ -40,6 +46,12 @@ export const useAudits = (opts: { enabled?: boolean } = {}) => useQuery({ queryK
 export const useSchedules = () => useQuery({ queryKey: mgtKeys.schedules, queryFn: ({ signal }) => api.mgt.schedules(signal) });
 export const useAnnouncements = (enabled = true) => useQuery({ queryKey: mgtKeys.announcements, queryFn: ({ signal }) => api.mgt.announcements(signal), enabled });
 export const useStatements = (year: number | null) => useQuery({ queryKey: mgtKeys.statements(year), queryFn: ({ signal }) => api.mgt.statements(year, signal), placeholderData: (p) => p });
+export const useFacilities = () => useQuery({ queryKey: mgtKeys.facilities, queryFn: ({ signal }) => api.mgt.facilities(signal) });
+export const useKpis = () => useQuery({ queryKey: mgtKeys.kpis, queryFn: ({ signal }) => api.mgt.kpis(signal) });
+export const useProcesses = () => useQuery({ queryKey: mgtKeys.processes, queryFn: ({ signal }) => api.mgt.processes(signal) });
+export const useChecks = () => useQuery({ queryKey: mgtKeys.checks, queryFn: ({ signal }) => api.mgt.checks(signal) });
+export const useMgtImports = () => useQuery({ queryKey: mgtKeys.imports, queryFn: ({ signal }) => api.mgt.imports(signal) });
+export const useMgtImport = (id: string | undefined) => useQuery({ queryKey: mgtKeys.importJob(id ?? ""), queryFn: ({ signal }) => api.mgt.getImport(id!, signal), enabled: !!id, retry: false });
 export const useSubAdmins = () => useQuery({ queryKey: mgtKeys.subadmins, queryFn: ({ signal }) => api.mgt.subadmins(signal) });
 
 /** Refreshes Management 360 (and notifications); errors without field messages show as a toast. */

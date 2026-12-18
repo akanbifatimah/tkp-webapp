@@ -1,5 +1,6 @@
-import { CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Eye, ListTodo, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Eye, ListTodo, Pencil, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -16,6 +17,8 @@ import { churchDate, formatDayTime, formatStamp, formatTime, fromChurchLocal, to
 import { useCalendar, useMgtMutation, useTasks } from "./mgt-queries";
 import { ENTRY_KIND_LABEL, REMINDER_CHOICES, REPEAT_LABEL, TASK_STATUS_LABEL, type CalEntry, type EntryForm, type EntryKind, type Repeat } from "./mgt-types";
 import { TaskChip, textareaClass } from "./parts";
+import { dateOnly } from "@/features/people/parts";
+import { TRACK_STATUS_LABEL, TRACKER_LABEL } from "./tracker-types";
 
 /**
  * TKP 360 admin calendar and its Daily and Weekly Tasks (Management 360 PRD
@@ -26,7 +29,7 @@ import { TaskChip, textareaClass } from "./parts";
 
 const KIND_TONE: Record<EntryKind, ChipTone> = { task: "maroon", deadline: "crit", activity: "phase" };
 const KIND_DOT: Record<EntryKind, string> = { task: "bg-maroon-600", deadline: "bg-crit", activity: "bg-phase" };
-const when = (e: CalEntry) => (e.allDay ? `${churchDate(e.startsAt)} (all day)` : formatDayTime(e.startsAt));
+const when = (e: CalEntry) => (e.allDay ? `${dateOnly(churchDate(e.startsAt))} (all day)` : formatDayTime(e.startsAt));
 
 function entryDetails(e: CalEntry): [string, string][] {
   return [
@@ -41,6 +44,17 @@ function entryDetails(e: CalEntry): [string, string][] {
     ...(e.approvedBy ? ([["Approved by", e.approvedBy]] as [string, string][]) : []),
     ["Added by", e.createdBy],
     ["Notes", e.notes || "None"],
+    ...(e.tracker
+      ? ([
+          ["Tracker", `${TRACKER_LABEL[e.tracker.kind]} · ${e.tracker.period}`],
+          ["Owner in the tracker", e.tracker.owner],
+          [e.tracker.kind === "readiness" ? "Deliverable" : "Goals", e.tracker.goals],
+          ["Actual / results", e.tracker.results || "None yet"],
+          ["Tracker status", TRACK_STATUS_LABEL[e.tracker.trackStatus]],
+          ["Evidence", e.tracker.evidence || "None yet"],
+          [e.tracker.kind === "monthly" ? "Corrective action" : "Next action", e.tracker.nextAction || "None"],
+        ] as [string, string][])
+      : []),
   ];
 }
 
@@ -301,7 +315,7 @@ export function CalendarPage() {
               const key = d ? ymd(ym.y, ym.m, d) : null;
               const list = d ? (byDay.get(d) ?? []) : [];
               return (
-                <div key={i} className={cn("min-h-28 border-r border-b border-line p-1.5 [&:nth-child(7n)]:border-r-0", !d && "bg-cream-50/60")}>
+                <div key={i} className={cn("min-h-28 border-r border-b border-line p-1.5 nth-[7n]:border-r-0", !d && "bg-cream-50/60")}>
                   {d ? (
                     <>
                       <button
@@ -384,13 +398,14 @@ export function TasksPage() {
           <span className="block font-bold text-ink">{e.title}</span>
           <span className="block text-xs text-muted">
             {e.repeat !== "none" ? `${REPEAT_LABEL[e.repeat]} · ` : ""}
+            {e.tracker ? `${TRACKER_LABEL[e.tracker.kind]}, ${e.tracker.period} · ` : ""}
             {e.departmentName ?? "No department"}
           </span>
         </span>
       ),
     },
     { id: "due", header: "Due", value: (e) => e.startsAt, cell: (e) => <span className={cn(e.status === "open" && churchDate(e.startsAt) < today && e.repeat === "none" && "font-bold text-crit")}>{when(e)}</span>, className: "whitespace-nowrap", hideBelow: "md" },
-    { id: "who", header: "Who", value: (e) => e.assigneeName ?? "", cell: (e) => e.assigneeName ?? <span className="text-muted">Nobody</span>, hideBelow: "lg" },
+    { id: "who", header: "Who", value: (e) => e.assigneeName ?? e.tracker?.owner ?? "", cell: (e) => e.assigneeName ?? (e.tracker ? <span className="text-muted">{e.tracker.owner}</span> : <span className="text-muted">Nobody</span>), hideBelow: "lg" },
     { id: "status", header: "Status", value: (e) => TASK_STATUS_LABEL[e.status], cell: (e) => <TaskChip s={e.status} /> },
   ];
 
@@ -399,11 +414,19 @@ export function TasksPage() {
       <PageHeader
         title="Tasks"
         actions={
-          has("mgt.tasks") ? (
-            <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
-              New task
-            </Button>
-          ) : null
+          <>
+            {has("mgt.import") ? (
+              <Link to="/mgt/import" className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold text-ink hover:border-maroon-200">
+                <Upload className="size-4" aria-hidden />
+                Import tasks
+              </Link>
+            ) : null}
+            {has("mgt.tasks") ? (
+              <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
+                New task
+              </Button>
+            ) : null}
+          </>
         }
       />
       {tasks.isError ? <ErrorBanner>{tasks.error.message}</ErrorBanner> : null}

@@ -2,6 +2,8 @@ import type { Audience, CheckResult, Condition, EntryKind, Frequency, GiveCatego
 import type { DepartmentStatus, Notification } from "@/features/people/people-types";
 import { FACILITIES } from "@/features/mgt/mgt-types";
 import type { Permission } from "@/lib/permissions";
+import type { TaskTracker } from "@/features/mgt/tracker-types";
+import { seedTracker, type MgtImportRecord } from "./tracker";
 
 /**
  * Seed data for user management and TKP Management 360 (PRD Dec 2026). Every
@@ -134,6 +136,8 @@ export type EntryRecord = {
   approvedById: string | null;
   createdById: string;
   source: "calendar" | "tasks" | "stock";
+  /** Set on tasks made from the 2027 tracker (weekly, monthly, January readiness). */
+  tracker?: TaskTracker;
 };
 
 export type TransferRecord = {
@@ -447,6 +451,8 @@ export function seedMgt() {
     sendLog: sendLog(),
     announcements: announcements(),
     statementSends: [] as StatementSendRecord[],
+    ...seedTracker(),
+    imports: [] as MgtImportRecord[],
     seq: { offer: 1100, incident: 2040, asset: 110, member: 500, transfer: 302 },
   };
 }

@@ -57,6 +57,11 @@ const SubAdminsPage = lazy(() => import("@/features/mgt/SubAdminsPage").then((m)
 const MgtReportsPage = lazy(() => import("@/features/mgt/ReportsPages").then((m) => ({ default: m.MgtReportsPage })));
 const AnnouncementsPage = lazy(() => import("@/features/mgt/AnnouncementsPage").then((m) => ({ default: m.AnnouncementsPage })));
 const StatementsPage = lazy(() => import("@/features/mgt/StatementsPage").then((m) => ({ default: m.StatementsPage })));
+const FacilitiesPage = lazy(() => import("@/features/mgt/TrackerPages").then((m) => ({ default: m.FacilitiesPage })));
+const KpisPage = lazy(() => import("@/features/mgt/TrackerPages").then((m) => ({ default: m.KpisPage })));
+const ChecksPage = lazy(() => import("@/features/mgt/TrackerPages").then((m) => ({ default: m.ChecksPage })));
+const MgtImportsPage = lazy(() => import("@/features/mgt/MgtImportPage").then((m) => ({ default: m.MgtImportsPage })));
+const MgtImportJobPage = lazy(() => import("@/features/mgt/MgtImportPage").then((m) => ({ default: m.MgtImportJobPage })));
 const GiveInAppPage = lazy(() => import("@/features/mgt/GivePages").then((m) => ({ default: m.GiveInAppPage })));
 const FinancePage = lazy(() => import("@/features/finance/FinancePages").then((m) => ({ default: m.FinancePage })));
 const AuditPage = lazy(() => import("@/features/admin/AuditPage").then((m) => ({ default: m.AuditPage })));
@@ -274,6 +279,14 @@ export const router = createBrowserRouter([
           { path: "statements", element: page("mgt.statements", <StatementsPage />) },
           { path: "incidents", element: page("mgt.incidents.report", <IncidentsPage />, "generic", ["mgt.incidents", "mgt.all"]) },
           { path: "subadmins", element: page("mgt.subadmins", <SubAdminsPage />) },
+          { path: "facilities", element: page("mgt.facilities", <FacilitiesPage />, "generic", ["mgt.assets", "mgt.all"]) },
+          { path: "kpis", element: page("mgt.kpis", <KpisPage />) },
+          { path: "checks", element: page("mgt.checks", <ChecksPage tab="operational" />) },
+          { path: "checks/monitoring", element: page("mgt.checks", <ChecksPage tab="monitoring" />) },
+          { path: "checks/actions", element: page("mgt.checks", <ChecksPage tab="actions" />) },
+          { path: "reports/processes", element: page("mgt.reports", <MgtReportsPage tab="processes" />) },
+          { path: "import", element: page("mgt.import", <MgtImportsPage />) },
+          { path: "import/:id", element: page("mgt.import", <MgtImportJobPage />) },
         ],
       },
       {

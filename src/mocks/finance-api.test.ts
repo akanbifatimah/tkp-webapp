@@ -95,7 +95,9 @@ describe("giving in the app", () => {
 
 describe("TKP 360 sub-admin modules", () => {
   it("cover every Management 360 page, plus Burden Bearers and Pastoral Care", () => {
-    expect([...MGT_MODULES]).toEqual(["tasks", "calendar", "assets", "incidents", "announcements", "reports", "burden", "pastoral"]);
+    expect([...MGT_MODULES]).toEqual(["tasks", "calendar", "assets", "facilities", "checks", "kpis", "incidents", "announcements", "reports", "import", "burden", "pastoral"]);
+    expect(MGT_MODULE_PERMISSIONS.kpis).toContain("mgt.kpis");
+    expect(MGT_MODULE_PERMISSIONS.import).toContain("mgt.import");
     expect(MGT_MODULE_PERMISSIONS.tasks).toContain("mgt.tasks");
     expect(MGT_MODULE_PERMISSIONS.calendar).toContain("mgt.calendar");
     expect(MGT_MODULE_PERMISSIONS.announcements).toContain("mgt.announce");

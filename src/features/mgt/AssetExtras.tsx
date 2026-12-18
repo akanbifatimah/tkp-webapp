@@ -16,6 +16,7 @@ import { formatStamp } from "@/lib/time";
 import { useAssets, useAudits, useMgtMutation, useTransfers } from "./mgt-queries";
 import { CHECK_LABEL, TRANSFER_STATUS_LABEL, type Asset, type AssetAudit, type AuditCheck, type CheckResult, type Transfer, type TransferForm, type TransferStatus } from "./mgt-types";
 import { textareaClass, PlaceSelect } from "./parts";
+import type { ScheduledCheck } from "./tracker-types";
 
 /**
  * Asset Register, §8.3: moving an asset to another department or place (the
@@ -195,20 +196,20 @@ function TurnDownDialog({ t, onClose }: { t: Transfer; onClose: () => void }) {
 
 /* ------------------------------------------------------------- asset check */
 
-const CHECK_TONE: Record<CheckResult, ChipTone> = { found: "ok", damaged: "warn", missing: "crit" };
+const CHECK_TONE: Record<CheckResult, ChipTone> = { found: "ok", damaged: "warn", missing: "crit", other: "gold" };
 
 export function AuditTab() {
   const audits = useAudits();
   const confirm = useConfirm();
   const toast = useToast();
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState<ScheduledCheck | boolean>(false);
   const [checking, setChecking] = useState<{ audit: AssetAudit; row: AuditCheck } | null>(null);
   const [viewingPast, setViewingPast] = useState<AssetAudit | null>(null);
   const quickFound = useMgtMutation(({ id, assetId }: { id: string; assetId: string }) => api.mgt.checkAsset(id, { assetId, result: "found", note: "" }));
   const close = useMgtMutation((id: string) => api.mgt.closeAudit(id));
   if (audits.isError) return <ErrorBanner>{audits.error.message}</ErrorBanner>;
   if (!audits.data) return <Skeleton className="h-64 w-full" />;
-  const { current, past, canRun } = audits.data;
+  const { current, past, canRun, scheduled } = audits.data;
 
   const finish = async (a: AssetAudit) => {
     const left = a.total - a.done;
@@ -293,6 +294,26 @@ export function AuditTab() {
           ) : null}
         </Card>
       )}
+      {scheduled.length ? (
+        <div className="space-y-2">
+          <h2 className="font-display text-lg font-bold text-ink">Scheduled checks</h2>
+          <DataTable
+            rows={scheduled}
+            columns={[
+              { id: "due", header: "Due", value: (s) => s.due, cell: (s) => <span className={cn("whitespace-nowrap", s.due < new Date().toISOString().slice(0, 10) && "font-bold text-crit")}>{dateOnly(s.due)}</span> },
+              { id: "name", header: "Check", value: (s) => s.name, cell: (s) => <span className="font-bold text-ink">{s.name}</span> },
+              { id: "team", header: "Responsible team", value: (s) => s.team, cell: (s) => s.team, hideBelow: "md" },
+            ]}
+            rowKey={(s) => s.id}
+            itemLabel={["scheduled check", "scheduled checks"]}
+            exportName="tkp-scheduled-asset-checks"
+            printTitle="Scheduled asset checks"
+            numbered
+            initialSort={{ id: "due", dir: "asc" }}
+            rowActions={(s) => (canRun && !current ? <RowAction label="Start this check" icon={<ClipboardCheck />} onClick={() => setStarting(s)} /> : null)}
+          />
+        </div>
+      ) : null}
       {past.length ? (
         <div className="space-y-2">
           <h2 className="font-display text-lg font-bold text-ink">Past checks</h2>
@@ -318,18 +339,19 @@ export function AuditTab() {
           </div>
         ) : null}
       </Dialog>
-      {starting ? <StartAuditDialog onClose={() => setStarting(false)} /> : null}
+      {starting ? <StartAuditDialog scheduled={typeof starting === "object" ? starting : null} onClose={() => setStarting(false)} /> : null}
       {checking ? <CheckDialog {...checking} onClose={() => setChecking(null)} /> : null}
     </div>
   );
 }
 
-function StartAuditDialog({ onClose }: { onClose: () => void }) {
+function StartAuditDialog({ scheduled, onClose }: { scheduled: ScheduledCheck | null; onClose: () => void }) {
   const toast = useToast();
   const year = new Date().getFullYear();
-  const [name, setName] = useState(`${year} year-end asset check`);
-  const [deadline, setDeadline] = useState(new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10));
-  const save = useMgtMutation(() => api.mgt.startAudit({ name, deadline }));
+  const soon = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
+  const [name, setName] = useState(scheduled?.name ?? `${year} year-end asset check`);
+  const [deadline, setDeadline] = useState(scheduled && scheduled.due >= new Date().toISOString().slice(0, 10) ? scheduled.due : soon);
+  const save = useMgtMutation(() => api.mgt.startAudit({ name, deadline, scheduledId: scheduled?.id }));
   const err = (k: string) => fieldError(save.error, k);
   return (
     <Dialog

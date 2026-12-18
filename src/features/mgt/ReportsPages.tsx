@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatStamp } from "@/lib/time";
 import { useMgtMutation, useSchedules } from "./mgt-queries";
+import { ProcessesTab } from "./TrackerPages";
 import { FREQUENCY_LABEL, REPORT_ABOUT, REPORT_LABEL, WEEKDAY_LABEL, type Frequency, type ReportKind, type ReportResult, type ReportSchedule, type ScheduleForm, type SendLog } from "./mgt-types";
 
 /**
@@ -26,7 +27,7 @@ const NO_PERIOD: ReportKind[] = ["stock", "assets", "audit"];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const hourLabel = (h: number) => new Intl.DateTimeFormat("en-US", { hour: "numeric" }).format(new Date(2026, 0, 1, h)).toLowerCase().replace(/\s/g, " ");
 
-export function MgtReportsPage({ tab }: { tab: "run" | "schedules" }) {
+export function MgtReportsPage({ tab }: { tab: "run" | "schedules" | "processes" }) {
   return (
     <div className="space-y-5">
       <PageHeader title="Operations Reports" />
@@ -35,9 +36,10 @@ export function MgtReportsPage({ tab }: { tab: "run" | "schedules" }) {
         tabs={[
           { to: "/mgt/reports", label: "Run a report", end: true },
           { to: "/mgt/reports/schedules", label: "Schedules" },
+          { to: "/mgt/reports/processes", label: "Process Register" },
         ]}
       />
-      {tab === "run" ? <RunTab /> : <SchedulesTab />}
+      {tab === "run" ? <RunTab /> : tab === "processes" ? <ProcessesTab /> : <SchedulesTab />}
     </div>
   );
 }

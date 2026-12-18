@@ -1,3 +1,4 @@
+import type { ScheduledCheck, TaskTracker } from "./tracker-types";
 /**
  * TKP Management 360 (PRD Dec 2026 §5, §8.2–8.5): Give an Item and its routing,
  * Burden Bearers, Pastoral Care, the Asset Register intake, incidents, and the
@@ -300,6 +301,8 @@ export type CalEntry = {
   source: "calendar" | "tasks" | "stock";
   canComplete: boolean;
   canApprove: boolean;
+  /** Set on tasks from the 2027 tracker: the week or month, the owner as written, the goals and the results. */
+  tracker: TaskTracker | null;
 };
 export type EntryForm = { kind: EntryKind; title: string; notes: string; startsAt: string; allDay: boolean; assigneeId: string | null; departmentId: string | null; reminders: number[]; repeat: Repeat };
 export type CalendarResponse = { items: CalEntry[]; people: { id: string; name: string }[] };
@@ -345,8 +348,9 @@ export type TransferForm = { assetId: string; toDepartmentId: string | null; toL
 
 /* ------------------------------------------------------ asset audit (§8.3) */
 
-export type CheckResult = "found" | "damaged" | "missing";
-export const CHECK_LABEL: Record<CheckResult, string> = { found: "Found, as recorded", damaged: "Found, damaged", missing: "Missing" };
+export type CheckResult = "found" | "damaged" | "missing" | "other";
+/** "Other" lets the checker say something the three don't cover (review, 18 Dec 2026); the note says what. */
+export const CHECK_LABEL: Record<CheckResult, string> = { found: "Found, as recorded", damaged: "Found, damaged", missing: "Missing", other: "Other (say what in the note)" };
 
 export type AuditCheck = { assetId: string; tag: string; name: string; location: string; department: string | null; result: CheckResult | null; note: string; checkedBy: string | null; checkedAt: string | null };
 export type AssetAudit = {
@@ -362,7 +366,7 @@ export type AssetAudit = {
   daysLeft: number;
   overdue: boolean;
 };
-export type AuditsResponse = { current: AssetAudit | null; past: AssetAudit[]; canRun: boolean };
+export type AuditsResponse = { current: AssetAudit | null; past: AssetAudit[]; canRun: boolean; scheduled: ScheduledCheck[] };
 
 /* --------------------------------------------------------- reports (§8.6) */
 

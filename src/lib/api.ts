@@ -3,6 +3,7 @@ import type { CoverOptions, LiveContact, LiveResponse, LiveState, NowNext, Summa
 import type { AskResult, ChangeInput, ConfirmationsResponse, ConfirmLink, ExportInput, ExportResult, ExportsResponse, IcsScope, PublicProgramme, PublishInput, ReplyVia } from "@/features/events/publish-types";
 import type { CopyEditionInput, DupResponse, EditionsResponse, ImportListResponse as ProgImportList, ImportMode, ImportPatch as ProgImportPatch, PersonMergeField, ProgrammeImport } from "@/features/events/import-types";
 import type { Contribution, ContributionForm, ContributionsQuery, FinanceOverview, FinanceStatementsQuery, FinanceStatementsResponse, Giver, Period as FinancePeriod, StatementSendResult } from "@/features/finance/finance-types";
+import type { ActionForm, ActionItem, ChecksResponse, Facility, FacilityForm, Kpi, KpiUpdate, MgtImportJob, MgtImportListItem, MgtImportPatch, MonitoringItem, MonitoringUpdate, OpCheck, OpCheckUpdate, ProcessForm, ProcessItem } from "@/features/mgt/tracker-types";
 import type { Announcement, AnnouncementForm, AnnouncementsResponse, AssetAudit, AuditsResponse, CheckResult, ReportKind, ReportResult, ReportSchedule, ScheduleForm, MgtSchedulesResponse, StatementsResponse, Transfer, TransferForm, Asset, CalendarResponse, CalEntry, DistributionForm, EntryForm, Incident, IncidentForm, IncidentStatus, IncidentsList, MgtOverview, Offer, OfferForm, OffersList, OffersQuery, StockResponse, TasksResponse, NewStockForm, AdjustStockForm, WalkInForm, Store, StoreForm, BurdenTeam } from "@/features/mgt/mgt-types";
 import type {
   Department as PeopleDepartment,
@@ -398,7 +399,7 @@ export const api = {
     requestTransfer: (body: TransferForm) => request<Transfer>("/mgt/transfers", { body }),
     decideTransfer: (id: string, approve: boolean, note: string) => request<Transfer>(`/mgt/transfers/${id}/decide`, { body: { approve, note } }),
     audits: (signal?: AbortSignal) => request<AuditsResponse>("/mgt/audits", { signal }),
-    startAudit: (body: { name: string; deadline: string }) => request<AssetAudit>("/mgt/audits", { body }),
+    startAudit: (body: { name: string; deadline: string; scheduledId?: string }) => request<AssetAudit>("/mgt/audits", { body }),
     checkAsset: (id: string, body: { assetId: string; result: CheckResult; note: string }) => request<AssetAudit>(`/mgt/audits/${id}/checks`, { body }),
     closeAudit: (id: string) => request<AssetAudit>(`/mgt/audits/${id}/close`, { method: "POST" }),
     runReport: (body: { kind: ReportKind; from: string; to: string }) => request<ReportResult>("/mgt/reports/run", { body }),
@@ -417,6 +418,34 @@ export const api = {
     subadmins: (signal?: AbortSignal) => request<{ items: SubAdmin[] }>("/mgt/subadmins", { signal }),
     addSubadmin: (personId: string, modules: MgtModule[]) => request<SubAdmin>("/mgt/subadmins", { body: { personId, modules } }),
     updateSubadmin: (id: string, body: { modules?: MgtModule[]; active?: boolean }) => request<SubAdmin>(`/mgt/subadmins/${id}`, { method: "PUT", body }),
+    /** The 2027 management tracker pages (review, 18 Dec 2026). */
+    facilities: (signal?: AbortSignal) => request<{ items: Facility[]; canEdit: boolean }>("/mgt/facilities", { signal }),
+    createFacility: (body: FacilityForm) => request<Facility>("/mgt/facilities", { body }),
+    updateFacility: (id: string, body: FacilityForm) => request<Facility>(`/mgt/facilities/${id}`, { method: "PUT", body }),
+    deleteFacility: (id: string) => request<{ deleted: true }>(`/mgt/facilities/${id}`, { method: "DELETE" }),
+    kpis: (signal?: AbortSignal) => request<{ items: Kpi[]; canEdit: boolean }>("/mgt/kpis", { signal }),
+    updateKpi: (id: string, body: KpiUpdate) => request<Kpi>(`/mgt/kpis/${id}`, { method: "PUT", body }),
+    processes: (signal?: AbortSignal) => request<{ items: ProcessItem[]; canEdit: boolean; people: { id: string; name: string }[] }>("/mgt/processes", { signal }),
+    createProcess: (body: ProcessForm) => request<ProcessItem>("/mgt/processes", { body }),
+    updateProcess: (id: string, body: ProcessForm) => request<ProcessItem>(`/mgt/processes/${id}`, { method: "PUT", body }),
+    deleteProcess: (id: string) => request<{ deleted: true }>(`/mgt/processes/${id}`, { method: "DELETE" }),
+    checks: (signal?: AbortSignal) => request<ChecksResponse>("/mgt/checks", { signal }),
+    updateOpCheck: (id: string, body: OpCheckUpdate) => request<OpCheck>(`/mgt/checks/${id}`, { method: "PUT", body }),
+    updateMonitoring: (id: string, body: MonitoringUpdate) => request<MonitoringItem>(`/mgt/monitoring/${id}`, { method: "PUT", body }),
+    createAction: (body: ActionForm) => request<ActionItem>("/mgt/actions", { body }),
+    updateAction: (id: string, body: ActionForm) => request<ActionItem>(`/mgt/actions/${id}`, { method: "PUT", body }),
+    deleteAction: (id: string) => request<{ deleted: true }>(`/mgt/actions/${id}`, { method: "DELETE" }),
+    imports: (signal?: AbortSignal) => request<{ items: MgtImportListItem[] }>("/mgt/imports", { signal }),
+    uploadImport: (file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return request<MgtImportJob>("/mgt/imports", { body });
+    },
+    getImport: (id: string, signal?: AbortSignal) => request<MgtImportJob>(`/mgt/imports/${id}`, { signal }),
+    patchImport: (id: string, body: MgtImportPatch) => request<MgtImportJob>(`/mgt/imports/${id}`, { method: "PATCH", body }),
+    commitImport: (id: string) => request<MgtImportJob>(`/mgt/imports/${id}/commit`, { method: "POST" }),
+    undoImport: (id: string) => request<MgtImportJob>(`/mgt/imports/${id}/undo`, { method: "POST" }),
+    discardImport: (id: string) => request<{ discarded: true }>(`/mgt/imports/${id}`, { method: "DELETE" }),
   },
 
   dashboard: (signal?: AbortSignal) => request<DashboardResponse>("/dashboard", { signal }),
