@@ -35,27 +35,46 @@ const ALL = [...STAFF.map((s) => ({ id: s.id, email: s.email, fullName: s.fullNa
 
 export function DemoAccounts({ onPick, onSignIn }: { onPick: (email: string, password: string) => void; onSignIn: (email: string, password: string, to: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [hopOpen, setHopOpen] = useState(false);
   return (
     <div className="mt-5 rounded-2xl border border-dashed border-gold-400 bg-gold-100/50">
-      <div className="px-4 pt-3">
-        <p className="text-[13px] font-extrabold text-gold-800">Sign in to 168 Hours of Praise as</p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {QUICK.map((x) => {
-            const who = ALL.find((s) => s.email === x.email);
-            return who ? (
-              <button
-                key={x.label}
-                type="button"
-                onClick={() => onSignIn(x.email, DEMO_PASSWORD, x.to)}
-                title={`Signs in as ${who.fullName}`}
-                className="rounded-full bg-white px-3 py-1.5 text-left text-xs font-bold text-maroon-800 ring-1 ring-gold-300 hover:bg-maroon-700 hover:text-cream-50"
-              >
-                {x.label} <span className="font-semibold opacity-70">· {who.fullName}</span>
-              </button>
-            ) : null;
-          })}
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => setHopOpen((o) => !o)}
+        aria-expanded={hopOpen}
+        className="flex w-full items-center justify-between gap-2 px-4 pt-3 pb-1 text-left text-[13px] font-extrabold text-gold-800"
+      >
+        Sign in to 168 Hours of Praise as
+        <ChevronDown className={cn("size-4 transition-transform", hopOpen && "rotate-180")} aria-hidden />
+      </button>
+      <AnimatePresence initial={false}>
+        {hopOpen ? (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="overflow-hidden px-4"
+          >
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {QUICK.map((x) => {
+                const who = ALL.find((s) => s.email === x.email);
+                return who ? (
+                  <button
+                    key={x.label}
+                    type="button"
+                    onClick={() => onSignIn(x.email, DEMO_PASSWORD, x.to)}
+                    title={`Signs in as ${who.fullName}`}
+                    className="rounded-full bg-white px-3 py-1.5 text-left text-xs font-bold text-maroon-800 ring-1 ring-gold-300 hover:bg-maroon-700 hover:text-cream-50"
+                  >
+                    {x.label} <span className="font-semibold opacity-70">· {who.fullName}</span>
+                  </button>
+                ) : null;
+              })}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
