@@ -97,7 +97,6 @@ function Body({ p, slot, label, saver, onClose }: { p: ProgrammeResponse; slot: 
   return (
     <div className="space-y-6 p-5 sm:p-6">
       <header>
-        <p className="text-xs font-extrabold tracking-[0.18em] text-gold-600 uppercase">{p.event.name}</p>
         <h2 className="font-display text-2xl font-semibold text-maroon-950">{label}</h2>
         <p className="mt-1 flex flex-wrap gap-2">
           <Chip>{slot.minutes} minutes</Chip>

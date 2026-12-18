@@ -37,7 +37,8 @@ const itLog = (extra: Partial<SaveLogBody> = {}): SaveLogBody => ({
   rowVer: String(r.rowVer),
   method: "Phone Call",
   callOutcome: "Reached",
-  note: "Test",
+  callMinutes: 6,
+  note: "Talked about the youth group and the next Sunday.",
   stepsTicked: [],
   stepsUnticked: [],
   phase: 1,
@@ -181,9 +182,9 @@ describe("save log (FI-57…FI-66)", () => {
   });
 
   it("FI-61 / FI-64: the guest view carries the Church Office note and my list", () => {
-    saveLog(lydia(), { ...itLog({ team: "church_office", phase: undefined }), note: "Reached on Monday." });
+    saveLog(lydia(), { ...itLog({ team: "church_office", phase: undefined }), note: "Reached on Monday; she will come on Sunday." });
     const g = getGuest(tobi(), r.connectId, "integration");
-    expect(g.ok && g.body.guest.coNote?.note).toBe("Reached on Monday.");
+    expect(g.ok && g.body.guest.coNote?.note).toBe("Reached on Monday; she will come on Sunday.");
     expect(g.ok && g.body.myList.includes(r.connectId)).toBe(true);
     expect(g.ok && g.body.canSave).toBe(true);
     const viewer = getGuest(joy(), r.connectId, "integration");
@@ -224,5 +225,18 @@ describe("service type and way to contact (team feedback, Nov 2026)", () => {
     if (!res.ok) throw new Error("queue");
     expect(res.body.rows.every((x) => "email" in x && "preferredContact" in x)).toBe(true);
     expect(res.body.rows.some((x) => x.preferredContact === "Email")).toBe(true);
+  });
+});
+
+describe("proof of the conversation (review, 18 Dec 2026)", () => {
+  it("a call that reached the guest needs a summary of at least 20 characters and the call length", () => {
+    expect(saveLog(tobi(), itLog({ note: "" }))).toMatchObject({ ok: false, status: 400, message: "Write what you talked about with the guest." });
+    expect(saveLog(tobi(), itLog({ note: "ok" }))).toMatchObject({ ok: false, status: 400 });
+    expect(saveLog(tobi(), itLog({ callMinutes: null }))).toMatchObject({ ok: false, message: "Enter how long the call lasted, in minutes." });
+    expect(saveLog(tobi(), itLog({ callMinutes: 0 }))).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("no answer needs neither", () => {
+    expect(saveLog(tobi(), itLog({ callOutcome: "No answer", note: "", callMinutes: null }))).toMatchObject({ ok: true });
   });
 });

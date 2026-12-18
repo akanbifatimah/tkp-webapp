@@ -112,10 +112,10 @@ export function Dialog({
               <div className="flex min-w-0 items-start gap-4">
                 {leading}
                 <div className="min-w-0">
-                  {subtitle ? <div className="mb-0.5 text-xs font-extrabold tracking-[0.12em] text-gold-600 uppercase">{subtitle}</div> : null}
                   <h2 id={titleId} className="font-display text-xl font-semibold text-maroon-900 sm:text-2xl">
                     {title}
                   </h2>
+                  {subtitle ? <div className="mt-0.5 text-sm font-semibold text-muted">{subtitle}</div> : null}
                   {meta}
                 </div>
               </div>

@@ -40,8 +40,7 @@ export function ScriptsPanel({
         className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
       >
         <span>
-          <span className="block text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Scripts · {co ? "Church office" : "Integration Team"}</span>
-          <span className="block font-display text-lg font-semibold text-maroon-900">{co ? "For this guest" : "By phase"}</span>
+          <span className="block font-display text-lg font-semibold text-maroon-900">Scripts</span>
         </span>
         <ChevronDown className={cn("size-5 text-muted transition-transform", open && "rotate-180")} aria-hidden />
       </button>

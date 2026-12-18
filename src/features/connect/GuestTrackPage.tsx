@@ -77,8 +77,8 @@ function ScriptCard({ stage }: { stage: Exclude<GuestTrackStage, "awaiting"> }) 
     <motion.section variants={fadeUp} className="rounded-3xl border border-white bg-white shadow-card">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left">
         <span>
-          <span className="block text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Script · {s.when}</span>
           <span className="block font-display text-lg font-semibold text-maroon-900">{s.title}</span>
+          <span className="block text-sm font-semibold text-muted">{s.when}</span>
         </span>
         <ChevronDown className={cn("size-5 text-muted transition-transform", open && "rotate-180")} aria-hidden />
       </button>
@@ -187,7 +187,7 @@ function TrackDialog({ row: r, data: d, onClose }: { row: GuestTrackRow | null; 
           />
           {script ? (
             <div className="rounded-2xl border border-line bg-white p-4">
-              <p className="mb-2 text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Script · {script.when}</p>
+              <p className="mb-2 text-sm font-bold text-ink">{script.when}</p>
               <ScriptBody body={script.body} tokens={tokens} />
               <ScriptButtons body={script.body} tokens={tokens} phone={r.phone} enabled={mine} />
               {!mine ? <p className="mt-2 text-xs text-muted">Only the people assigned to this guest can send from here.</p> : null}

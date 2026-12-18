@@ -59,8 +59,7 @@ function Thread({ t }: { t: ThreadDetail }) {
   return (
     <motion.div variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-6">
       <motion.header variants={fadeUp} className="rounded-3xl bg-cream-100 p-5 sm:p-6">
-        <p className="text-xs font-extrabold tracking-[0.18em] text-gold-600 uppercase">{t.courseTitle} · Forum</p>
-        <h1 className="mt-1 font-display text-[24px] leading-tight font-semibold text-navy-900 sm:text-[30px]">“{t.title}”</h1>
+        <h1 className="font-display text-[24px] leading-tight font-semibold text-navy-900 sm:text-[30px]">“{t.title}”</h1>
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           <span className="font-bold text-ink">{t.author.name}</span>
           <span>Posted {ago(t.createdAt)}</span>

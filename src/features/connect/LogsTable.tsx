@@ -49,7 +49,15 @@ export function LogsTable({ team }: { team?: Team }) {
     { id: "saved", header: "Saved", value: (l) => l.savedAt, exportValue: (l) => formatStamp(l.savedAt), searchable: false, className: "whitespace-nowrap text-muted", cell: (l) => formatStamp(l.savedAt) },
     { id: "guest", header: "Guest", value: (l) => l.guest, className: "whitespace-nowrap", cell: (l) => <GuestLink log={l} /> },
     ...(d.all ? [{ id: "author", header: "Author", value: (l: LogRow) => l.author, className: "whitespace-nowrap", cell: (l: LogRow) => l.author }] : []),
-    { id: "how", header: "How", value: (l) => l.method, className: "whitespace-nowrap", cell: (l) => l.method },
+    { id: "how", header: "How", value: (l) => l.method, className: "whitespace-nowrap", cell: (l) => (l.callMinutes ? `${l.method} · ${l.callMinutes} min` : l.method) },
+    {
+      id: "conversation",
+      header: "Conversation",
+      hideBelow: "md",
+      value: (l) => l.note ?? "",
+      className: "max-w-80",
+      cell: (l) => (l.note ? <span className="line-clamp-2 text-sm text-ink">{l.note}</span> : <span className="text-muted">—</span>),
+    },
     co
       ? { id: "outcome", header: "Outcome", value: (l) => l.callOutcome ?? "", cell: (l) => outcomeChip(l.callOutcome) }
       : { id: "phase", header: "Phase", value: (l) => l.phase ?? "", searchable: false, cell: (l) => (l.phase ? <PhaseChip phase={l.phase} /> : "—") },
@@ -123,6 +131,7 @@ function LogDialog({ log: l, co, onClose }: { log: LogRow | null; co: boolean; o
                 ["Saved", formatStamp(l.savedAt)],
                 ["Author", l.author],
                 ["How", l.method],
+                ["Call length", l.callMinutes ? `${l.callMinutes} min` : null],
                 ["Guest's service", serviceDateLong(l.serviceDate)],
                 ...(co
                   ? ([
@@ -145,8 +154,8 @@ function LogDialog({ log: l, co, onClose }: { log: LogRow | null; co: boolean; o
               ]}
             />
           </DetailSection>
-          <DetailSection title="Feedback">
-            <p className="text-sm whitespace-pre-wrap text-ink">{l.note || <span className="text-muted">No feedback.</span>}</p>
+          <DetailSection title="Conversation Summary">
+            <p className="text-sm whitespace-pre-wrap text-ink">{l.note || <span className="text-muted">No summary.</span>}</p>
           </DetailSection>
         </div>
       ) : null}

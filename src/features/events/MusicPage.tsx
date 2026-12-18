@@ -356,7 +356,7 @@ function LineupBody({ m, slot, tz }: { m: MusicResponse; slot: MusicSlot; tz: st
     const b = m.bands.find((x) => x.id === slot.bandId) ?? null;
     return (
       <div className="space-y-5 p-5 sm:p-6">
-        <Head m={m} label={label} slot={slot} />
+        <Head label={label} slot={slot} />
         <DetailList
           columns={1}
           items={[
@@ -425,7 +425,7 @@ function LineupBody({ m, slot, tz }: { m: MusicResponse; slot: MusicSlot; tz: st
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
-      <Head m={m} label={label} slot={slot} />
+      <Head label={label} slot={slot} />
 
       <Field label="Band" htmlFor="lu-band" error={fields.bandId?.[0]}>
         <select id="lu-band" value={v.bandId ?? ""} onChange={(e) => setV({ ...v, bandId: e.target.value || null })} className={selectClass(!!v.bandId)}>
@@ -554,10 +554,9 @@ function LineupBody({ m, slot, tz }: { m: MusicResponse; slot: MusicSlot; tz: st
   );
 }
 
-function Head({ m, label, slot }: { m: MusicResponse; label: string; slot: MusicSlot }) {
+function Head({ label, slot }: { label: string; slot: MusicSlot }) {
   return (
     <header>
-      <p className="text-xs font-extrabold tracking-[0.18em] text-gold-600 uppercase">{m.event.name}</p>
       <h2 className="font-display text-2xl font-semibold text-maroon-950">{label}</h2>
       <p className="mt-1 text-sm text-muted">{slot.display ? `Minister: ${slot.display}` : "No minister yet"}</p>
     </header>

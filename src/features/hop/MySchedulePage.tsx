@@ -1,3 +1,4 @@
+import { Navigate } from "react-router";
 import { Eye, LogIn, LogOut, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -30,6 +31,8 @@ export function MySchedulePage() {
   if (q.isError) return <ErrorBanner>{errText(q.error)}</ErrorBanner>;
   if (!q.data) return <Skeleton className="h-100 w-full rounded-3xl" />;
   const me = q.data;
+  // An admin who isn't on the roster has no schedule of their own: open the year's schedule.
+  if ((!me.member || me.event?.id !== event.id) && has("hop.admin")) return <Navigate to="/hop/schedule" replace />;
   if (!me.member || me.event?.id !== event.id)
     return (
       <EmptyState title="You're not on this year's roster">

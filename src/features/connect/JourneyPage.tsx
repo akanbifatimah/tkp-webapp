@@ -113,7 +113,6 @@ function Journey({ d }: { d: JourneyResponse }) {
             {(g.firstName[0] ?? "") + (g.lastName[0] ?? "")}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold tracking-[0.14em] text-gold-600 uppercase">Guest Journey · Connect #{g.connectId}</p>
             <h2 className="font-display text-[28px] leading-tight font-semibold text-maroon-900">
               {g.firstName} {g.lastName}
             </h2>

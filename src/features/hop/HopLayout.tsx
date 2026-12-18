@@ -95,7 +95,7 @@ export function HopLayout() {
           }
         />
         <nav aria-label="168 Hours of Praise" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {TABS.filter((t) => t.any.some(ctx.has)).map((t) => (
+          {TABS.filter((t) => t.any.some(ctx.has) && (t.to !== "/hop" || !!ctx.event.my.memberId)).map((t) => (
             <NavLink
               key={t.to}
               to={t.to}

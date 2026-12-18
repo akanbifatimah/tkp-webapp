@@ -97,6 +97,8 @@ export type SaveLogBody = {
   rowVer: string;
   method: Method;
   callOutcome: string | null;
+  /** How long the call lasted, when a call reached the guest. */
+  callMinutes?: number | null;
   note: string | null;
   stepsTicked: StepKey[];
   stepsUnticked: StepKey[];
@@ -130,6 +132,7 @@ export type LogRow = {
   serviceDate: string;
   method: Method;
   callOutcome: string | null;
+  callMinutes: number | null;
   sopStep: string | null;
   wantsMembership: string | null;
   noReason: string | null;

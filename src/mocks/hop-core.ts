@@ -35,7 +35,8 @@ export function load(u: StaffRecord, eventId: string, need: HopPermission = "hop
   const me = e.members.find((m) => m.userId === u.id && m.active) ?? null;
   const roles: HopRole[] = me ? me.roles : [];
   const perms = new Set(hopPermissionsFor(roles));
-  if (permissionsFor(u.roles).has("hop.create")) for (const p of ["hop.access", "hop.admin"] as const) perms.add(p);
+  // Admins also see everything on the roster: who is on, when, their hours (review, 18 Dec 2026).
+  if (permissionsFor(u.roles).has("hop.create")) for (const p of ["hop.access", "hop.admin", "hop.roster.all", "hop.contacts.all"] as const) perms.add(p);
   if (!perms.has("hop.access")) return { error: no(403, "NOT_ON_ROSTER", NOT_ON_ROSTER) };
   if (!perms.has(need)) return { error: no(403, "FORBIDDEN", FORBIDDEN) };
   return { u, e, me, perms };

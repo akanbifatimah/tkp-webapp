@@ -101,6 +101,7 @@ export function addDuplicates(seed: Seed): Seed {
     logs.push({
       logId: ++logId,
       connectId: r.connectId,
+      callMinutes: null,
       team: "church_office",
       authorId: co,
       author: staffName(co),

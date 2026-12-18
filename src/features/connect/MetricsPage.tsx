@@ -139,7 +139,7 @@ function Metrics({ d, fetching }: { d: MetricsResponse; fetching: boolean }) {
         </Panel>
       </div>
 
-      <Panel title="Integration % by service month" sub="live in TKP Connect (FI-70) · Interested ÷ all guests" aside={<Legend items={[{ label: "Interested", color: S1 }, { label: "Undecided", color: S3 }, { label: "Not yet asked", color: "#9A9893" }, { label: "Not interested", color: S2 }]} />}>
+      <Panel title="Integration % by service month" sub="Interested ÷ all guests" aside={<Legend items={[{ label: "Interested", color: S1 }, { label: "Undecided", color: S3 }, { label: "Not yet asked", color: "#9A9893" }, { label: "Not interested", color: S2 }]} />}>
         <Columns
           stacked
           height={250}
@@ -182,7 +182,7 @@ function Metrics({ d, fetching }: { d: MetricsResponse; fetching: boolean }) {
             return [...header, [w.name, w.open, w.overdue ? <b key="o" className="text-crit">{w.overdue}</b> : 0, p === null ? "—" : `${p}%`, w.logged30]];
           })}
         />
-        <p className="mt-2 text-xs text-muted">Overdue: Integration Team = 48 hours overdue (BR-13); Church office = assigned but not contacted yet.</p>
+        <p className="mt-2 text-xs text-muted">Overdue: Integration Team = 48 hours overdue; Church office = assigned but not contacted yet.</p>
       </Panel>
     </div>
   );

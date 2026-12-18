@@ -28,6 +28,11 @@ import {
   TEAM_SHORT,
   WANTS_MEMBERSHIP,
   outcomesFor,
+  asksCallLength,
+  conversationProblem,
+  MINUTES_MAX,
+  SUMMARY_LABEL,
+  SUMMARY_PROMPT,
   type Method,
   type MultiKey,
   type Phase,
@@ -103,6 +108,7 @@ type FormState = {
   cid: string;
   method: Method | "";
   outcome: string;
+  minutes: string;
   note: string;
   wants: string;
   noReason: string;
@@ -129,6 +135,7 @@ function startForm(d: GuestResponse, carriedNote: string | null): FormState {
     cid: newClientRequestId(), // one request ID per form (BR-18)
     method: "",
     outcome: "",
+    minutes: "",
     note: carriedNote ?? "",
     wants: s.coWantsMembership ?? "",
     noReason: s.coNoReason ?? "",
@@ -170,6 +177,7 @@ function LogForm({
   const [f, setF] = useState<FormState>(() => startForm(d, carriedNote));
   const [error, setError] = useState<ApiError | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [minutesError, setMinutesError] = useState<string | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -188,6 +196,7 @@ function LogForm({
   const onSave = async () => {
     setError(null);
     setFeedbackError(null);
+    setMinutesError(null);
     if (!f.method) return toast.show("Choose how you reached out.", { tone: "crit" });
     if (!co && !notInt && f.returned && !f.returnDate) return toast.show("Choose the return visit date.", { tone: "crit" });
 
@@ -200,6 +209,7 @@ function LogForm({
       rowVer: g.rowVer,
       method: f.method,
       callOutcome: f.outcome || null,
+      callMinutes: asksCallLength(f.method, f.outcome) && f.minutes.trim() ? Number(f.minutes) : null,
       note: f.note || null,
       stepsTicked: ticked,
       stepsUnticked: unticked,
@@ -228,11 +238,13 @@ function LogForm({
       body.returnVisitDate = f.returned ? f.returnDate : null;
     }
 
-    // A save that ends the journey needs the guest's feedback first.
+    // Proof of the conversation: a summary when the guest was reached or the journey ends, and the call length.
     const ends = (co && f.next === CO_CLOSING_ACTION) || notInt || (!co && f.checks.P3Complete && !f.start.P3Complete);
-    if (ends && !f.note.trim()) {
-      setFeedbackError("Add the guest’s feedback before closing the journey.");
-      window.setTimeout(() => document.getElementById("connect-feedback")?.focus(), 0);
+    const minutes = f.minutes.trim() === "" ? null : Number(f.minutes);
+    const problem = conversationProblem({ method: f.method, outcome: f.outcome, note: f.note, minutes, ends });
+    if (problem) {
+      (problem.field === "note" ? setFeedbackError : setMinutesError)(problem.message);
+      window.setTimeout(() => document.getElementById(problem.field === "note" ? "connect-feedback" : "connect-minutes")?.focus(), 0);
       return;
     }
 
@@ -333,6 +345,32 @@ function LogForm({
           <Reveal show={!!f.method}>
             <OptionGroup name="outcome" label={co ? "Outcome" : "Call / message result"} options={outcomesFor(f.method)} value={f.outcome} disabled={ro} onChange={(v) => set("outcome", v)} />
           </Reveal>
+          <Reveal show={asksCallLength(f.method, f.outcome)}>
+            <label className="grid max-w-56 gap-1.5">
+              <span className="text-sm font-bold text-ink">Call length (minutes)</span>
+              <input
+                id="connect-minutes"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MINUTES_MAX}
+                value={f.minutes}
+                disabled={ro}
+                aria-invalid={minutesError ? true : undefined}
+                aria-describedby={minutesError ? "connect-minutes-error" : undefined}
+                onChange={(e) => {
+                  set("minutes", e.target.value);
+                  setMinutesError(null);
+                }}
+                className={cn(selectClass, minutesError && "border-crit")}
+              />
+              {minutesError ? (
+                <span id="connect-minutes-error" className="text-sm font-semibold text-crit">
+                  {minutesError}
+                </span>
+              ) : null}
+            </label>
+          </Reveal>
 
           {co ? (
             <ChurchOfficeFields f={f} set={set} ro={ro} d={d} feedbackError={feedbackError} onFeedback={onFeedback} />
@@ -353,7 +391,7 @@ function LogForm({
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-extrabold text-crit hover:bg-cream-50"
                     >
                       <RotateCcw className="size-3.5" aria-hidden />
-                      Reload and keep my feedback
+                      Reload and keep my summary
                     </button>
                   ) : undefined
                 }
@@ -433,7 +471,7 @@ function ChurchOfficeFields({
         </Reveal>
       </Section>
 
-      <NoteField label="Feedback" value={f.note} disabled={ro} error={feedbackError} onChange={onFeedback} />
+      <NoteField label={SUMMARY_LABEL} value={f.note} disabled={ro} error={feedbackError} onChange={onFeedback} />
       <LegacyNotes notes={d.guest.legacyNotes} />
 
       <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">
@@ -495,7 +533,7 @@ function IntegrationFields({
               {x.key === "membership" ? (
                 <Reveal show={notInt}>
                   <p className="rounded-xl border border-crit/20 bg-crit-soft px-4 py-3 text-sm font-semibold text-crit">
-                    Not interested in membership — saving this log closes the guest’s journey. Add the guest’s feedback and Save log.
+                    Not interested in membership — saving this log closes the guest’s journey. Write the conversation summary and Save log.
                   </p>
                 </Reveal>
               ) : null}
@@ -617,7 +655,7 @@ function IntegrationFields({
 
       <div className="space-y-1.5">
         <p className="flex items-center gap-2 text-sm font-bold text-ink">
-          Church Office Feedback
+          Church Office Conversation
           <span className="inline-flex items-center gap-1 rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-bold text-muted">
             <Lock className="size-3" aria-hidden /> View only
           </span>
@@ -628,14 +666,14 @@ function IntegrationFields({
               {formatStamp(g.coNote.savedAt)} · {g.coNote.by} · {g.coNote.method}
               {g.coNote.outcome ? ` · ${g.coNote.outcome}` : ""}
             </p>
-            {g.coNote.note ?? <span className="text-muted italic">(no feedback)</span>}
+            {g.coNote.note ?? <span className="text-muted italic">(no summary)</span>}
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-muted">No Church office log yet.</div>
         )}
       </div>
       <LegacyNotes notes={g.legacyNotes} />
-      <NoteField label="Integration Feedback" value={f.note} disabled={ro} error={feedbackError} onChange={onFeedback} />
+      <NoteField label={SUMMARY_LABEL} value={f.note} disabled={ro} error={feedbackError} onChange={onFeedback} />
 
       {notInt ? null : (
         <div className="flex flex-wrap items-center gap-3">
@@ -706,7 +744,7 @@ function NoteField({ label, value, onChange, disabled, error }: { label: string;
         id="connect-feedback"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "connect-feedback-error" : undefined}
-        placeholder="What did the guest say?"
+        placeholder={SUMMARY_PROMPT}
         value={value}
         disabled={disabled}
         maxLength={4000}

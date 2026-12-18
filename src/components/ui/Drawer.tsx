@@ -55,7 +55,7 @@ export function Drawer({
             className="absolute inset-y-0 right-0 flex w-[min(34rem,100vw)] flex-col bg-cream-100 shadow-panel sm:rounded-l-3xl"
           >
             <header className="flex items-center justify-between border-b border-line bg-white px-5 py-3 sm:rounded-tl-3xl">
-              <span id={id} className="text-xs font-extrabold tracking-[0.14em] text-maroon-700 uppercase">
+              <span id={id} className="font-display text-lg font-semibold text-maroon-900">
                 {label}
               </span>
               <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-xl text-muted hover:bg-cream-200 hover:text-maroon-700">

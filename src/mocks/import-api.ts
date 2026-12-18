@@ -813,6 +813,7 @@ export function commitImport(u: StaffRecord, id: string, b: { mode?: "add" | "up
       const log: LogRow = {
         logId: ++logId,
         connectId: rec.connectId,
+        callMinutes: null,
         team,
         authorId: staff?.id ?? "",
         author: staff?.fullName ?? v.caller ?? "Imported",

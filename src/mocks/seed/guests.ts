@@ -1,4 +1,4 @@
-import { CO_CLOSING_ACTION, MULTI_KEYS, STEPS, STEP_KEYS, type JourneyStatus, type MultiKey, type Phase, type StepKey } from "@/features/connect/model";
+import { CO_CLOSING_ACTION, MULTI_KEYS, STEPS, STEP_KEYS, asksCallLength, type JourneyStatus, type MultiKey, type Phase, type StepKey } from "@/features/connect/model";
 import type { ChecklistEntry, GuestEntry, GuestState, LogRow } from "@/features/connect/types";
 import { churchDate } from "@/lib/time";
 import { STAFF } from "./staff";
@@ -533,6 +533,9 @@ export function seedConnect() {
     });
   }
 
+  // Calls that reached the guest carry their length (worked out from the id, no random draw).
+  for (const l of logs) if (asksCallLength(l.method, l.callOutcome ?? "")) l.callMinutes = 3 + ((l.logId * 7) % 16);
+
   return { records, logs: logs.sort((a, b) => b.savedAt.localeCompare(a.savedAt)), entries };
 }
 
@@ -557,6 +560,7 @@ function logRow(
     savedAt,
     guest: `${r.entry.firstName} ${r.entry.lastName}`,
     serviceDate: r.entry.serviceDate,
+    callMinutes: null,
     method: "Phone Call",
     callOutcome: null,
     sopStep: null,

@@ -152,3 +152,33 @@ export const TEAM_SHORT: Record<Team, string> = { church_office: "Church office"
 
 /** Exact wording, doc 01 §5.1 / doc 06 §5. */
 export const CONNECT_TAGLINE = "“Walking with you for the first 12 weeks.”";
+
+/* ------------------------------------------------------------ proof of the conversation (review, 18 Dec 2026) */
+
+/** What the box for the conversation is called. */
+export const SUMMARY_LABEL = "Conversation Summary";
+export const SUMMARY_PROMPT = "What did you talk about, and what did the guest say?";
+/** Outcomes that mean the guest was actually reached, so there was a conversation to write down. */
+export const REACHED_OUTCOMES = ["Reached", "Replied", "Met in person"];
+/** Methods where the call length is asked for. */
+export const CALL_METHODS: Method[] = ["Phone Call", "WhatsApp Call"];
+export const SUMMARY_MIN = 20;
+export const MINUTES_MAX = 240;
+
+export const asksCallLength = (method: string, outcome: string) => CALL_METHODS.includes(method as Method) && outcome === "Reached";
+
+/**
+ * The guest was reached, or the save ends the journey: the summary is required,
+ * at least a sentence. A call that reached the guest also needs its length.
+ */
+export function conversationProblem(v: { method: string; outcome: string; note: string; minutes: number | null; ends: boolean }): { field: "note" | "minutes"; message: string } | null {
+  const reached = REACHED_OUTCOMES.includes(v.outcome);
+  const note = v.note.trim();
+  if ((reached || v.ends) && !note) return { field: "note", message: v.ends ? "Write the conversation summary before closing the journey." : "Write what you talked about with the guest." };
+  if ((reached || v.ends) && note.length < SUMMARY_MIN) return { field: "note", message: `Write a little more: at least ${SUMMARY_MIN} characters on what the guest said.` };
+  if (asksCallLength(v.method, v.outcome)) {
+    if (v.minutes === null || !Number.isFinite(v.minutes)) return { field: "minutes", message: "Enter how long the call lasted, in minutes." };
+    if (!Number.isInteger(v.minutes) || v.minutes < 1 || v.minutes > MINUTES_MAX) return { field: "minutes", message: `Call length must be a whole number of minutes, 1 to ${MINUTES_MAX}.` };
+  }
+  return null;
+}
