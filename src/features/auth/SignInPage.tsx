@@ -215,11 +215,6 @@ function SignInForm({
           }}
         />
       ) : null}
-
-      <p className="mt-6 flex items-start gap-2 border-t border-line pt-5 text-xs leading-relaxed text-muted">
-        <ShieldCheck className="mt-px size-4 shrink-0 text-gold-600" aria-hidden />
-        Guest details are confidential. Use TKP Hub only for your church work.
-      </p>
     </>
   );
 }
