@@ -1,9 +1,10 @@
 import { ChevronDown, FlaskConical } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
-import { ROLE_LABEL } from "@/lib/permissions";
-import { HOP_ROLE_LABEL } from "@/features/hop/hop-types";
+import { ROLE_LABEL, ROLE_SUMMARY, type Role } from "@/lib/permissions";
+import { HOP_ROLE_LABEL, type HopRole } from "@/features/hop/hop-types";
 import { HOP_DEMO } from "@/mocks/seed/hop";
 import { DEMO_PASSWORD, STAFF } from "@/mocks/seed/staff";
 
@@ -12,6 +13,54 @@ function hopRoles(userId: string) {
   const r = HOP_DEMO.roles.get(userId);
   if (!r) return null;
   return `168HOP: ${r.roles.map((x) => HOP_ROLE_LABEL[x]).join(" + ")}${r.positions.length ? ` (${r.positions.join(", ")})` : ""}`;
+}
+
+/** What each 168HOP roster role does, for the demo tooltips. */
+const HOP_ROLE_SUMMARY: Record<HopRole, string> = {
+  choir_director: "Runs 168 Hours of Praise: builds and publishes the roster, sees everyone's contacts, approves hours and exports.",
+  duty_manager: "Runs shifts on the day: the live view of who's on, clocking in and approving hours. Sees everyone's contacts.",
+  minister: "Ministers in their slots and confirms or declines them.",
+  backup: "Sees their own slots in My schedule, confirms or declines them, and clocks in on the day.",
+  band: "Sees their own slots in My schedule, confirms or declines them, and clocks in on the day.",
+  protocol: "Looks after the ministers: sees the ministers' contacts and the live view, and clocks in.",
+};
+
+/** The tooltip for one demo account: what they can do. */
+function accountTip(id: string, roles: readonly Role[] = []) {
+  const parts = roles.map((r) => ROLE_SUMMARY[r]);
+  const hop = HOP_DEMO.roles.get(id);
+  if (hop) parts.push(`168HOP: ${[...new Set(hop.roles.map((r) => HOP_ROLE_SUMMARY[r]))].join(" ")}`);
+  return parts.join(" ");
+}
+
+/** A small tooltip above the account, drawn over the page so the scrolling list can't clip it. */
+function Tip({ text, children }: { text: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const show = () => {
+    const r = ref.current?.firstElementChild?.getBoundingClientRect();
+    if (!r) return;
+    const half = Math.min(144, window.innerWidth / 2 - 8);
+    setPos({ top: r.top - 8, left: Math.min(Math.max(r.left + r.width / 2, half + 8), window.innerWidth - half - 8) });
+  };
+  const hide = () => setPos(null);
+  return (
+    <span ref={ref} className="contents" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+      {children}
+      {pos
+        ? createPortal(
+            <span
+              role="tooltip"
+              className="pointer-events-none fixed z-100 w-max max-w-72 -translate-x-1/2 -translate-y-full rounded-lg bg-ink px-3 py-2 text-left text-xs leading-relaxed font-semibold text-cream-50 shadow-lift"
+              style={{ top: pos.top, left: pos.left }}
+            >
+              {text}
+            </span>,
+            document.body,
+          )
+        : null}
+    </span>
+  );
 }
 
 /**
@@ -23,13 +72,18 @@ function hopRoles(userId: string) {
  * roles are on the roster, not the account, so each button names the person too.
  */
 // The same people as the mobile app's demo logins (tkp-hub-mobile DemoLogins), so a role means one person everywhere.
-const QUICK: { label: string; email: string; to: string }[] = [
-  { label: "Choir Director", email: "bukola.adeyinka@example.com", to: "/hop" },
-  { label: "Duty Manager", email: "funmi.lawal@example.com", to: "/hop" },
-  { label: "Band member", email: "tunde.kalejaiye@example.com", to: "/hop" },
-  { label: "Choir Backup", email: "ruth.badmus@example.com", to: "/hop" },
-  { label: "Protocol", email: "yemi.popoola@example.com", to: "/hop" },
-  { label: "Church Admin (starts a year)", email: "esther.coleman@example.com", to: "/hop" },
+const QUICK: { label: string; email: string; to: string; tip: string }[] = [
+  { label: "Choir Director", email: "bukola.adeyinka@example.com", to: "/hop", tip: HOP_ROLE_SUMMARY.choir_director },
+  { label: "Duty Manager", email: "funmi.lawal@example.com", to: "/hop", tip: HOP_ROLE_SUMMARY.duty_manager },
+  { label: "Band member", email: "tunde.kalejaiye@example.com", to: "/hop", tip: HOP_ROLE_SUMMARY.band },
+  { label: "Choir Backup", email: "ruth.badmus@example.com", to: "/hop", tip: HOP_ROLE_SUMMARY.backup },
+  { label: "Protocol", email: "yemi.popoola@example.com", to: "/hop", tip: HOP_ROLE_SUMMARY.protocol },
+  {
+    label: "Church Admin (starts a year)",
+    email: "esther.coleman@example.com",
+    to: "/hop",
+    tip: "Starts a new 168 Hours of Praise year and picks its Choir Director. Also runs the church dashboard, Welcome and both Connect teams.",
+  },
 ];
 const ALL = [...STAFF.map((s) => ({ id: s.id, email: s.email, fullName: s.fullName })), ...HOP_DEMO.accounts];
 
@@ -60,15 +114,15 @@ export function DemoAccounts({ onPick, onSignIn }: { onPick: (email: string, pas
               {QUICK.map((x) => {
                 const who = ALL.find((s) => s.email === x.email);
                 return who ? (
-                  <button
-                    key={x.label}
-                    type="button"
-                    onClick={() => onSignIn(x.email, DEMO_PASSWORD, x.to)}
-                    title={`Signs in as ${who.fullName}`}
-                    className="rounded-full bg-white px-3 py-1.5 text-left text-xs font-bold text-maroon-800 ring-1 ring-gold-300 hover:bg-maroon-700 hover:text-cream-50"
-                  >
-                    {x.label} <span className="font-semibold opacity-70">· {who.fullName}</span>
-                  </button>
+                  <Tip key={x.label} text={`${x.tip} Click to sign in as ${who.fullName}.`}>
+                    <button
+                      type="button"
+                      onClick={() => onSignIn(x.email, DEMO_PASSWORD, x.to)}
+                      className="rounded-full bg-white px-3 py-1.5 text-left text-xs font-bold text-maroon-800 ring-1 ring-gold-300 hover:bg-maroon-700 hover:text-cream-50"
+                    >
+                      {x.label} <span className="font-semibold opacity-70">· {who.fullName}</span>
+                    </button>
+                  </Tip>
                 ) : null;
               })}
             </div>
@@ -98,35 +152,39 @@ export function DemoAccounts({ onPick, onSignIn }: { onPick: (email: string, pas
           >
             {STAFF.map((s) => (
               <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(s.email, DEMO_PASSWORD)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[13px] hover:bg-white"
-                >
-                  <span className="font-bold text-ink">{s.fullName}</span>
-                  <span className="text-right text-xs font-semibold text-muted">
-                    {s.roles.map((r) => ROLE_LABEL[r]).join(" + ")}
-                    {s.mgtModules?.length ? ` (${s.mgtModules.join(", ")})` : ""}
-                    {s.invite && s.invite.status !== "confirmed" ? ` · invitation ${s.invite.status}, open /invite/${s.inviteToken}` : ""}
-                    {s.isActive ? "" : " · inactive"}
-                    {s.mustChangePassword ? " · temporary password" : ""}
-                    {!s.connectTeam && (s.roles.includes("integration_team") || s.roles.includes("church_office")) ? " · no team" : ""}
-                    {hopRoles(s.id) ? <span className="block text-maroon-700">{hopRoles(s.id)}</span> : null}
-                  </span>
-                </button>
+                <Tip text={accountTip(s.id, s.roles)}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(s.email, DEMO_PASSWORD)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[13px] hover:bg-white"
+                  >
+                    <span className="font-bold text-ink">{s.fullName}</span>
+                    <span className="text-right text-xs font-semibold text-muted">
+                      {s.roles.map((r) => ROLE_LABEL[r]).join(" + ")}
+                      {s.mgtModules?.length ? ` (${s.mgtModules.join(", ")})` : ""}
+                      {s.invite && s.invite.status !== "confirmed" ? ` · invitation ${s.invite.status}, open /invite/${s.inviteToken}` : ""}
+                      {s.isActive ? "" : " · inactive"}
+                      {s.mustChangePassword ? " · temporary password" : ""}
+                      {!s.connectTeam && (s.roles.includes("integration_team") || s.roles.includes("church_office")) ? " · no team" : ""}
+                      {hopRoles(s.id) ? <span className="block text-maroon-700">{hopRoles(s.id)}</span> : null}
+                    </span>
+                  </button>
+                </Tip>
               </li>
             ))}
             <li className="px-3 pt-3 pb-1 text-[11px] font-extrabold tracking-wider text-gold-800 uppercase">168 Hours of Praise only</li>
             {HOP_DEMO.accounts.map((s) => (
               <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(s.email, DEMO_PASSWORD)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[13px] hover:bg-white"
-                >
-                  <span className="font-bold text-ink">{s.fullName}</span>
-                  <span className="text-right text-xs font-semibold text-maroon-700">{hopRoles(s.id)}</span>
-                </button>
+                <Tip text={accountTip(s.id)}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(s.email, DEMO_PASSWORD)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[13px] hover:bg-white"
+                  >
+                    <span className="font-bold text-ink">{s.fullName}</span>
+                    <span className="text-right text-xs font-semibold text-maroon-700">{hopRoles(s.id)}</span>
+                  </button>
+                </Tip>
               </li>
             ))}
           </motion.ul>
