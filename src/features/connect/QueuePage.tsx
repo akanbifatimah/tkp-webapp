@@ -247,7 +247,7 @@ function Tiles({ data: d, rows, who, dateLbl }: { data: QueueResponse; rows: Que
     tiles = (
       <>
         <Tile label="Total guests" value={admin ? rows.length : d.totalGuests} hint={dateLbl} icon={<Users />} accent="teal" />
-        <Tile label="48 hrs overdue" value={count((r) => r.overdue48)} hint="no first contact yet" critical icon={<AlarmClock />} />
+        <Tile label="48 hrs overdue" value={count((r) => r.overdue48)} hint="Not contacted within 48 hours." critical icon={<AlarmClock />} />
         <Tile label="Phase 1" value={count((r) => r.phase === 1)} hint="weeks 1–2" accent="phase" />
         <Tile label="Phase 2" value={count((r) => r.phase === 2)} hint="weeks 3–4" accent="phase" />
         <Tile label="Phase 3" value={count((r) => r.phase === 3)} hint="weeks 5–12" accent="phase" />

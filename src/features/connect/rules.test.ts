@@ -26,6 +26,11 @@ describe("BR-13 48 hours overdue", () => {
     expect(isOverdue48({ ...base, phase: 2 }, later)).toBe(false);
     expect(isOverdue48({ ...base, status: "Closed" }, later)).toBe(false);
   });
+  it("is not overdue when first contact was logged within the 48 hours (the church office calls first)", () => {
+    expect(isOverdue48({ ...base, firstContactAt: "2026-11-17T15:00:00Z" }, later)).toBe(false);
+    expect(isOverdue48({ ...base, firstContactAt: "2026-11-17T17:00:00Z" }, later)).toBe(true);
+    expect(isOverdue48({ ...base, firstContactAt: null }, later)).toBe(true);
+  });
 });
 
 describe("BR-12 phase moves", () => {

@@ -20,17 +20,18 @@ export function weekNo(serviceDate: string, now: Date = new Date()) {
   return Math.max(1, Math.floor(daysBetween(serviceDate, churchDate(now)) / 7) + 1);
 }
 
-/** BR-13: Active, in Phase 1, without the 48 Hr Welcome tick, more than 48 hours after the form was submitted. */
+/**
+ * BR-13: Active, in Phase 1, without the 48 Hr Welcome tick, more than 48 hours after the form was submitted.
+ * Changed for TKP (review, 18 Dec 2026): the church office calls first, so a first contact logged within
+ * the 48 hours also counts, and the guest is not overdue.
+ */
 export function isOverdue48(
-  j: { status: JourneyStatus; phase: Phase; clockStartAt: string; checklist: Partial<Record<StepKey, unknown>> },
+  j: { status: JourneyStatus; phase: Phase; clockStartAt: string; checklist: Partial<Record<StepKey, unknown>>; firstContactAt?: string | null },
   now: Date = new Date(),
 ) {
-  return (
-    j.status === "Active" &&
-    j.phase === 1 &&
-    !j.checklist.P1Welcome48h &&
-    now.getTime() - new Date(j.clockStartAt).getTime() > 48 * 60 * 60 * 1000
-  );
+  const due = new Date(j.clockStartAt).getTime() + 48 * 60 * 60 * 1000;
+  if (j.firstContactAt && new Date(j.firstContactAt).getTime() <= due) return false;
+  return j.status === "Active" && j.phase === 1 && !j.checklist.P1Welcome48h && now.getTime() > due;
 }
 
 /** BR-12: the phase follows the Complete ticks. */

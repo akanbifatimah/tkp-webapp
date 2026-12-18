@@ -95,6 +95,16 @@ function gate(u: StaffRecord, wanted: string | null): Result<{ teams: Team[]; te
 const nameOf = (id: string | null) => (id ? (db.staff.find((s) => s.id === id)?.fullName ?? null) : null);
 const coContacted = (r: ConnectRecord) => db.connectLogs.some((l) => l.connectId === r.connectId && l.team === "church_office");
 
+/** The first follow-up logged for a guest, by either team (the church office usually calls first). */
+export function firstContactAt(connectId: number): string | null {
+  let first: string | null = null;
+  for (const l of db.connectLogs) if (l.connectId === connectId && (!first || l.savedAt < first)) first = l.savedAt;
+  return first;
+}
+
+/** BR-13 with the first contact filled in. */
+export const overdue48 = (r: ConnectRecord, now: Date = new Date()) => isOverdue48({ ...r, firstContactAt: firstContactAt(r.connectId) }, now);
+
 function toRow(r: ConnectRecord, now: Date): QueueRow {
   return {
     connectId: r.connectId,
@@ -121,7 +131,7 @@ function toRow(r: ConnectRecord, now: Date): QueueRow {
     coNextAction: r.state.coNextAction,
     itContacted: r.itContacted,
     done: doneCounts(r.checklist),
-    overdue48: isOverdue48(r, now),
+    overdue48: overdue48(r, now),
     returned2ndVisit: r.state.returned2ndVisit,
   };
 }

@@ -1,9 +1,9 @@
 import { stepLabel, type Phase, type StepKey, type Team } from "@/features/connect/model";
-import { isOverdue48, weekNo } from "@/features/connect/rules";
+import { weekNo } from "@/features/connect/rules";
 import type { GuestTrackResponse, GuestTrackRow, JourneyEvent, JourneyResponse, MetricsResponse, Ratio } from "@/features/connect/types";
 import { CONNECT_ACCESS_DENIED, can } from "@/lib/permissions";
 import { churchDate } from "@/lib/time";
-import { membersOf, seesWholeTeam, teamsFor, type Result } from "./connect-api";
+import { membersOf, overdue48, seesWholeTeam, teamsFor, type Result } from "./connect-api";
 import { audit, db } from "./db";
 import { DEPARTMENTS, type ConnectRecord } from "./seed/guests";
 import type { StaffRecord } from "./seed/staff";
@@ -131,7 +131,7 @@ export function journey(u: StaffRecord, connectId: number, now = new Date()): Re
       coLastCallOutcome: r.coLastCallOutcome,
       coNextAction: r.state.coNextAction,
       itContacted: r.itContacted,
-      overdue48: isOverdue48(r, now),
+      overdue48: overdue48(r, now),
       returned2ndVisit: r.state.returned2ndVisit,
       closedReason: r.closedReason,
       state: structuredClone(r.state),
@@ -257,7 +257,7 @@ export function metrics(u: StaffRecord, periodKey: string | null, now = new Date
     membersOf(team).map((m) => {
       const col = team === "church_office" ? "coMemberId" : "itMemberId";
       const open = db.connect.filter((r) => r.status === "Active" && r[col] === m.id);
-      const overdue = team === "integration" ? open.filter((r) => isOverdue48(r, now)).length : open.filter((r) => !db.connectLogs.some((l) => l.connectId === r.connectId && l.team === "church_office")).length;
+      const overdue = team === "integration" ? open.filter((r) => overdue48(r, now)).length : open.filter((r) => !db.connectLogs.some((l) => l.connectId === r.connectId && l.team === "church_office")).length;
       const recent = open.filter((r) => d2(r.entry.serviceDate) >= nowMs - 90 * DAY);
       return {
         team,

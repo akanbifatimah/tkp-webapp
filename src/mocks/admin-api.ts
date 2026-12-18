@@ -13,11 +13,10 @@ import type {
   UserStatus,
   UsersResponse,
 } from "@/features/admin/types";
-import { isOverdue48 } from "@/features/connect/rules";
 import { checkPassword } from "@/lib/password-policy";
 import { CHURCH_TZ, churchDate } from "@/lib/time";
 import { ROLES, SENSITIVE_ROLES, can, type ConnectTeam, type Permission, type Role } from "@/lib/permissions";
-import type { Result } from "./connect-api";
+import { overdue48, type Result } from "./connect-api";
 import { audit, db, type AuditRow } from "./db";
 import type { StaffRecord } from "./seed/staff";
 
@@ -477,7 +476,7 @@ export function dashboard(u: StaffRecord, now = new Date()): Result<DashboardRes
   }).length;
 
   const overdue = db.connect
-    .filter((r) => isOverdue48(r, now))
+    .filter((r) => overdue48(r, now))
     .sort((a, b) => a.clockStartAt.localeCompare(b.clockStartAt));
 
   const months = lastMonths(today, 12);
