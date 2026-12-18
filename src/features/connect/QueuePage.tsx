@@ -16,7 +16,7 @@ import { serviceDateLong, serviceDateShort } from "@/lib/time";
 import { TEAM_SHORT } from "./model";
 import { CellDot, ContactActions, PhaseChip, PreferredContact, ProgressDots, TeamSwitch } from "./parts";
 import { connectKeys, useAssign, useQueue } from "./queries";
-import { nextStepLabel } from "./rules";
+import { ATTENTION, attentionOf, nextStepLabel, type AttentionKey } from "./rules";
 import type { ConnectMember, QueueResponse, QueueRow } from "./types";
 
 /** TKP Connect UI-C1 · Work Queue: "Who do I need to reach today?" */
@@ -107,6 +107,14 @@ function QueueBody({
   const col = co ? "coMemberId" : "itMemberId";
   const all = d.rows;
   const rows = all.filter((r) => (who === "all" ? true : who === "un" ? !r[col] : r[col] === who));
+  // "Needs attention" tiles (PRD C-2): a click narrows the table to that group.
+  const [focus, setFocus] = useState<AttentionKey | null>(null);
+  useEffect(() => setFocus(null), [d.team, d.date, d.serviceType]);
+  const marks = useMemo(() => {
+    const now = new Date();
+    return new Map(all.map((r) => [r.connectId, attentionOf({ ...r, team: d.team }, now)]));
+  }, [all, d.team]);
+  const tableRows = focus ? rows.filter((r) => marks.get(r.connectId)?.has(focus)) : rows;
   const dateLbl = `${d.date === "all" ? "all service dates" : `${serviceDateLong(d.date)} service`}${d.serviceType === "all" ? "" : ` · ${d.serviceType}`}`;
 
   return (
@@ -143,6 +151,38 @@ function QueueBody({
 
       <Tiles data={d} rows={rows} who={who} dateLbl={dateLbl} />
 
+      <section aria-labelledby="attention-h" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="attention-h" className="font-display text-lg font-bold text-ink">
+            Needs attention
+          </h2>
+          {focus ? (
+            <button type="button" onClick={() => setFocus(null)} className="text-sm font-bold text-maroon-800 hover:text-maroon-600">
+              Show all guests
+            </button>
+          ) : (
+            <span className="text-xs font-semibold text-muted">Click a tile to list those guests</span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
+          {ATTENTION.map((a) => {
+            const n = rows.filter((r) => marks.get(r.connectId)?.has(a.key)).length;
+            return (
+              <Tile
+                key={a.key}
+                label={a.label}
+                value={n}
+                hint={a.hint}
+                critical={a.critical && n > 0}
+                accent="blue"
+                selected={focus === a.key}
+                onClick={() => setFocus(focus === a.key ? null : a.key)}
+              />
+            );
+          })}
+        </div>
+      </section>
+
       {d.truncated ? <p className="text-sm font-semibold text-warn">Showing the first {all.length} guests. Pick one service date to see the rest.</p> : null}
 
       {!all.length ? (
@@ -152,7 +192,7 @@ function QueueBody({
           </EmptyState>
         </motion.div>
       ) : (
-        <GuestTable data={d} rows={rows} all={all} dateLbl={dateLbl} who={who} setWho={setWho} />
+        <GuestTable data={d} rows={tableRows} all={all} dateLbl={dateLbl} who={who} setWho={setWho} />
       )}
     </div>
   );

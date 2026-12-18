@@ -1,3 +1,4 @@
+import { PrintHeader } from "@/components/ui/PrintHeader";
 import { ArrowLeft, CalendarClock, FileSpreadsheet, Printer, Share2, TriangleAlert } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
@@ -76,6 +77,7 @@ export function ReportPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-8">
+      {r ? <PrintHeader title={def.title} filters={`${r.data.range.label} · ${r.data.serviceType ?? "All services"}`} /> : null}
       <PageHeader meta={r ? `${r.data.range.label} · ${r.data.serviceType ?? "All services"}` : def.summary}
         title={def.title}
         actions={

@@ -1,5 +1,5 @@
 import { churchDate } from "@/lib/time";
-import { STEPS, type JourneyStatus, type Phase, type StepKey } from "./model";
+import { STEPS, type JourneyStatus, type Phase, type StepKey, type Team } from "./model";
 
 /**
  * Connect's journey rules (TKP Connect doc 01 §5). The backend owns them; the
@@ -97,4 +97,49 @@ export const phoneDigits = (p: string | null | undefined) => (p ?? "").replace(/
 export function waNumber(p: string | null | undefined) {
   const d = phoneDigits(p);
   return d.length === 10 ? `1${d}` : d;
+}
+
+/* ----------------------------------------------------------------- queue attention tiles (PRD C-2, C-10) */
+
+export type AttentionKey = "awaiting" | "overdue" | "dueToday" | "returned" | "paused" | "handoff";
+
+export const ATTENTION: { key: AttentionKey; label: string; hint: string; critical?: boolean }[] = [
+  { key: "awaiting", label: "Awaiting first contact", hint: "not reached yet, inside 48 hours" },
+  { key: "overdue", label: "Overdue", hint: "past 48 hours, no first contact", critical: true },
+  { key: "dueToday", label: "Due today", hint: "the 48 hours end today", critical: true },
+  { key: "returned", label: "Returned confirmed", hint: "came back for a 2nd visit" },
+  { key: "paused", label: "Paused or re-engage due", hint: "3 tries, no response" },
+  { key: "handoff", label: "Handoffs due", hint: "to Integration, nobody assigned" },
+];
+
+const RETRY_3 = "No Response (retry 3 of 3)";
+const HANDOFF = "Proceed to Integration Team";
+
+type AttentionRow = {
+  team: Team;
+  clockStartAt: string;
+  coContacted: boolean;
+  itContacted: boolean;
+  overdue48: boolean;
+  coAttempts: number;
+  coLastCallOutcome: string | null;
+  coNextAction: string | null;
+  itMemberId: string | null;
+  returned2ndVisit: boolean;
+};
+
+/** Which "needs attention" tiles a queue row counts towards. */
+export function attentionOf(r: AttentionRow, now: Date = new Date()): Set<AttentionKey> {
+  const out = new Set<AttentionKey>();
+  const contacted = r.team === "church_office" ? r.coContacted : r.itContacted;
+  const deadline = new Date(new Date(r.clockStartAt).getTime() + 48 * 60 * 60 * 1000);
+  const late = r.overdue48 || (!contacted && deadline < now);
+  if (!contacted && !late) out.add("awaiting");
+  if (!contacted && late) out.add("overdue");
+  if (!contacted && !late && churchDate(deadline) === churchDate(now)) out.add("dueToday");
+  if (r.returned2ndVisit) out.add("returned");
+  const reached = ["Reached", "Replied", "Met in person"].includes(r.coLastCallOutcome ?? "");
+  if (r.coNextAction === RETRY_3 || (r.coAttempts >= 3 && !reached)) out.add("paused");
+  if (r.coNextAction === HANDOFF && !r.itMemberId) out.add("handoff");
+  return out;
 }

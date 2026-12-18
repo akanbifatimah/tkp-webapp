@@ -353,6 +353,10 @@ body {
     border-radius: 0 !important;
     min-height: 0 !important;
   }
+  /* A condensed summary: smaller, so the pastor gets one or two pages. */
+  html.print-lcm main {
+    zoom: 0.72;
+  }
   html.print-lcm section,
   html.print-lcm .rounded-3xl,
   html.print-lcm .rounded-2xl {

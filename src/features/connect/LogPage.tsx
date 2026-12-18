@@ -169,9 +169,14 @@ function LogForm({
   const departments = useDepartments();
   const [f, setF] = useState<FormState>(() => startForm(d, carriedNote));
   const [error, setError] = useState<ApiError | null>(null);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [entryOpen, setEntryOpen] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
+  const onFeedback = (v: string) => {
+    set("note", v);
+    if (v.trim()) setFeedbackError(null);
+  };
 
   const idx = d.myList.indexOf(g.connectId);
   const prev = idx > 0 ? d.myList[idx - 1] : null;
@@ -182,6 +187,7 @@ function LogForm({
 
   const onSave = async () => {
     setError(null);
+    setFeedbackError(null);
     if (!f.method) return toast.show("Choose how you reached out.", { tone: "crit" });
     if (!co && !notInt && f.returned && !f.returnDate) return toast.show("Choose the return visit date.", { tone: "crit" });
 
@@ -220,6 +226,14 @@ function LogForm({
       body.multi = f.multi;
       body.returned2ndVisit = f.returned;
       body.returnVisitDate = f.returned ? f.returnDate : null;
+    }
+
+    // A save that ends the journey needs the guest's feedback first.
+    const ends = (co && f.next === CO_CLOSING_ACTION) || notInt || (!co && f.checks.P3Complete && !f.start.P3Complete);
+    if (ends && !f.note.trim()) {
+      setFeedbackError("Add the guest’s feedback before closing the journey.");
+      window.setTimeout(() => document.getElementById("connect-feedback")?.focus(), 0);
+      return;
     }
 
     // Saves that end a journey for good ask first (BR-11 closes it; P3 Complete completes it).
@@ -321,9 +335,9 @@ function LogForm({
           </Reveal>
 
           {co ? (
-            <ChurchOfficeFields f={f} set={set} ro={ro} d={d} />
+            <ChurchOfficeFields f={f} set={set} ro={ro} d={d} feedbackError={feedbackError} onFeedback={onFeedback} />
           ) : (
-            <IntegrationFields f={f} setF={setF} set={set} ro={ro} d={d} departments={departments.data ?? []} departmentsLoaded={!departments.isPending} notInt={notInt} />
+            <IntegrationFields f={f} setF={setF} set={set} ro={ro} d={d} departments={departments.data ?? []} departmentsLoaded={!departments.isPending} notInt={notInt} feedbackError={feedbackError} onFeedback={onFeedback} />
           )}
         </div>
 
@@ -339,7 +353,7 @@ function LogForm({
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-extrabold text-crit hover:bg-cream-50"
                     >
                       <RotateCcw className="size-3.5" aria-hidden />
-                      Reload and keep my note
+                      Reload and keep my feedback
                     </button>
                   ) : undefined
                 }
@@ -393,11 +407,15 @@ function ChurchOfficeFields({
   set,
   ro,
   d,
+  feedbackError,
+  onFeedback,
 }: {
   f: FormState;
   set: <K extends keyof FormState>(k: K, v: FormState[K]) => void;
   ro: boolean;
   d: GuestResponse;
+  feedbackError: string | null;
+  onFeedback: (v: string) => void;
 }) {
   const done = d.guest.checklist.CoWelcomeCall;
   return (
@@ -415,7 +433,7 @@ function ChurchOfficeFields({
         </Reveal>
       </Section>
 
-      <NoteField label="Note" value={f.note} disabled={ro} onChange={(v) => set("note", v)} />
+      <NoteField label="Feedback" value={f.note} disabled={ro} error={feedbackError} onChange={onFeedback} />
       <LegacyNotes notes={d.guest.legacyNotes} />
 
       <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">
@@ -452,6 +470,8 @@ function IntegrationFields({
   departments,
   departmentsLoaded,
   notInt,
+  feedbackError,
+  onFeedback,
 }: {
   f: FormState;
   setF: React.Dispatch<React.SetStateAction<FormState>>;
@@ -461,6 +481,8 @@ function IntegrationFields({
   departments: { id: number; name: string }[];
   departmentsLoaded: boolean;
   notInt: boolean;
+  feedbackError: string | null;
+  onFeedback: (v: string) => void;
 }) {
   const g = d.guest;
   return (
@@ -473,7 +495,7 @@ function IntegrationFields({
               {x.key === "membership" ? (
                 <Reveal show={notInt}>
                   <p className="rounded-xl border border-crit/20 bg-crit-soft px-4 py-3 text-sm font-semibold text-crit">
-                    Not interested in membership — saving this log closes the guest’s journey. Add a note and Save log.
+                    Not interested in membership — saving this log closes the guest’s journey. Add the guest’s feedback and Save log.
                   </p>
                 </Reveal>
               ) : null}
@@ -595,7 +617,7 @@ function IntegrationFields({
 
       <div className="space-y-1.5">
         <p className="flex items-center gap-2 text-sm font-bold text-ink">
-          Church Office Note
+          Church Office Feedback
           <span className="inline-flex items-center gap-1 rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-bold text-muted">
             <Lock className="size-3" aria-hidden /> View only
           </span>
@@ -606,14 +628,14 @@ function IntegrationFields({
               {formatStamp(g.coNote.savedAt)} · {g.coNote.by} · {g.coNote.method}
               {g.coNote.outcome ? ` · ${g.coNote.outcome}` : ""}
             </p>
-            {g.coNote.note ?? <span className="text-muted italic">(no note)</span>}
+            {g.coNote.note ?? <span className="text-muted italic">(no feedback)</span>}
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-muted">No Church office log yet.</div>
         )}
       </div>
       <LegacyNotes notes={g.legacyNotes} />
-      <NoteField label="Integration Note" value={f.note} disabled={ro} onChange={(v) => set("note", v)} />
+      <NoteField label="Integration Feedback" value={f.note} disabled={ro} error={feedbackError} onChange={onFeedback} />
 
       {notInt ? null : (
         <div className="flex flex-wrap items-center gap-3">
@@ -676,18 +698,30 @@ function Reveal({ show, children }: { show: boolean; children: React.ReactNode }
   );
 }
 
-function NoteField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+function NoteField({ label, value, onChange, disabled, error }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; error?: string | null }) {
   return (
     <label className="grid gap-1.5">
       <span className="text-sm font-bold text-ink">{label}</span>
       <textarea
+        id="connect-feedback"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "connect-feedback-error" : undefined}
+        placeholder="What did the guest say?"
         value={value}
         disabled={disabled}
         maxLength={4000}
         rows={4}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-[15px] text-ink transition-[border-color,box-shadow] outline-none focus:border-maroon-600 focus:ring-4 focus:ring-maroon-600/10 disabled:opacity-70"
+        className={cn(
+          "w-full rounded-2xl border border-line bg-white px-4 py-3 text-[15px] text-ink transition-[border-color,box-shadow] outline-none placeholder:text-muted/60 focus:border-maroon-600 focus:ring-4 focus:ring-maroon-600/10 disabled:opacity-70",
+          error && "border-crit focus:border-crit focus:ring-crit/10",
+        )}
       />
+      {error ? (
+        <span id="connect-feedback-error" className="text-sm font-semibold text-crit">
+          {error}
+        </span>
+      ) : null}
     </label>
   );
 }

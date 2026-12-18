@@ -145,8 +145,8 @@ function LogDialog({ log: l, co, onClose }: { log: LogRow | null; co: boolean; o
               ]}
             />
           </DetailSection>
-          <DetailSection title="Note">
-            <p className="text-sm whitespace-pre-wrap text-ink">{l.note || <span className="text-muted">No note.</span>}</p>
+          <DetailSection title="Feedback">
+            <p className="text-sm whitespace-pre-wrap text-ink">{l.note || <span className="text-muted">No feedback.</span>}</p>
           </DetailSection>
         </div>
       ) : null}

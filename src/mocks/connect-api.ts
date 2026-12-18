@@ -232,7 +232,7 @@ export function saveLog(u: StaffRecord, b: SaveLogBody, now = new Date()): Resul
   if (b.callOutcome && !outcomesFor(b.method as Method).includes(b.callOutcome)) {
     return no(400, "VALIDATION_FAILED", "That outcome does not match how you reached out.");
   }
-  if ((b.note ?? "").length > 4000) return no(400, "VALIDATION_FAILED", "The note is too long (4,000 characters at most).");
+  if ((b.note ?? "").length > 4000) return no(400, "VALIDATION_FAILED", "The feedback is too long (4,000 characters at most).");
   if (!co && b.membership !== "Not Interested") {
     for (const group of IT_MULTI) {
       const keys = group.options.map((o) => o.key);
@@ -243,6 +243,10 @@ export function saveLog(u: StaffRecord, b: SaveLogBody, now = new Date()): Resul
     }
     if (b.returned2ndVisit && !b.returnVisitDate) return no(400, "VALIDATION_FAILED", "Choose the return visit date");
   }
+
+  // Closing or completing a journey needs the guest's feedback (review, 18 Dec 2026).
+  const ends = (co && b.nextAction === CO_CLOSING_ACTION) || (!co && b.membership === "Not Interested") || b.stepsTicked.includes("P3Complete");
+  if (ends && !(b.note ?? "").trim()) return no(400, "VALIDATION_FAILED", "Add the guest’s feedback before closing the journey.");
 
   // (1) The procedure's checks, in order.
   const r = db.connect.find((x) => x.connectId === b.connectId);

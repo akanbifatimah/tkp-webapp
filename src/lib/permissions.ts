@@ -353,6 +353,8 @@ const BOTH: readonly Team[] = ["church_office", "integration"];
 
 export const CONNECT_POLICY: Partial<Record<Role, ConnectPolicy>> = {
   tech_admin: { scope: "all", assignTeams: BOTH, savesOwn: true, switchesTeams: true },
+  // Sees everything (review, 18 Dec 2026).
+  super_admin: { scope: "all", assignTeams: BOTH, savesOwn: true, switchesTeams: true },
   tech_team: { scope: "all", assignTeams: [], savesOwn: false, switchesTeams: true },
   lead_pastor: { scope: "all", assignTeams: BOTH, savesOwn: true, switchesTeams: true },
   church_admin: { scope: "all", assignTeams: BOTH, savesOwn: false, switchesTeams: true },
@@ -450,7 +452,7 @@ export const PERMISSION_LABEL: Record<Permission, { area: string; label: string 
   "dashboard.view": { area: "Dashboard", label: "Church dashboard" },
   "welcome.overview.view": { area: "Welcome", label: "Overview" },
   "welcome.lookup.view": { area: "Welcome", label: "Guest Lookup" },
-  "welcome.lcm.view": { area: "Welcome", label: "LCM Metrics" },
+  "welcome.lcm.view": { area: "Welcome", label: "Leadership Church Metrics (LCM)" },
   "welcome.export": { area: "Welcome", label: "Export guest PDF" },
   "connect.queue.view": { area: "Connect", label: "Work Queue" },
   "connect.log.view": { area: "Connect", label: "Log Follow-Up" },

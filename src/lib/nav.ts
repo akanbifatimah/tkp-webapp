@@ -69,7 +69,7 @@ export const NAV: NavGroup[] = [
     tabs: [
       { label: "Overview", to: "/welcome", permission: "welcome.overview.view", end: true },
       { label: "Guest Lookup", to: "/welcome/lookup", permission: "welcome.lookup.view" },
-      { label: "LCM Metrics", to: "/welcome/lcm", permission: "welcome.lcm.view" },
+      { label: "Leadership Church Metrics (LCM)", to: "/welcome/lcm", permission: "welcome.lcm.view" },
       // PRD 5.8: QR codes sit under Welcome (the welcome team prints them).
       { label: "QR Codes", to: "/welcome/qr", permission: "qr.view" },
       // PRD W-14 / WT-7: duplicate review and merge.

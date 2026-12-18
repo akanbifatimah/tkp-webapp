@@ -2,6 +2,7 @@ import { CalendarRange, Download } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Chip } from "@/components/ui/Chip";
+import { PrintHeader } from "@/components/ui/PrintHeader";
 import { ErrorBanner, PageHeader, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
@@ -55,7 +56,7 @@ export function LcmPage() {
       const root = document.documentElement;
       root.classList.add("print-lcm");
       const previousTitle = document.title;
-      document.title = `LCM Metrics ${d.meta.month}${d.meta.serviceType ? ` ${d.meta.serviceType}` : ""} - TKP Hub`;
+      document.title = `Leadership Church Metrics (LCM) ${d.meta.month}${d.meta.serviceType ? ` ${d.meta.serviceType}` : ""} - TKP Hub`;
       // Let charts and maps resize to the page before the print dialog opens.
       window.dispatchEvent(new Event("resize"));
       await new Promise((r) => setTimeout(r, 400));
@@ -80,8 +81,9 @@ export function LcmPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="space-y-8">
+      {d ? <PrintHeader title={`Leadership Church Metrics (LCM) · ${ym(d.meta.month)}`} filters={`${d.meta.serviceType ?? "All services"}${d.meta.inProgress ? ` · to ${serviceDateShort(d.meta.asOf)}` : ""}`} /> : null}
       <PageHeader
-        title={d ? `LCM Metrics · ${ym(d.meta.month)}${d.meta.inProgress ? ` (to ${serviceDateShort(d.meta.asOf)})` : ""}` : "LCM Metrics"}
+        title={d ? `Leadership Church Metrics (LCM) · ${ym(d.meta.month)}${d.meta.inProgress ? ` (to ${serviceDateShort(d.meta.asOf)})` : ""}` : "Leadership Church Metrics (LCM)"}
         actions={
           // Export enabled (decided Nov 19, replacing TKP Connect FI-40 for this report). Logged first, then printed.
           <button

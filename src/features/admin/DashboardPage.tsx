@@ -138,7 +138,7 @@ const LINKS: QuickLink[] = [
   { label: "Guest Lookup", to: "/welcome/lookup", icon: Search, permission: "welcome.lookup.view", tone: "bg-[#fde2d6] text-[#c2552b]" },
   { label: "Work Queue", to: "/connect/queue", icon: ListChecks, permission: "connect.queue.view", tone: "bg-gold-100 text-gold-800" },
   { label: "Log Follow-Up", to: "/connect/log", icon: NotebookPen, permission: "connect.log.view", tone: "bg-[#e9e3fb] text-[#6a4fc4]" },
-  { label: "LCM Metrics", to: "/welcome/lcm", icon: MapIcon, permission: "welcome.lcm.view", tone: "bg-[#d6f3ee] text-[#167a6b]" },
+  { label: "Leadership Church Metrics (LCM)", to: "/welcome/lcm", icon: MapIcon, permission: "welcome.lcm.view", tone: "bg-[#d6f3ee] text-[#167a6b]" },
   { label: "Scripts", to: "/connect/scripts", icon: MessageSquareText, permission: "connect.scripts.view", tone: "bg-[#f3e1dc] text-maroon-600" },
   { label: "Users", to: "/people/users", icon: UserCog, permission: "people.users", tone: "bg-[#e3ecfd] text-[#3563c9]" },
   { label: "Audit Log", to: "/admin/audit", icon: ScrollText, permission: "admin.audit", tone: "bg-maroon-100 text-maroon-700" },
@@ -340,7 +340,7 @@ function Cells({ d }: { d: DashboardResponse }) {
       </ul>
       {has("welcome.lcm.view") ? (
         <Link to="/welcome/lcm" className="mt-2 ml-auto flex w-fit items-center gap-1 text-sm font-bold text-maroon-800 hover:text-maroon-600">
-          Open LCM Metrics <ChevronRight className="size-4" aria-hidden />
+          Open Leadership Church Metrics <ChevronRight className="size-4" aria-hidden />
         </Link>
       ) : null}
     </Card>

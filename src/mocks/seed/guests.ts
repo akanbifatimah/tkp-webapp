@@ -438,6 +438,55 @@ export function seedConnect() {
     }
   }
 
+  // Guests from the last two days, so the Work Queue's "Awaiting first contact" and "Due today"
+  // tiles have someone in them. Fixed values, no random draw, so the rest of the seed stays the same.
+  const template = records.find((x) => x.entry.serviceDate === LATEST_SUNDAY)!;
+  const RECENT: [string, string, number, string | null, string | null][] = [
+    ["Kemi", "Adebayo", 46, "u06", "u09"],
+    ["Marcus", "Hill", 45, null, null],
+    ["Chiamaka", "Obi", 40, "u07", null],
+    ["Jordan", "Price", 22, "u06", "u09"],
+    ["Bisola", "Ajayi", 9, null, null],
+    ["Ethan", "Cole", 3, "u06", null],
+  ];
+  for (const [first, last, hoursAgo, co, it] of RECENT) {
+    const submitted = new Date(NOW.getTime() - hoursAgo * HOUR);
+    const id = ++guestId;
+    records.push({
+      ...template,
+      connectId: ++connectId,
+      guestId: id,
+      entry: {
+        ...template.entry,
+        id,
+        firstName: first,
+        middleName: null,
+        lastName: last,
+        submittedAt: submitted.toISOString(),
+        // Last Sunday's guests who filled in the form later, from the QR code on the bulletin.
+        serviceDate: LATEST_SUNDAY,
+        serviceType: "Sunday 2nd Service",
+        phone: uniquePhone("832", id, 0),
+        email: `${first}.${last}`.toLowerCase() + "@example.com",
+        visitNumber: 1,
+        entriesThatDay: 1,
+      },
+      status: "Active",
+      closedReason: null,
+      phase: 1,
+      clockStartAt: submitted.toISOString(),
+      coMemberId: co,
+      itMemberId: it,
+      coAttempts: 0,
+      coLastCallOutcome: null,
+      itContacted: false,
+      state: { ...template.state, coWantsMembership: null, coNoReason: null, coNoOtherDetails: null, coNextAction: null, itMembership: null, itWorkforce: null, itDepartmentId: null, itLifeGroup: null, multi: emptyMulti(), returned2ndVisit: false, returnVisitDate: null },
+      checklist: emptyChecklist(),
+      legacyNotes: [],
+      rowVer: 1,
+    });
+  }
+
   // Repeat visits: a few people came back (visitNumber > 1 on later entries is Welcome's concern; here only the return flag).
   for (const r of records.filter((x) => x.phase >= 2 && x.status === "Active").slice(0, 4)) {
     const later = ALL_SERVICE_DATES.filter((d) => d > r.entry.serviceDate && d < TODAY).at(-1);
