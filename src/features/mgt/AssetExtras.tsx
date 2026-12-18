@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowRightLeft, Check, ClipboardCheck, Eye, Plus, X } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -8,6 +9,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/Toast";
 import { Field, inputClass, selectClass } from "@/features/admin/parts";
+import { useAuth } from "@/features/auth/auth";
 import { fieldError, useDepartments } from "@/features/people/people-queries";
 import { dateOnly } from "@/features/people/parts";
 import { api } from "@/lib/api";
@@ -200,6 +202,7 @@ const CHECK_TONE: Record<CheckResult, ChipTone> = { found: "ok", damaged: "warn"
 
 export function AuditTab() {
   const audits = useAudits();
+  const { has } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
   const [starting, setStarting] = useState<ScheduledCheck | boolean>(false);
@@ -244,7 +247,17 @@ export function AuditTab() {
                       <AlertTriangle className="size-4" /> Overdue: the deadline was {dateOnly(current.deadline)}
                     </span>
                   ) : (
-                    `Due ${dateOnly(current.deadline)} · ${current.daysLeft === 0 ? "today" : `${current.daysLeft} days left`} · on the TKP 360 calendar`
+                    <>
+                      Due {dateOnly(current.deadline)} · {current.daysLeft === 0 ? "today" : `${current.daysLeft} days left`}
+                      {has("mgt.calendar") ? (
+                        <>
+                          {" · "}
+                          <Link to="/mgt/calendar" className="font-bold text-maroon-700 hover:underline">
+                            See it on the TKP 360 Calendar
+                          </Link>
+                        </>
+                      ) : null}
+                    </>
                   )}
                 </p>
               </div>
