@@ -104,12 +104,12 @@ export function waNumber(p: string | null | undefined) {
 export type AttentionKey = "awaiting" | "overdue" | "dueToday" | "returned" | "paused" | "handoff";
 
 export const ATTENTION: { key: AttentionKey; label: string; hint: string; critical?: boolean }[] = [
-  { key: "awaiting", label: "Awaiting first contact", hint: "not reached yet, inside 48 hours" },
-  { key: "overdue", label: "Overdue", hint: "past 48 hours, no first contact", critical: true },
-  { key: "dueToday", label: "Due today", hint: "the 48 hours end today", critical: true },
-  { key: "returned", label: "Returned confirmed", hint: "came back for a 2nd visit" },
-  { key: "paused", label: "Paused or re-engage due", hint: "3 tries, no response" },
-  { key: "handoff", label: "Handoffs due", hint: "to Integration, nobody assigned" },
+  { key: "awaiting", label: "Awaiting first contact", hint: "Nobody has called or texted them yet. Still inside the 48 hours." },
+  { key: "overdue", label: "Overdue", hint: "48 hours have passed and nobody has reached them.", critical: true },
+  { key: "dueToday", label: "Due today", hint: "Their 48 hours run out today. Contact these first.", critical: true },
+  { key: "returned", label: "Returned confirmed", hint: "Came back for a second visit." },
+  { key: "paused", label: "Paused or re-engage due", hint: "Tried 3 times with no answer. Try again later." },
+  { key: "handoff", label: "Handoffs due", hint: "Ready for the Integration Team, but nobody is assigned yet." },
 ];
 
 const RETRY_3 = "No Response (retry 3 of 3)";

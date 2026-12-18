@@ -55,7 +55,7 @@ export function GuestTrackPage() {
                   {on ? <motion.span layoutId="gt-stage" className="absolute inset-x-4 -bottom-px h-1 rounded-full bg-maroon-700" /> : null}
                   <span className="block font-display text-[30px] leading-none font-semibold text-maroon-900 tabular">{n}</span>
                   <span className="mt-2 block text-sm font-bold text-ink">{s.label}</span>
-                  <span className="text-xs text-muted">{s.hint}</span>
+                  <span className="mt-1 block text-xs leading-snug text-muted">{s.hint}</span>
                 </button>
               );
             })}

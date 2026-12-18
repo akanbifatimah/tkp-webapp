@@ -15,7 +15,7 @@ export const GUEST_TRACK_SCRIPTS: Record<Exclude<GuestTrackStage, "awaiting">, {
   invite2: {
     key: "gt-return2",
     title: "Guest Track · invitation to visit 2",
-    when: "Wednesday or Thursday after the first visit",
+    when: "First visit 2 to 6 days ago. Text on Wednesday or Thursday to invite them back.",
     body: "Hi [Name], [Your Name] from The King’s Palace again. This Sunday, [Next Sunday], we’d love to have you back. Service starts at [Service Time] and I’ll meet you at the visitor booth so you won’t walk in alone. Would that work for you?",
   },
   invite3: {
@@ -27,8 +27,8 @@ export const GUEST_TRACK_SCRIPTS: Record<Exclude<GuestTrackStage, "awaiting">, {
 };
 
 export const STAGES: { id: GuestTrackStage; label: string; hint: string }[] = [
-  { id: "48h", label: "48-hour text", hint: "Inside 48 hours of the form" },
-  { id: "invite2", label: "Invite to visit 2", hint: "Wednesday or Thursday after the first visit" },
-  { id: "awaiting", label: "Awaiting 2nd visit", hint: "No return confirmed yet · up to 4 weeks" },
-  { id: "invite3", label: "Invite to visit 3", hint: "Within 48 hours of a confirmed return" },
+  { id: "48h", label: "48-hour text", hint: "New guests. Send a thank-you text within 48 hours of their visit." },
+  { id: "invite2", label: "Invite to visit 2", hint: "First visit 2 to 6 days ago. Text on Wednesday or Thursday to invite them back." },
+  { id: "awaiting", label: "Awaiting 2nd visit", hint: "First visit 1 to 4 weeks ago and not back yet. No text due; keep in touch." },
+  { id: "invite3", label: "Invite to visit 3", hint: "Came back in the last 3 days. Invite them to a third visit and the Newcomers’ Lunch." },
 ];
