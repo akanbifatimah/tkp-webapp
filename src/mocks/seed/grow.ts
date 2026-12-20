@@ -128,9 +128,13 @@ const DAY = 86_400_000;
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
-/** The date of `day` (0 = Sunday) in the week that is `weeks` from this one; 0 = the last one on or before today. */
+/**
+ * The date of `day` (0 = Sunday) in the week that is `weeks` from this one; 0 = the last one
+ * before today. Never today itself: on a class day the class may not have met yet, and the
+ * seed's "most recent session" must already have happened (answers, attendance, reviews).
+ */
 function dayIn(day: number, weeks: number, today = churchDate(new Date())) {
-  const back = (weekday(today) - day + 7) % 7;
+  const back = (weekday(today) - day + 7) % 7 || 7;
   return addDays(today, -back + weeks * 7);
 }
 
