@@ -291,6 +291,11 @@ for (const r of Object.keys(ROLE_PERMISSIONS) as Role[]) {
   ROLE_PERMISSIONS[r] = [...ROLE_PERMISSIONS[r], "docs.view", ...(DOCS_ADD.includes(r) ? (["docs.upload"] as const) : [])];
 }
 ROLE_PERMISSIONS.super_admin = [...ROLE_PERMISSIONS.super_admin, "docs.approve"];
+// Everyone with an account can give: tithes, offerings and items are open to every
+// member and worker, whatever their role (a Choir Director gives too).
+for (const r of Object.keys(ROLE_PERMISSIONS) as Role[]) {
+  if (!ROLE_PERMISSIONS[r].includes("give.item")) ROLE_PERMISSIONS[r] = [...ROLE_PERMISSIONS[r], "give.item"];
+}
 
 /* ------------------------------------------------------- TKP 360 sub-admins */
 
